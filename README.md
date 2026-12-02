@@ -10,7 +10,7 @@
   <a href="#contributing">Contributing</a>
 </p>
 
-> **Early development:** K.E.K.S. is currently a project in its initial setup phase. No installable app is available yet. The features below describe what we are building, not what has already shipped.
+> **Early development:** K.E.K.S. is currently a project in early development. No public release is available yet. The features below describe what we are building, not what has already shipped.
 
 ## The idea
 
@@ -49,13 +49,13 @@ K.E.K.S. is being developed in small, testable steps.
 
 - [x] Define product goals and document the reference app's observable technical characteristics.
 - [x] Initialize the project repository.
-- [ ] Establish a working Android Flutter app and verify its build and tests.
+- [x] Establish a working Android Flutter app and verify its build and tests.
 - [ ] Implement local shopping lists and item history.
 - [ ] Validate shared-list synchronization, access control and offline conflicts.
 - [ ] Implement invitation links and shared-list management.
 - [ ] Prepare a first installable release.
 
-There is no APK download or verified build procedure yet.
+CI builds debug APKs. See [the build instructions](docs/bootstrap.md). No public release is available yet.
 
 ## Under the hood
 
@@ -64,7 +64,7 @@ The initial technical direction follows the simplicity of the original applicati
 | Component | Planned technology |
 | --- | --- |
 | Android app | [Flutter](https://flutter.dev/) / [Dart](https://dart.dev/) |
-| Local-only lists | SQLite (candidate) |
+| Local-only lists | SQLite via sqflite |
 | Shared lists | [Cloud Firestore](https://firebase.google.com/docs/firestore) |
 | Authentication for sharing | [Firebase Anonymous Authentication](https://firebase.google.com/docs/auth) |
 

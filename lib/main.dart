@@ -1,9 +1,17 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:sqflite/sqflite.dart';
 
-void main() => runApp(const KeksApp());
+import 'shopping_list_store.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(KeksApp(store: ShoppingListStore(databaseFactory, 'keks.db')));
+}
 
 class KeksApp extends StatelessWidget {
-  const KeksApp({super.key});
+  const KeksApp({super.key, required this.store});
+
+  final ShoppingListStore store;
 
   @override
   Widget build(BuildContext context) {
@@ -14,13 +22,15 @@ class KeksApp extends StatelessWidget {
         colorSchemeSeed: Colors.orange,
         brightness: Brightness.dark,
       ),
-      home: const ShoppingListPage(),
+      home: ShoppingListPage(store: store),
     );
   }
 }
 
 class ShoppingListPage extends StatefulWidget {
-  const ShoppingListPage({super.key});
+  const ShoppingListPage({super.key, required this.store});
+
+  final ShoppingListStore store;
 
   @override
   State<ShoppingListPage> createState() => _ShoppingListPageState();
@@ -28,13 +38,65 @@ class ShoppingListPage extends StatefulWidget {
 
 class _ShoppingListPageState extends State<ShoppingListPage> {
   final _controller = TextEditingController();
-  final _items = <({String name, bool checked})>[];
+  List<ShoppingItem>? _items;
+  bool _loadFailed = false;
+  bool _saving = false;
 
-  void _addItem() {
-    final name = _controller.text.trim();
-    if (name.isEmpty) return;
-    setState(() => _items.add((name: name, checked: false)));
-    _controller.clear();
+  @override
+  void initState() {
+    super.initState();
+    _loadItems();
+  }
+
+  Future<void> _loadItems() async {
+    try {
+      final items = await widget.store.loadItems();
+      if (!mounted) return;
+      setState(() => _items = items);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadFailed = true);
+    }
+  }
+
+  Future<void> _addItem() async {
+    if (_saving || _controller.text.trim().isEmpty) return;
+    setState(() => _saving = true);
+    try {
+      final item = await widget.store.addItem(_controller.text);
+      if (!mounted) return;
+      setState(() => _items!.add(item));
+      _controller.clear();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save item. Try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _setChecked(int index, bool checked) async {
+    if (_saving) return;
+    final item = _items![index];
+    setState(() => _saving = true);
+    try {
+      await widget.store.setChecked(item.id, checked);
+      if (!mounted) return;
+      setState(() {
+        _items![index] = (id: item.id, name: item.name, checked: checked);
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save item. Try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -45,42 +107,50 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final items = _items;
     return Scaffold(
       appBar: AppBar(title: const Text('K.E.K.S.')),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: TextField(
-              controller: _controller,
-              onSubmitted: (_) => _addItem(),
-              decoration: InputDecoration(
-                labelText: 'Add item',
-                suffixIcon: IconButton(
-                  onPressed: _addItem,
-                  tooltip: 'Add item',
-                  icon: const Icon(Icons.add),
+      body: items == null
+          ? Center(
+              child: Text(_loadFailed
+                  ? 'Could not open shopping list. Restart the app to try again.'
+                  : 'Loading shopping list…'),
+            )
+          : Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: TextField(
+                  controller: _controller,
+                  enabled: !_saving,
+                  onSubmitted: (_) => _addItem(),
+                  decoration: InputDecoration(
+                    labelText: 'Add item',
+                    suffixIcon: IconButton(
+                      onPressed: _saving ? null : _addItem,
+                      tooltip: 'Add item',
+                      icon: const Icon(Icons.add),
+                    ),
+                  ),
                 ),
               ),
-            ),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    return CheckboxListTile(
+                      title: Text(item.name),
+                      value: item.checked,
+                      onChanged: _saving
+                          ? null
+                          : (value) => _setChecked(index, value ?? false),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-          Expanded(
-            child: ListView.builder(
-              itemCount: _items.length,
-              itemBuilder: (context, index) {
-                final item = _items[index];
-                return CheckboxListTile(
-                  title: Text(item.name),
-                  value: item.checked,
-                  onChanged: (value) => setState(() {
-                    _items[index] = (name: item.name, checked: value ?? false);
-                  }),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
