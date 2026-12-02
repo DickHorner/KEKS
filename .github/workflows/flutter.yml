@@ -17,6 +17,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.32.8'
       - run: flutter create --platforms=android --org com.github.dickhorner --project-name keks --no-pub .
       - run: flutter pub get
       - run: flutter analyze
