@@ -20,6 +20,11 @@ jobs:
           flutter-version: '3.50.1'
       - run: flutter create --platforms=android --org com.github.dickhorner --project-name keks --no-pub .
       - run: flutter pub get
+      - name: Export generated bootstrap
+        run: |
+          git add android pubspec.lock .metadata
+          git diff --cached --binary > /tmp/android-bootstrap.patch
+          base64 -w 76 /tmp/android-bootstrap.patch
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --debug
