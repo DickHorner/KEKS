@@ -1,7 +1,9 @@
 # Android bootstrap
 
-The initial screen supports adding and checking off items in memory only.
-No persistence, Firebase, or sharing is implemented.
+The initial screen supports adding and checking off items in one local SQLite
+shopping list. The [reference data model](agrama-reference.md) records the
+Agrama evidence and deliberate KEKS decisions. Firebase and sharing are not
+implemented.
 
 Use Flutter 3.50.1 and JDK 17. The Android scaffold and application dependency
 lockfile are versioned. From a clean checkout run:

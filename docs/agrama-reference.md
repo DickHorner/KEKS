@@ -1,0 +1,86 @@
+# Agrama reference and KEKS data model
+
+## Evidence
+
+Static inspection of the user-supplied Android APK set, 3 December 2026
+(Berlin). No original Dart source or running backend was available.
+
+- base.apk SHA-256: d1984e4418204506aa5bc121e16046e72a2dae9d1efc6639b847ba40a8468e9d
+- split_config.arm64_v8a.apk SHA-256: 04deb137f6ee78814570712198552b62b326cc0e0c539b51152669fa22d7c47f
+
+The following SQL assets in base.apk under assets/flutter_assets/assets/sql/
+were read directly:
+
+| Asset | Table | Observed fields |
+| --- | --- | --- |
+| setup.sql | lists | uuid TEXT primary key, title TEXT, timestamp INTEGER default 0 |
+| createListTable.sql | per-list table (tableName placeholder) | name TEXT primary key, status INTEGER, quantity INTEGER, locale TEXT, lastConfirmed INTEGER, timestamp INTEGER default 0 |
+
+The SQL permits null values for non-key fields unless otherwise constrained
+by application logic. It does not establish the units of timestamps,
+the meaning of quantity, or the integer encoding of status.
+
+Printable symbols extracted from lib/arm64-v8a/libapp.so in the ARM64 split
+include ShoppingItemStatus.visible, ShoppingItemStatus.confirmed and
+ShoppingItemStatus.hidden; CleanupShoppingItems, UpdateShoppingItem and
+LoadShoppingItems; ShoppingListEntity, ShoppingItemEntity; and:
+
+- LocalShoppingListsRepository / LocalShoppingItemsRepository
+- FirebaseShoppingListsRepository / FirebaseShoppingItemsRepository
+- CombinedShoppingListsRepository / CombinedShoppingItemsRepository
+
+Additional strings include shoppingLists, shoppingItems, shared,
+signInAnonymously, AcceptSharedList, ListOperation.share,
+ListOperation.stopSharing, /share/ and https://agrama.com.pl/links/.
+These establish the presence of identifiers, not their execution order,
+Firestore document hierarchy, authorization rules or sync semantics.
+
+The APK's compressed assets/flutter_assets/NOTICES.Z lists MIT notices
+for sqflite, sqflite_common and uuid. Library import strings confirm their
+presence. KEKS uses maintained upstream packages rather than extracted
+binaries. No license permitting redistribution of Agrama's own application
+implementation has been established. Do not copy its application code,
+artwork, backend configuration or credentials into KEKS.
+
+## KEKS decisions (not claims about Agrama)
+
+Use Agrama's observed logical data model rather than a new incompatible
+boolean-only item model.
+
+- Stable, independently generated UUID v4 per list; use upstream uuid.
+- Item identity is the trimmed, case-sensitive name within a list.
+- Local storage uses two normalized SQLite tables, with a foreign key and
+  composite (list_uuid, name) primary key for items. This preserves logical
+  list separation without dynamic SQL table identifiers.
+- Persist named statuses visible, confirmed, hidden as TEXT, not inferred
+  integer ordinals. SQLite constrains the valid values.
+- visible means pending; confirmed means checked; hidden means retained
+  history excluded from the active list. Adding a confirmed or hidden
+  item makes it visible again; adding an already visible name is idempotent.
+  These transitions are KEKS decisions, not verified original behavior.
+- Store integer quantity (initially 1), optional locale and last_confirmed,
+  and timestamps in Unix milliseconds. Confirmation records the current
+  time; reactivation retains the previous confirmation. Quantity/locale
+  editing and history UI are deferred. List timestamps describe list metadata,
+  not every item mutation.
+- The initial app creates one default local list on database creation.
+  Multi-list selection and creation UI, cleanup UI and synchronization
+  are separate slices. Do not implement speculative combined repositories
+  before the second storage backend exists.
+
+The current local store exposes only the operations needed by the first
+screen and the item status model. The same small repository contract
+lets widget tests run without native SQLite scheduling; persistence tests
+use real SQLite, including reopen and state transitions.
+
+## Open questions
+
+Verify the original state transitions, name normalization, quantity and
+locale rules, list creation/deletion, lastConfirmed and timestamp semantics
+and the actual cloud paths/conflict behavior before claiming equivalence.
+A compiled symbol is not evidence of an implementation or runtime behavior.
+Use separate KEKS decisions where the reference is inconclusive.
+
+Do not infer authorization from a UUID or a share URL. Validate rules,
+revocation, offline writes and concurrent updates before shared lists
+are released. Local use must not initialize a hosted service.

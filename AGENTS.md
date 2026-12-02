@@ -6,6 +6,10 @@ Before patching inspect two or three similar repository locations; follow local 
 
 No speculative architecture, helpers, flags, dependencies, formatting waves or side refactors. No silent errors or duplicate sources of truth. After patching perform Delete-the-Weird, then syntax, type, build, targeted tests and relevant security/resource checks.
 
+## Agrama reference
+
+Before changing the shopping-list data model, persistence, history or synchronization, consult [the Agrama evidence and KEKS decisions](docs/agrama-reference.md). Distinguish observed facts from KEKS-specific decisions. Prefer proven upstream libraries and reference behavior; do not copy proprietary implementation or invent unverified original semantics. Document deliberate deviations and unresolved questions before implementing them.
+
 ## KEKS technology policy
 
 Use the latest stable supported SDKs, APIs and compatible dependencies when establishing or updating the baseline. Verify versions against upstream sources; pin tested versions and commit application lockfiles for reproducibility. Do not downgrade to evade failures, suppress diagnostics, skip tests or introduce legacy compatibility without a demonstrated requirement and maintainer approval. Fix root causes. Prefer native supported APIs. No prerelease versions merely for novelty.
