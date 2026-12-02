@@ -18,11 +18,11 @@ jobs:
         with:
           channel: stable
           flutter-version: '3.50.1'
-      - run: flutter create --platforms=android --org com.github.dickhorner --project-name keks --no-pub .
-      - run: flutter pub get
-      - run: flutter analyze
-      - run: flutter test
-      - run: flutter build apk --debug
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - run: flutter build apk --debug --no-pub
+      - run: git diff --exit-code -- android .metadata pubspec.lock
       - uses: actions/upload-artifact@v4
         with:
           name: keks-debug
