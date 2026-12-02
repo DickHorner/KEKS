@@ -5,7 +5,7 @@ import 'shopping_list_store.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(KeksApp(store: ShoppingListStore(databaseFactory, 'keks.db')));
+  runApp(KeksApp(store: LocalShoppingListStore(databaseFactory, 'keks.db')));
 }
 
 class KeksApp extends StatelessWidget {
@@ -65,7 +65,14 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     try {
       final item = await widget.store.addItem(_controller.text);
       if (!mounted) return;
-      setState(() => _items!.add(item));
+      setState(() {
+        final index = _items!.indexWhere((entry) => entry.name == item.name);
+        if (index == -1) {
+          _items!.add(item);
+        } else {
+          _items![index] = item;
+        }
+      });
       _controller.clear();
     } catch (_) {
       if (mounted) {
@@ -83,10 +90,13 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     final item = _items![index];
     setState(() => _saving = true);
     try {
-      await widget.store.setChecked(item.id, checked);
+      final status = checked
+          ? ShoppingItemStatus.confirmed
+          : ShoppingItemStatus.visible;
+      await widget.store.setStatus(item.name, status);
       if (!mounted) return;
       setState(() {
-        _items![index] = (id: item.id, name: item.name, checked: checked);
+        _items![index] = (name: item.name, status: status);
       });
     } catch (_) {
       if (mounted) {
@@ -141,7 +151,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                     final item = items[index];
                     return CheckboxListTile(
                       title: Text(item.name),
-                      value: item.checked,
+                      value: item.status == ShoppingItemStatus.confirmed,
                       onChanged: _saving
                           ? null
                           : (value) => _setChecked(index, value ?? false),
