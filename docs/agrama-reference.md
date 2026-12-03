@@ -61,15 +61,24 @@ boolean-only item model.
 - Store integer quantity (initially 1), optional locale and last_confirmed,
   and timestamps in Unix milliseconds. Confirmation records the current
   time; reactivation retains the previous confirmation. Quantity/locale
-  editing and history UI are deferred. List timestamps describe list metadata,
-  not every item mutation.
+  editing is deferred. List timestamps describe list metadata, not every item
+  mutation.
+- Cleanup changes confirmed items of the selected list to hidden in one
+  SQLite update, retaining quantity, locale and last_confirmed. Loading items
+  now includes hidden rows; the screen derives the active list and history
+  from that single snapshot. Nonempty input suggests up to five hidden names
+  from the selected list, using case-insensitive prefix matching and
+  alphabetical ordering. Selecting a suggestion uses the existing add
+  operation to reactivate that item. No new history table or database query
+  per keystroke. These are KEKS choices, not verified Agrama transitions
+  or ranking rules.
 - The initial app creates one default local list on database creation.
   Lists are loaded in creation order, with the first selected on startup.
   A user can create another list and switch between lists. All item operations
   take an explicit list UUID; the SQLite schema is unchanged. Titles are
   trimmed and must be nonempty; list identity is independent of the title.
   These UI choices are KEKS decisions, not verified original behavior.
-  Rename, deletion, cleanup UI and synchronization remain separate slices.
+  Rename, deletion and synchronization remain separate slices.
   Do not implement speculative combined repositories before the second
   storage backend exists.
 

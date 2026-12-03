@@ -13,6 +13,7 @@ abstract interface class ShoppingListStore {
   Future<List<ShoppingItem>> loadItems(String listId);
   Future<ShoppingItem> addItem(String listId, String name);
   Future<void> setStatus(String listId, String name, ShoppingItemStatus status);
+  Future<void> clearConfirmed(String listId);
 }
 
 class LocalShoppingListStore implements ShoppingListStore {
@@ -90,8 +91,8 @@ class LocalShoppingListStore implements ShoppingListStore {
     final rows = await db.query(
       'shopping_items',
       columns: ['name', 'status'],
-      where: 'list_uuid = ? AND status != ?',
-      whereArgs: [listId, ShoppingItemStatus.hidden.name],
+      where: 'list_uuid = ?',
+      whereArgs: [listId],
       orderBy: 'rowid',
     );
     return [
@@ -146,6 +147,20 @@ class LocalShoppingListStore implements ShoppingListStore {
       whereArgs: [listId, name],
     );
     if (count != 1) throw StateError('Shopping item not found');
+  }
+
+  @override
+  Future<void> clearConfirmed(String listId) async {
+    final db = await _database;
+    await db.update(
+      'shopping_items',
+      {
+        'status': ShoppingItemStatus.hidden.name,
+        'timestamp': DateTime.now().millisecondsSinceEpoch,
+      },
+      where: 'list_uuid = ? AND status = ?',
+      whereArgs: [listId, ShoppingItemStatus.confirmed.name],
+    );
   }
 
   Future<void> close() async {
