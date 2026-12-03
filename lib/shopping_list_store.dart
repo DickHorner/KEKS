@@ -3,12 +3,16 @@ import 'package:uuid/uuid.dart';
 
 enum ShoppingItemStatus { visible, confirmed, hidden }
 
+typedef ShoppingList = ({String uuid, String title});
+
 typedef ShoppingItem = ({String name, ShoppingItemStatus status});
 
 abstract interface class ShoppingListStore {
-  Future<List<ShoppingItem>> loadItems();
-  Future<ShoppingItem> addItem(String name);
-  Future<void> setStatus(String name, ShoppingItemStatus status);
+  Future<List<ShoppingList>> loadLists();
+  Future<ShoppingList> createList(String title);
+  Future<List<ShoppingItem>> loadItems(String listId);
+  Future<ShoppingItem> addItem(String listId, String name);
+  Future<void> setStatus(String listId, String name, ShoppingItemStatus status);
 }
 
 class LocalShoppingListStore implements ShoppingListStore {
@@ -52,26 +56,42 @@ class LocalShoppingListStore implements ShoppingListStore {
     ),
   );
 
-  // The first screen operates on the initial local list only.
-  late final Future<String> _listId = () async {
+  @override
+  Future<List<ShoppingList>> loadLists() async {
     final db = await _database;
     final rows = await db.query(
       'shopping_lists',
-      columns: ['uuid'],
+      columns: ['uuid', 'title'],
       orderBy: 'rowid',
-      limit: 1,
     );
-    return rows.single['uuid'] as String;
-  }();
+    return [
+      for (final row in rows)
+        (uuid: row['uuid'] as String, title: row['title'] as String),
+    ];
+  }
 
   @override
-  Future<List<ShoppingItem>> loadItems() async {
+  Future<ShoppingList> createList(String title) async {
+    title = title.trim();
+    if (title.isEmpty) throw ArgumentError.value(title, 'title', 'Empty title');
+    final db = await _database;
+    final list = (uuid: Uuid().v4(), title: title);
+    await db.insert('shopping_lists', {
+      'uuid': list.uuid,
+      'title': list.title,
+      'timestamp': DateTime.now().millisecondsSinceEpoch,
+    });
+    return list;
+  }
+
+  @override
+  Future<List<ShoppingItem>> loadItems(String listId) async {
     final db = await _database;
     final rows = await db.query(
       'shopping_items',
       columns: ['name', 'status'],
       where: 'list_uuid = ? AND status != ?',
-      whereArgs: [await _listId, ShoppingItemStatus.hidden.name],
+      whereArgs: [listId, ShoppingItemStatus.hidden.name],
       orderBy: 'rowid',
     );
     return [
@@ -84,11 +104,10 @@ class LocalShoppingListStore implements ShoppingListStore {
   }
 
   @override
-  Future<ShoppingItem> addItem(String name) async {
+  Future<ShoppingItem> addItem(String listId, String name) async {
     name = name.trim();
     if (name.isEmpty) throw ArgumentError.value(name, 'name', 'Empty item');
     final db = await _database;
-    final listId = await _listId;
     final now = DateTime.now().millisecondsSinceEpoch;
     final status = ShoppingItemStatus.visible;
     await db.transaction((txn) async {
@@ -109,7 +128,11 @@ class LocalShoppingListStore implements ShoppingListStore {
   }
 
   @override
-  Future<void> setStatus(String name, ShoppingItemStatus status) async {
+  Future<void> setStatus(
+    String listId,
+    String name,
+    ShoppingItemStatus status,
+  ) async {
     final db = await _database;
     final now = DateTime.now().millisecondsSinceEpoch;
     final count = await db.update(
@@ -120,7 +143,7 @@ class LocalShoppingListStore implements ShoppingListStore {
         if (status == ShoppingItemStatus.confirmed) 'last_confirmed': now,
       },
       where: 'list_uuid = ? AND name = ?',
-      whereArgs: [await _listId, name],
+      whereArgs: [listId, name],
     );
     if (count != 1) throw StateError('Shopping item not found');
   }

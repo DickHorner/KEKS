@@ -50,7 +50,8 @@ K.E.K.S. is being developed in small, testable steps.
 - [x] Define product goals and document the reference app's observable technical characteristics.
 - [x] Initialize the project repository.
 - [x] Establish a working Android Flutter app and verify its build and tests.
-- [ ] Implement local shopping lists and item history.
+- [x] Implement multiple independent local shopping lists.
+- [ ] Implement item history and suggestions.
 - [ ] Validate shared-list synchronization, access control and offline conflicts.
 - [ ] Implement invitation links and shared-list management.
 - [ ] Prepare a first installable release.

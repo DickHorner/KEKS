@@ -64,9 +64,14 @@ boolean-only item model.
   editing and history UI are deferred. List timestamps describe list metadata,
   not every item mutation.
 - The initial app creates one default local list on database creation.
-  Multi-list selection and creation UI, cleanup UI and synchronization
-  are separate slices. Do not implement speculative combined repositories
-  before the second storage backend exists.
+  Lists are loaded in creation order, with the first selected on startup.
+  A user can create another list and switch between lists. All item operations
+  take an explicit list UUID; the SQLite schema is unchanged. Titles are
+  trimmed and must be nonempty; list identity is independent of the title.
+  These UI choices are KEKS decisions, not verified original behavior.
+  Rename, deletion, cleanup UI and synchronization remain separate slices.
+  Do not implement speculative combined repositories before the second
+  storage backend exists.
 
 The current local store exposes only the operations needed by the first
 screen and the item status model. The same small repository contract

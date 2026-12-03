@@ -38,6 +38,8 @@ class ShoppingListPage extends StatefulWidget {
 
 class _ShoppingListPageState extends State<ShoppingListPage> {
   final _controller = TextEditingController();
+  List<ShoppingList> _lists = [];
+  String? _listId;
   List<ShoppingItem>? _items;
   bool _loadFailed = false;
   bool _saving = false;
@@ -50,12 +52,98 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
 
   Future<void> _loadItems() async {
     try {
-      final items = await widget.store.loadItems();
+      final lists = await widget.store.loadLists();
+      final listId = lists.first.uuid;
+      final items = await widget.store.loadItems(listId);
       if (!mounted) return;
-      setState(() => _items = items);
+      setState(() {
+        _lists = lists;
+        _listId = listId;
+        _items = items;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() => _loadFailed = true);
+    }
+  }
+
+  Future<void> _selectList(String listId) async {
+    if (_saving || listId == _listId) return;
+    setState(() => _saving = true);
+    try {
+      final items = await widget.store.loadItems(listId);
+      if (!mounted) return;
+      setState(() {
+        _listId = listId;
+        _items = items;
+      });
+      _controller.clear();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open shopping list. Try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _createList() async {
+    if (_saving || _items == null) return;
+    final formKey = GlobalKey<FormState>();
+    var title = '';
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('New list'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'List name'),
+            validator: (value) => (value ?? '').trim().isEmpty
+                ? 'Enter a list name.'
+                : null,
+            onSaved: (value) => title = value!.trim(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              final form = formKey.currentState!;
+              if (!form.validate()) return;
+              form.save();
+              Navigator.of(dialogContext).pop(title);
+            },
+            child: const Text('Create'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || name == null) return;
+    setState(() => _saving = true);
+    try {
+      final list = await widget.store.createList(name);
+      if (!mounted) return;
+      setState(() {
+        _lists.add(list);
+        _listId = list.uuid;
+        _items = [];
+      });
+      _controller.clear();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not create list. Try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -63,7 +151,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     if (_saving || _controller.text.trim().isEmpty) return;
     setState(() => _saving = true);
     try {
-      final item = await widget.store.addItem(_controller.text);
+      final item = await widget.store.addItem(_listId!, _controller.text);
       if (!mounted) return;
       setState(() {
         final index = _items!.indexWhere((entry) => entry.name == item.name);
@@ -93,7 +181,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       final status = checked
           ? ShoppingItemStatus.confirmed
           : ShoppingItemStatus.visible;
-      await widget.store.setStatus(item.name, status);
+      await widget.store.setStatus(_listId!, item.name, status);
       if (!mounted) return;
       setState(() {
         _items![index] = (name: item.name, status: status);
@@ -119,7 +207,16 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   Widget build(BuildContext context) {
     final items = _items;
     return Scaffold(
-      appBar: AppBar(title: const Text('K.E.K.S.')),
+      appBar: AppBar(
+        title: const Text('K.E.K.S.'),
+        actions: [
+          IconButton(
+            onPressed: _saving || items == null ? null : _createList,
+            tooltip: 'New list',
+            icon: const Icon(Icons.playlist_add),
+          ),
+        ],
+      ),
       body: items == null
           ? Center(
               child: Text(_loadFailed
@@ -128,6 +225,25 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
             )
           : Column(
             children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  value: _listId,
+                  items: [
+                    for (final list in _lists)
+                      DropdownMenuItem(
+                        value: list.uuid,
+                        child: Text(list.title, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: _saving
+                      ? null
+                      : (value) {
+                          if (value != null) _selectList(value);
+                        },
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: TextField(

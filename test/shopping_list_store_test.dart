@@ -14,12 +14,13 @@ void main() {
 
     final first = LocalShoppingListStore(databaseFactoryFfi, path);
     addTearDown(first.close);
-    await first.addItem('  Milk  ');
-    final bread = await first.addItem("Baker's bread");
-    await first.setStatus('Milk', ShoppingItemStatus.confirmed);
+    final defaultList = (await first.loadLists()).single;
+    final id = defaultList.uuid;
+    await first.addItem(id, '  Milk  ');
+    final bread = await first.addItem(id, "Baker's bread");
+    await first.setStatus(id, 'Milk', ShoppingItemStatus.confirmed);
     final db = await databaseFactoryFfi.openDatabase(path);
     final listBefore = (await db.query('shopping_lists')).single;
-    final id = listBefore['uuid'] as String;
     expect(id, matches(RegExp(
       r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
     )));
@@ -29,25 +30,32 @@ void main() {
     expect(confirmed['last_confirmed'], isA<int>());
     expect(confirmed['quantity'], 1);
     expect(confirmed['list_uuid'], id);
+    final otherList = await first.createList(' Hardware ');
+    final screws = await first.addItem(otherList.uuid, 'Screws');
     await first.close();
 
     final reopened = LocalShoppingListStore(databaseFactoryFfi, path);
     addTearDown(reopened.close);
-    expect(await reopened.loadItems(), [
+    expect(await reopened.loadLists(), [defaultList, otherList]);
+    expect(otherList.title, 'Hardware');
+    expect(await reopened.loadItems(otherList.uuid), [screws]);
+    expect(await reopened.loadItems(id), [
       (name: 'Milk', status: ShoppingItemStatus.confirmed),
       bread,
     ]);
 
     final reopenedDb = await databaseFactoryFfi.openDatabase(path);
-    expect((await reopenedDb.query('shopping_lists')).single, listBefore);
-    await reopened.setStatus('Milk', ShoppingItemStatus.hidden);
-    expect(await reopened.loadItems(), [bread]);
-    await reopened.addItem('Milk');
+    expect((await reopenedDb.query(
+      'shopping_lists', where: 'uuid = ?', whereArgs: [id],
+    )).single, listBefore);
+    await reopened.setStatus(id, 'Milk', ShoppingItemStatus.hidden);
+    expect(await reopened.loadItems(id), [bread]);
+    await reopened.addItem(id, 'Milk');
     final reactivated = (await reopenedDb.query(
       'shopping_items', where: 'name = ?', whereArgs: ['Milk'],
     )).single;
     expect(reactivated['last_confirmed'], confirmed['last_confirmed']);
-    expect(await reopened.loadItems(), [
+    expect(await reopened.loadItems(id), [
       (name: 'Milk', status: ShoppingItemStatus.visible),
       bread,
     ]);
@@ -56,17 +64,44 @@ void main() {
   test('Rejects blank items and missing names; duplicate add is idempotent', () async {
     final store = LocalShoppingListStore(databaseFactoryFfi, inMemoryDatabasePath);
     addTearDown(store.close);
-    await expectLater(store.addItem('  \t '), throwsArgumentError);
+    final id = (await store.loadLists()).single.uuid;
+    await expectLater(store.addItem(id, '  \t '), throwsArgumentError);
     await expectLater(
-      store.setStatus('Missing', ShoppingItemStatus.confirmed),
+      store.setStatus(id, 'Missing', ShoppingItemStatus.confirmed),
       throwsStateError,
     );
-    expect(await store.loadItems(), isEmpty);
-    final milk = await store.addItem('Milk');
-    expect(await store.addItem(' Milk '), milk);
-    expect(await store.loadItems(), [milk]);
-    await store.setStatus('Milk', ShoppingItemStatus.confirmed);
-    expect(await store.addItem('Milk'), milk);
-    expect(await store.loadItems(), [milk]);
+    expect(await store.loadItems(id), isEmpty);
+    final milk = await store.addItem(id, 'Milk');
+    expect(await store.addItem(id, ' Milk '), milk);
+    expect(await store.loadItems(id), [milk]);
+    await store.setStatus(id, 'Milk', ShoppingItemStatus.confirmed);
+    expect(await store.addItem(id, 'Milk'), milk);
+    expect(await store.loadItems(id), [milk]);
+  });
+
+  test('Keeps identical names independent across lists', () async {
+    final store = LocalShoppingListStore(databaseFactoryFfi, inMemoryDatabasePath);
+    addTearDown(store.close);
+    final first = (await store.loadLists()).single;
+    await expectLater(store.createList('  '), throwsArgumentError);
+    final second = await store.createList('Another list');
+    expect(second.uuid, isNot(first.uuid));
+    expect(await store.loadLists(), [first, second]);
+
+    final milk = await store.addItem(first.uuid, 'Milk');
+    expect(await store.loadItems(second.uuid), isEmpty);
+    await store.addItem(second.uuid, 'Milk');
+    await store.setStatus(first.uuid, 'Milk', ShoppingItemStatus.confirmed);
+    expect(await store.loadItems(first.uuid), [
+      (name: 'Milk', status: ShoppingItemStatus.confirmed),
+    ]);
+    expect(await store.loadItems(second.uuid), [milk]);
+
+    await expectLater(store.addItem('unknown-list', 'Bread'), throwsException);
+    await expectLater(
+      store.setStatus(second.uuid, 'Bread', ShoppingItemStatus.confirmed),
+      throwsStateError,
+    );
+    expect(await store.loadItems(second.uuid), [milk]);
   });
 }

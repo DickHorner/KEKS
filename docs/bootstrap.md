@@ -1,7 +1,7 @@
 # Android bootstrap
 
-The initial screen supports adding and checking off items in one local SQLite
-shopping list. The [reference data model](agrama-reference.md) records the
+The app supports creating and switching between local SQLite shopping lists,
+and adding and checking off items in each list. The [reference data model](agrama-reference.md) records the
 Agrama evidence and deliberate KEKS decisions. Firebase and sharing are not
 implemented.
 
