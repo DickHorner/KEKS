@@ -1,7 +1,8 @@
 # Android bootstrap
 
 The app supports creating and switching between local SQLite shopping lists,
-and adding and checking off items in each list. The [reference data model](agrama-reference.md) records the
+adding and checking off items, clearing completed items into history, and
+reusing them from input suggestions. The [reference data model](agrama-reference.md) records the
 Agrama evidence and deliberate KEKS decisions. Firebase and sharing are not
 implemented.
 
