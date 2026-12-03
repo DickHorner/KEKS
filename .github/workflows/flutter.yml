@@ -23,7 +23,7 @@ jobs:
       - run: flutter test --no-pub
       - run: flutter build apk --debug --no-pub
       - run: git diff --exit-code -- android .metadata pubspec.lock
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: keks-debug
           path: build/app/outputs/flutter-apk/app-debug.apk
