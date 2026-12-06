@@ -5,7 +5,12 @@ enum ShoppingItemStatus { visible, confirmed, hidden }
 
 typedef ShoppingList = ({String uuid, String title});
 
-typedef ShoppingItem = ({String name, ShoppingItemStatus status});
+typedef ShoppingItem = ({
+  String name,
+  ShoppingItemStatus status,
+  int quantity,
+  String unit,
+});
 
 abstract interface class ShoppingListStore {
   Future<List<ShoppingList>> loadLists();
@@ -13,6 +18,7 @@ abstract interface class ShoppingListStore {
   Future<List<ShoppingItem>> loadItems(String listId);
   Future<ShoppingItem> addItem(String listId, String name);
   Future<void> setStatus(String listId, String name, ShoppingItemStatus status);
+  Future<void> setQuantity(String listId, String name, int quantity, String unit);
   Future<void> clearConfirmed(String listId);
 }
 
@@ -25,7 +31,7 @@ class LocalShoppingListStore implements ShoppingListStore {
   late final Future<Database> _database = _factory.openDatabase(
     _path,
     options: OpenDatabaseOptions(
-      version: 1,
+      version: 2,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await db.execute('''
@@ -42,6 +48,7 @@ class LocalShoppingListStore implements ShoppingListStore {
             name TEXT NOT NULL CHECK(length(trim(name)) > 0),
             status TEXT NOT NULL CHECK(status IN ('visible', 'confirmed', 'hidden')),
             quantity INTEGER NOT NULL DEFAULT 1 CHECK(quantity > 0),
+            unit TEXT NOT NULL DEFAULT '',
             locale TEXT,
             last_confirmed INTEGER,
             timestamp INTEGER NOT NULL,
@@ -53,6 +60,13 @@ class LocalShoppingListStore implements ShoppingListStore {
           'title': 'Shopping list',
           'timestamp': DateTime.now().millisecondsSinceEpoch,
         });
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute(
+            "ALTER TABLE shopping_items ADD COLUMN unit TEXT NOT NULL DEFAULT ''",
+          );
+        }
       },
     ),
   );
@@ -90,7 +104,7 @@ class LocalShoppingListStore implements ShoppingListStore {
     final db = await _database;
     final rows = await db.query(
       'shopping_items',
-      columns: ['name', 'status'],
+      columns: ['name', 'status', 'quantity', 'unit'],
       where: 'list_uuid = ?',
       whereArgs: [listId],
       orderBy: 'rowid',
@@ -100,6 +114,8 @@ class LocalShoppingListStore implements ShoppingListStore {
         (
           name: row['name'] as String,
           status: ShoppingItemStatus.values.byName(row['status'] as String),
+          quantity: row['quantity'] as int,
+          unit: row['unit'] as String,
         ),
     ];
   }
@@ -111,7 +127,7 @@ class LocalShoppingListStore implements ShoppingListStore {
     final db = await _database;
     final now = DateTime.now().millisecondsSinceEpoch;
     final status = ShoppingItemStatus.visible;
-    await db.transaction((txn) async {
+    final row = await db.transaction((txn) async {
       await txn.insert('shopping_items', {
         'list_uuid': listId,
         'name': name,
@@ -124,8 +140,20 @@ class LocalShoppingListStore implements ShoppingListStore {
         where: 'list_uuid = ? AND name = ? AND status != ?',
         whereArgs: [listId, name, status.name],
       );
+      final rows = await txn.query(
+        'shopping_items',
+        columns: ['quantity', 'unit'],
+        where: 'list_uuid = ? AND name = ?',
+        whereArgs: [listId, name],
+      );
+      return rows.single;
     });
-    return (name: name, status: status);
+    return (
+      name: name,
+      status: status,
+      quantity: row['quantity'] as int,
+      unit: row['unit'] as String,
+    );
   }
 
   @override
@@ -142,6 +170,30 @@ class LocalShoppingListStore implements ShoppingListStore {
         'status': status.name,
         'timestamp': now,
         if (status == ShoppingItemStatus.confirmed) 'last_confirmed': now,
+      },
+      where: 'list_uuid = ? AND name = ?',
+      whereArgs: [listId, name],
+    );
+    if (count != 1) throw StateError('Shopping item not found');
+  }
+
+  @override
+  Future<void> setQuantity(
+    String listId,
+    String name,
+    int quantity,
+    String unit,
+  ) async {
+    if (quantity <= 0) {
+      throw ArgumentError.value(quantity, 'quantity', 'Must be positive');
+    }
+    final db = await _database;
+    final count = await db.update(
+      'shopping_items',
+      {
+        'quantity': quantity,
+        'unit': unit.trim(),
+        'timestamp': DateTime.now().millisecondsSinceEpoch,
       },
       where: 'list_uuid = ? AND name = ?',
       whereArgs: [listId, name],

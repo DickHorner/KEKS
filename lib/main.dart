@@ -184,12 +184,97 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       await widget.store.setStatus(_listId!, item.name, status);
       if (!mounted) return;
       setState(() {
-        _items![index] = (name: item.name, status: status);
+        _items![index] = (
+          name: item.name,
+          status: status,
+          quantity: item.quantity,
+          unit: item.unit,
+        );
       });
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not save item. Try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _editQuantity(ShoppingItem item) async {
+    if (_saving) return;
+    final formKey = GlobalKey<FormState>();
+    var quantity = item.quantity;
+    var unit = item.unit;
+    final amount = await showDialog<({int quantity, String unit})>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(item.name),
+        scrollable: true,
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                initialValue: quantity.toString(),
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Quantity'),
+                validator: (value) {
+                  final number = int.tryParse(value ?? '', radix: 10);
+                  return number == null || number <= 0
+                      ? 'Enter a positive whole number.'
+                      : null;
+                },
+                onSaved: (value) => quantity = int.parse(value!, radix: 10),
+              ),
+              TextFormField(
+                initialValue: unit,
+                decoration: const InputDecoration(labelText: 'Unit (optional)'),
+                onSaved: (value) => unit = (value ?? '').trim(),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              final form = formKey.currentState!;
+              if (!form.validate()) return;
+              form.save();
+              Navigator.of(dialogContext).pop((quantity: quantity, unit: unit));
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || amount == null) return;
+    final index = _items!.indexOf(item);
+    setState(() => _saving = true);
+    try {
+      await widget.store.setQuantity(
+        _listId!, item.name, amount.quantity, amount.unit,
+      );
+      if (!mounted) return;
+      setState(() {
+        _items![index] = (
+          name: item.name,
+          status: item.status,
+          quantity: amount.quantity,
+          unit: amount.unit,
+        );
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save quantity. Try again.')),
         );
       }
     } finally {
@@ -207,7 +292,12 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         _items = [
           for (final item in _items!)
             if (item.status == ShoppingItemStatus.confirmed)
-              (name: item.name, status: ShoppingItemStatus.hidden)
+              (
+                name: item.name,
+                status: ShoppingItemStatus.hidden,
+                quantity: item.quantity,
+                unit: item.unit,
+              )
             else
               item,
         ];
@@ -331,12 +421,32 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                   itemCount: activeItems.length,
                   itemBuilder: (context, index) {
                     final item = activeItems[index];
-                    return CheckboxListTile(
-                      title: Text(item.name),
-                      value: item.status == ShoppingItemStatus.confirmed,
-                      onChanged: _saving
-                          ? null
-                          : (value) => _setChecked(item, value ?? false),
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: CheckboxListTile(
+                            title: Text(item.name),
+                            value: item.status == ShoppingItemStatus.confirmed,
+                            onChanged: _saving
+                                ? null
+                                : (value) => _setChecked(item, value ?? false),
+                          ),
+                        ),
+                        Tooltip(
+                          message: 'Edit quantity for ${item.name}',
+                          child: TextButton(
+                            onPressed: _saving ? null : () => _editQuantity(item),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 96),
+                              child: Text(
+                                '${item.quantity} ${item.unit}'.trim(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     );
                   },
                 ),
