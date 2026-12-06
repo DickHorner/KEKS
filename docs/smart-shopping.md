@@ -74,6 +74,44 @@ the full product database or add a runtime service for this feature.
 
 ### Broad catalog sources (reviewed 6 December 2026)
 
+- [Shopify Standard Product Taxonomy v2026-11](https://github.com/Shopify/product-taxonomy/releases/tag/v2026-11)
+  (13 November 2026), MIT, is the preferred general merchandise
+  vocabulary candidate, not an integration with Shopify's platform.
+  Directly parsed dist/de/categories.txt and dist/en/categories.txt in
+  the tagged repository tree: 14,606 distinct category IDs, matching
+  German and English labels, 26 top-level groups. The generated text
+  header says 2026-11-unstable; the numbers refer to the inspected tag
+  files, not a byte-verified release download. Verified branches include
+  1,122 hardware, 906 health/beauty, 2,286 home/garden, 243 office,
+  418 animal/pet, 252 baby/toddler and 764 food/beverage categories.
+  These counts include intermediate nodes, not distinct shopping items.
+  Examples: ha-6-14-6 screws, ha-6-14-1 wall anchors,
+  hg-10-7-4 toilet paper, hb-3-10-13-3 shampoo,
+  hb-3-12-19 toothpaste. The compact UTF-8 JSON projection of
+  [short category ID, German terminal label, English terminal label]
+  for all 14,606 records measured 855,668 bytes, before aliases,
+  shopping-unit profiles, index and APK compression. Preserve the MIT
+  notice. Prefer the pinned official release assets for a reproducible
+  import; filter irrelevant categories, retain meaningful parent terms,
+  and use hierarchy to disambiguate duplicate labels. No full attribute
+  schema, product SKUs, manufacturer names, SDK or runtime API.
+  The source classifies goods; it does not supply preferred purchase units
+  or physical store layouts. Map the useful concepts onto KEKS departments
+  and independently curated unit profiles. Enrich common singular/plural
+  forms, colloquial aliases and food/non-food gaps from appropriately
+  licensed sources. A user can still decide on the actual product in store.
+- [EU Common Procurement Vocabulary](https://ted.europa.eu/de/simap/cpv)
+  provides 9,454 codes according to the German federal economics ministry
+  (https://www.bundeswirtschaftsministerium.de/Navigation/DE/Service/CPV/suche.html).
+  Useful cross-check for generic hardware, office and other goods, but
+  includes public-sector services and technical procurement language;
+  verify reuse terms for the chosen distribution before importing.
+- [GS1 Global Product Classification](https://www.gs1-germany.de/standards/produktklassifikation-gpc/)
+  covers consumer goods including DIY and electronics, with free
+  multilingual access. Redistribution rights for the data have not been
+  verified; free access alone is insufficient. Prefer the MIT taxonomy
+  and CC0 sources rather than introduce unnecessary license restrictions.
+
 - [Ingredient Atlas at d61454f](https://github.com/ionmesca/ingredient-atlas/tree/d61454f74483bc0544fcf2a96824bf100c37f174):
   promising initial source for generic food AND non-food concepts. The
   directly inspected README reports 1,830 records, 18 categories, 157
