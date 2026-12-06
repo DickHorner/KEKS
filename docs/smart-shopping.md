@@ -10,6 +10,10 @@ An item can be entered by name alone, immediately appears in a plausible
 department, and has a useful suggested unit. Shopping remains offline and
 registration-free. The same list can be arranged for different stores.
 The user can correct any suggestion and shop without configuration.
+The bundled catalog must be broadly populated before the first release.
+The user never has to create a catalog record, select a category or choose
+an initial unit in order to add an item. No catalog administration UI or
+initial setup wizard is part of the ordinary shopping flow.
 
 ## Evidence and reuse
 
@@ -62,10 +66,71 @@ is a useful future source for barcode lookups, but its product database is
 ODbL, not a ready-made localized list of likely shopping units. Do not bundle
 the full product database or add a runtime service for this feature.
 
+### Broad catalog sources (reviewed 6 December 2026)
+
+- [Bundeslebensmittelschlüssel 4.0](https://blsdb.de/download),
+  Max Rubner-Institut (2025), DOI
+  [10.25826/Data20251217-134202-0](https://doi.org/10.25826/Data20251217-134202-0).
+  7,140 food/dish records in German and English, CC BY 4.0. Preferred
+  candidate for a broad generic vocabulary with attribution and documented
+  transformations. It is not a shopping-unit dictionary. Filter cooked
+  variants, prepared dishes and redundant nutrition-specific descriptions;
+  do not infer a shopping amount from nutrient reference units. The raw
+  XLSX has not yet been imported or profiled.
+- [Mealie at 256b1d3](https://github.com/mealie-recipes/mealie/tree/256b1d3cf58cec29ac0286e77de3a90782a2478d/mealie/repos/seed/resources):
+  directly parsed German and English food JSON: 580 food rows, 20 category
+  keys (18 nonempty), names and plural names; German unit JSON has 30
+  entries, not linked to per-item purchasing defaults. A compact UTF-8
+  JSON projection of ID, category, German singular/plural and English
+  singular/plural measured 38,830 bytes for all 580 rows (no APK compression,
+  lookup index or unit hints included). Repository license AGPL-3.0.
+- [Open Tandoor Data at be88a6e](https://github.com/TandoorRecipes/open-tandoor-data/tree/be88a6e6c2dec16bb889a87f56789351ad17d53e):
+  directly parsed build/de.json: 391 foods, 22 categories, 14 units,
+  51 store entries and 163 conversion entries. Includes store category
+  assignments and conversions, not verified preferred supermarket purchase
+  units. Some store orders are empty. The README specifies ODbL for schema
+  and DbCL for contents. If reused, keep the derived data as an independently
+  licensed database with attribution and satisfy applicable ODbL obligations.
+- [Groly at 1c560ef](https://github.com/peterthepeter/groly/tree/1c560ef5583537cab7ebffe5b560ed3b060dd3ef):
+  directly inspected src/lib/categories.ts: 1,341 literal keyword
+  occurrences (1,255 distinct strings), 12 keyword groups including
+  household and personal care, both German and English. Its
+  genericFoodsSeed.ts has optional g/ml/piece nutrition-tracking defaults;
+  these are not supermarket purchasing units (e.g. milk in ml). Repository
+  license AGPL-3.0.
+- Open Food Facts product data provides package-unit evidence and
+  multilingual taxonomies, but millions of branded SKUs, nutritional data
+  and package reference units are not appropriate for the bundled catalog.
+  Use only a targeted, reproducible offline analysis if needed and observe
+  the applicable data license. No API dependency or user data transfer.
+
+The earlier example table is a unit-profile specification, not the intended
+catalog size. Prefer openly licensed generic source data, then filter,
+deduplicate, normalize translations/aliases and assign departments and
+purchase-unit profiles offline during development. Do not copy AGPL source
+files into the GPL-only application or treat ODbL data as GPL. Check
+source-specific terms, provenance, attribution and distribution obligations
+before any import. Do not merge incompatible source data into one
+untraceable catalog.
+
+No examined source supplies comprehensive German supermarket purchase-unit
+defaults as-is. The likely retail unit must be explicitly supplied as
+curated data, based on grocery use rather than recipe/nutrition measures:
+milk -> l, flour -> kg, rice -> g, apple -> piece, cream -> tub, etc.
+Use reusable unit profiles per food family with specific overrides,
+not a hand-written conditional per article. The profiles are authored
+and validated by the project, never by the end user.
+
 ## Proposed data and UX
 
-Maintain one small bundled catalog of generic grocery concepts with stable
-IDs, localized names/aliases, default department ID and ordered unit hints.
+Maintain one comprehensive, compact bundled catalog of generic grocery
+concepts with stable IDs, localized names/aliases, default department ID
+and ordered unit hints. Aim for thousands of relevant concepts and
+aliases covering everyday food, household, personal care, baby, pet and
+non-food purchases rather than thousands of brand SKUs. The exact count
+is secondary to independently measured useful coverage. Use one canonical
+record per concept and reusable department/unit-profile IDs; keep the
+read-only catalog separate from the user's mutable SQLite shopping lists.
 Group related products by department, not by nutritional classification.
 Do not enumerate brands or package SKUs. Author German and English labels;
 allow independent aliases (e.g. Paprika/bell pepper, Paprikapulver/paprika
@@ -75,8 +140,12 @@ merge of rows.
 
 Lookup: exact normalized name/alias first (trim, case normalization,
 whitespace normalization); known specific variants before generic matching.
-Avoid arbitrary substring matching. Unrecognized or ambiguous entries stay
-in Other, with no fabricated unit. A correction takes priority over the
+Avoid arbitrary substring matching. Support tested common inflections,
+spelling variants and exact aliases without forcing autocomplete selection.
+Unrecognized or ambiguous entries are immediately added as plain text in
+Other, with no fabricated unit and no mandatory catalog creation or
+correction dialogue. Correcting a unit or department, if desired, uses
+the ordinary item edit and remembers the preference automatically. A correction takes priority over the
 catalog; save explicit category overrides and last user-chosen unit locally,
 scoped to the actual product/name and list where appropriate. Current history
 already preserves quantity and unit (PR #11); reuse it rather than add a
@@ -85,18 +154,23 @@ second copy of the user's unit. Keep free-text units.
 A unit suggestion is not a guessed quantity. For a name-only entry, retain
 quick add and show a useful unit hint in the amount editor; do not silently
 turn 'Reis' into an order for 1 g. Preselect the likely unit when entering
-an amount; display the actual quantity only when specified. Existing
+an amount; display the actual quantity only when specified. When a numeric
+amount is provided without a unit (e.g. 'Milch 2'), the likely purchase
+unit can be applied directly; an explicit unit always wins. Never require
+a modal selection to confirm a good default. Parsing numeric quick input
+is a separate small testable step; avoid guessing with ambiguous names. Existing
 quantity=1/unit='' can continue to represent a plain entry without an
 explicit amount. Explicit user input and previously saved amounts win.
 Do not infer prices, pack sizes, quantities, units from locale, or medical
 dosage. Whole amounts follow PR #11; decimal amounts (0.5 l / 1.5 kg) are
 a follow-up decision with validation and migration tests.
 
-### Starter coverage: German supermarket
+### Unit-profile examples: German supermarket
 
 The following table is a reviewable specification of likely unit defaults,
 not a measured frequency distribution, exhaustive product catalog, or
-retailer planogram. Units listed in order: first suggested, then useful
+retailer planogram. Expand the actual catalog from reviewed data sources,
+not merely these examples. Units listed in order: first suggested, then useful
 alternatives. A single row may cover several independently matched names.
 Translate labels for English in the runtime catalog. Department IDs and
 relative order are KEKS proposals.
@@ -235,8 +309,17 @@ service.
 1. Finish PR #11 and verify migration/persistence/build. Add catalog and
    unit hints as a self-contained slice; exact matching, ambiguous/unknown
    fallback, manual precedence, German/English aliases. No new runtime
-   dependency. Test unit suggestions do not invent amounts or overwrite
-   history, and no catalog miss prevents adding a custom item.
+   dependency. First produce a reproducible catalog build, provenance/license
+   manifest, and coverage audit. Include ordinary shopping terms independently
+   of the source lists, plus plurals, synonyms, brand-free variants,
+   ambiguous compounds, household/non-food and misspellings. Measure correct
+   category and first-choice purchasing-unit rates separately, including
+   unknowns. Aim for >=95% correct first-choice units and categories on a
+   reviewed everyday-shopping benchmark; do not claim population coverage
+   from this proposed target. Record raw catalog bytes and actual release
+   APK delta; initial size budget <=1 MiB UTF-8 catalog, subject to evidence.
+   Test unit suggestions do not invent amounts or overwrite history, and
+   no catalog miss requires an extra action or blocks adding a custom item.
 2. Add category metadata and grouped list UI using existing store and
    status model. Persist explicit corrections, not inferred names or
    transient sort indices. Test separate lists, active vs hidden/confirmed,
