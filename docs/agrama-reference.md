@@ -58,11 +58,17 @@ boolean-only item model.
   history excluded from the active list. Adding a confirmed or hidden
   item makes it visible again; adding an already visible name is idempotent.
   These transitions are KEKS decisions, not verified original behavior.
-- Store integer quantity (initially 1), optional locale and last_confirmed,
-  and timestamps in Unix milliseconds. Confirmation records the current
-  time; reactivation retains the previous confirmation. Quantity/locale
-  editing is deferred. List timestamps describe list metadata, not every item
-  mutation.
+- Store a positive integer quantity (initially 1), optional locale and
+  last_confirmed, and timestamps in Unix milliseconds. Schema v2 adds a
+  separate TEXT unit with an empty default using ALTER TABLE; the previous
+  quantity, locale, item identity and history are retained. The item amount
+  is editable by tapping its quantity, with an optional free-text unit
+  (e.g. 500 g, 750 ml, 2 packs). No decimal amounts or unit conversion in
+  this slice. Locale is not repurposed as a unit. Confirmation, cleanup and
+  reactivation preserve both quantity and unit. Editing updates the item
+  timestamp, not its name, status or last confirmation. List timestamps
+  describe list metadata, not every item mutation. The unit field and
+  editor are KEKS decisions, not verified original Agrama semantics.
 - Cleanup changes confirmed items of the selected list to hidden in one
   SQLite update, retaining quantity, locale and last_confirmed. Loading items
   now includes hidden rows; the screen derives the active list and history
@@ -75,7 +81,7 @@ boolean-only item model.
 - The initial app creates one default local list on database creation.
   Lists are loaded in creation order, with the first selected on startup.
   A user can create another list and switch between lists. All item operations
-  take an explicit list UUID; the SQLite schema is unchanged. Titles are
+  take an explicit list UUID. Titles are
   trimmed and must be nonempty; list identity is independent of the title.
   These UI choices are KEKS decisions, not verified original behavior.
   Rename, deletion and synchronization remain separate slices.
