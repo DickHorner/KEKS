@@ -53,6 +53,18 @@ class TestStore implements ShoppingListStore {
     final index = items.indexWhere((entry) => entry.name == name);
     items[index] = (name: name, status: status);
   }
+
+  @override
+  Future<void> clearConfirmed(String listId) async {
+    if (failWrites) throw StateError('Write failed');
+    final items = itemsByList[listId]!;
+    for (var index = 0; index < items.length; index++) {
+      final item = items[index];
+      if (item.status == ShoppingItemStatus.confirmed) {
+        items[index] = (name: item.name, status: ShoppingItemStatus.hidden);
+      }
+    }
+  }
 }
 
 void main() {
@@ -183,5 +195,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.items.single.name, 'Milk');
     expect(store.itemsByList[other.uuid], isEmpty);
+  });
+
+  testWidgets('Clears completed items and restores a history suggestion', (tester) async {
+    store.items.addAll([
+      (name: 'Milk', status: ShoppingItemStatus.confirmed),
+      (name: 'Bread', status: ShoppingItemStatus.visible),
+    ]);
+    final other = await store.createList('Hardware');
+    store.itemsByList[other.uuid]!.add(
+      (name: 'Mineral water', status: ShoppingItemStatus.hidden),
+    );
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Clear completed items'));
+    await tester.pumpAndSettle();
+    expect(find.text('Milk'), findsNothing);
+    expect(find.text('Bread'), findsOneWidget);
+    expect(store.items.first.status, ShoppingItemStatus.hidden);
+
+    await tester.enterText(find.byType(TextField), 'mi');
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ActionChip, 'Milk'), findsOneWidget);
+    expect(find.text('Mineral water'), findsNothing);
+    await tester.tap(find.widgetWithText(ActionChip, 'Milk'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(CheckboxListTile, 'Milk'), findsOneWidget);
+    expect(find.byType(ActionChip), findsNothing);
+    expect(store.items.first.status, ShoppingItemStatus.visible);
+    expect(store.items, hasLength(2));
+  });
+
+  testWidgets('Failed cleanup retains checked items', (tester) async {
+    store.items.add((name: 'Milk', status: ShoppingItemStatus.confirmed));
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    store.failWrites = true;
+    await tester.tap(find.byTooltip('Clear completed items'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not clear completed items. Try again.'), findsOneWidget);
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      isTrue,
+    );
+    expect(store.items.single.status, ShoppingItemStatus.confirmed);
   });
 }

@@ -147,11 +147,11 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     }
   }
 
-  Future<void> _addItem() async {
-    if (_saving || _controller.text.trim().isEmpty) return;
+  Future<void> _addItem(String name) async {
+    if (_saving || name.trim().isEmpty) return;
     setState(() => _saving = true);
     try {
-      final item = await widget.store.addItem(_listId!, _controller.text);
+      final item = await widget.store.addItem(_listId!, name);
       if (!mounted) return;
       setState(() {
         final index = _items!.indexWhere((entry) => entry.name == item.name);
@@ -173,9 +173,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     }
   }
 
-  Future<void> _setChecked(int index, bool checked) async {
+  Future<void> _setChecked(ShoppingItem item, bool checked) async {
     if (_saving) return;
-    final item = _items![index];
+    final index = _items!.indexOf(item);
     setState(() => _saving = true);
     try {
       final status = checked
@@ -197,6 +197,32 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     }
   }
 
+  Future<void> _clearConfirmed() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await widget.store.clearConfirmed(_listId!);
+      if (!mounted) return;
+      setState(() {
+        _items = [
+          for (final item in _items!)
+            if (item.status == ShoppingItemStatus.confirmed)
+              (name: item.name, status: ShoppingItemStatus.hidden)
+            else
+              item,
+        ];
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not clear completed items. Try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
   void dispose() {
     _controller.dispose();
@@ -206,10 +232,31 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   @override
   Widget build(BuildContext context) {
     final items = _items;
+    final activeItems = items
+        ?.where((item) => item.status != ShoppingItemStatus.hidden)
+        .toList();
+    final query = _controller.text.trim().toLowerCase();
+    final suggestions = query.isEmpty || items == null
+        ? <String>[]
+        : (items
+            .where((item) =>
+                item.status == ShoppingItemStatus.hidden &&
+                item.name.toLowerCase().startsWith(query))
+            .map((item) => item.name)
+            .toList()
+          ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())));
     return Scaffold(
       appBar: AppBar(
         title: const Text('K.E.K.S.'),
         actions: [
+          IconButton(
+            onPressed: _saving || items == null ||
+                    !items.any((item) => item.status == ShoppingItemStatus.confirmed)
+                ? null
+                : _clearConfirmed,
+            tooltip: 'Clear completed items',
+            icon: const Icon(Icons.done_all),
+          ),
           IconButton(
             onPressed: _saving || items == null ? null : _createList,
             tooltip: 'New list',
@@ -217,7 +264,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
           ),
         ],
       ),
-      body: items == null
+      body: activeItems == null
           ? Center(
               child: Text(_loadFailed
                   ? 'Could not open shopping list. Restart the app to try again.'
@@ -249,28 +296,47 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                 child: TextField(
                   controller: _controller,
                   enabled: !_saving,
-                  onSubmitted: (_) => _addItem(),
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: _addItem,
                   decoration: InputDecoration(
                     labelText: 'Add item',
                     suffixIcon: IconButton(
-                      onPressed: _saving ? null : _addItem,
+                      onPressed: _saving ? null : () => _addItem(_controller.text),
                       tooltip: 'Add item',
                       icon: const Icon(Icons.add),
                     ),
                   ),
                 ),
               ),
+              if (suggestions.isNotEmpty)
+                SizedBox(
+                  height: 48,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    children: [
+                      for (final name in suggestions.take(5))
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ActionChip(
+                            label: Text(name),
+                            onPressed: _saving ? null : () => _addItem(name),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               Expanded(
                 child: ListView.builder(
-                  itemCount: items.length,
+                  itemCount: activeItems.length,
                   itemBuilder: (context, index) {
-                    final item = items[index];
+                    final item = activeItems[index];
                     return CheckboxListTile(
                       title: Text(item.name),
                       value: item.status == ShoppingItemStatus.confirmed,
                       onChanged: _saving
                           ? null
-                          : (value) => _setChecked(index, value ?? false),
+                          : (value) => _setChecked(item, value ?? false),
                     );
                   },
                 ),

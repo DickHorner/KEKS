@@ -48,14 +48,27 @@ void main() {
     expect((await reopenedDb.query(
       'shopping_lists', where: 'uuid = ?', whereArgs: [id],
     )).single, listBefore);
-    await reopened.setStatus(id, 'Milk', ShoppingItemStatus.hidden);
-    expect(await reopened.loadItems(id), [bread]);
-    await reopened.addItem(id, 'Milk');
-    final reactivated = (await reopenedDb.query(
+    await reopened.clearConfirmed(id);
+    expect(await reopened.loadItems(id), [
+      (name: 'Milk', status: ShoppingItemStatus.hidden),
+      bread,
+    ]);
+    await reopened.close();
+
+    final withHistory = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(withHistory.close);
+    expect(await withHistory.loadItems(id), [
+      (name: 'Milk', status: ShoppingItemStatus.hidden),
+      bread,
+    ]);
+    expect(await withHistory.loadItems(otherList.uuid), [screws]);
+    final historyDb = await databaseFactoryFfi.openDatabase(path);
+    await withHistory.addItem(id, 'Milk');
+    final reactivated = (await historyDb.query(
       'shopping_items', where: 'name = ?', whereArgs: ['Milk'],
     )).single;
     expect(reactivated['last_confirmed'], confirmed['last_confirmed']);
-    expect(await reopened.loadItems(id), [
+    expect(await withHistory.loadItems(id), [
       (name: 'Milk', status: ShoppingItemStatus.visible),
       bread,
     ]);
@@ -94,6 +107,15 @@ void main() {
     await store.setStatus(first.uuid, 'Milk', ShoppingItemStatus.confirmed);
     expect(await store.loadItems(first.uuid), [
       (name: 'Milk', status: ShoppingItemStatus.confirmed),
+    ]);
+    expect(await store.loadItems(second.uuid), [milk]);
+
+    final bread = await store.addItem(first.uuid, 'Bread');
+    await store.clearConfirmed(first.uuid);
+    await store.clearConfirmed(first.uuid);
+    expect(await store.loadItems(first.uuid), [
+      (name: 'Milk', status: ShoppingItemStatus.hidden),
+      bread,
     ]);
     expect(await store.loadItems(second.uuid), [milk]);
 
