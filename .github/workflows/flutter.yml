@@ -27,3 +27,37 @@ jobs:
         with:
           name: keks-debug
           path: build/app/outputs/flutter-apk/app-debug.apk
+      - name: Build ARM64 release for size analysis
+        run: |
+          cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/keks-debug.apk"
+          flutter build apk --release --no-pub --target-platform=android-arm64 --analyze-size
+      - name: Compare APK contents
+        run: |
+          python3 - "$RUNNER_TEMP/keks-debug.apk" build/app/outputs/flutter-apk/app-release.apk <<'PY'
+          from collections import Counter
+          from pathlib import Path
+          import sys
+          import zipfile
+
+          for filename in sys.argv[1:]:
+              path = Path(filename)
+              print(f"\n{path.name}: {path.stat().st_size:,} bytes")
+              with zipfile.ZipFile(path) as apk:
+                  groups = Counter()
+                  entries = [entry for entry in apk.infolist() if not entry.is_dir()]
+                  for entry in entries:
+                      parts = entry.filename.split("/")
+                      group = "/".join(parts[:2]) if parts[0] == "lib" else parts[0]
+                      groups[group] += entry.compress_size
+                  for group, size in groups.most_common():
+                      print(f"  {size:>12,}  {group}")
+                  print("Largest entries (compressed / uncompressed bytes):")
+                  for entry in sorted(entries, key=lambda e: e.compress_size, reverse=True)[:20]:
+                      print(f"  {entry.compress_size:>12,} / {entry.file_size:>12,}  {entry.filename}")
+          PY
+      - run: git diff --exit-code -- android .metadata pubspec.lock
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: keks-arm64-release-test
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
