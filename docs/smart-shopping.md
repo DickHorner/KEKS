@@ -1,0 +1,438 @@
+# Smart grocery defaults and store order — proposal
+
+Status: proposed, not implemented. Research checked 6 December 2026.
+This complements [the Agrama reference](agrama-reference.md); it does not
+replace the observed Agrama semantics or the quantity slice in PR #11.
+
+## Goal
+
+An item can be entered by name alone, immediately appears in a plausible
+department, and has a useful suggested unit. Shopping remains offline and
+registration-free. The same list can be arranged for different stores.
+The user can correct any suggestion and shop without configuration.
+The bundled catalog must be broadly populated before the first release.
+KEKS is a general shopping list, not a food or recipe app. Food, household,
+personal care, baby, pet, office/school supplies, basic DIY/garden supplies
+and everyday non-food purchases are first-class catalog coverage. A grocery,
+drugstore, hardware-store or mixed list uses the same item-entry workflow.
+Store profiles can select relevant departments without requiring a second
+catalog or blocking items from other departments.
+The user never has to create a catalog record, select a category or choose
+an initial unit in order to add an item. No catalog administration UI or
+initial setup wizard is part of the ordinary shopping flow.
+
+## Evidence and reuse
+
+German store layouts are similar at the level of broad zones but are not
+a universal aisle sequence.
+
+- [ALDI Nord store concept](https://www.aldi-nord.de/unternehmen/immobilien-und-expansion/filialkonzept.html):
+  produce, bakery and selected convenience products near the entrance;
+  deposit return commonly near the entrance.
+- [ALDI Süd store concept](https://www.aldi-sued.de/unternehmen/ueber-uns):
+  produce and chilled meat/fish near the entrance; dairy, cheese and cold
+  cuts along the far wall; baby products toward checkout.
+- [ALDI Nord/Süd common building specification, first store, 24 November 2025](https://www.aldi-nord.de/unternehmen/presse/pressemitteilungen/aldi-nord-und-aldi-sued-baubeschreibung-erste-filiale-in-wolfsburg-oeffnet.html):
+  fresh products at entry, outer circulation route.
+- [Kaufland planning interview, 3 February 2025](https://unternehmen.kaufland.de/presse/kaufland-corporate-blog/stimmt-es-eigentlich-dass-man-im-supermarkt-immer-gegen-den-uhrzeigersinn-laeuft):
+  produce/bakery/to-go, dry foods, chilled foods and service counters,
+  frozen and dairy, drinks near checkout. The planner explicitly notes
+  different floor areas and directions of circulation.
+- [Lidl non-food layout, 7 May 2026](https://unternehmen.lidl.de/pressemitteilungen/2026/260507_non-food-themenwelten?enddate=&search=&startdate=):
+  thematic non-food blocks between chilled area and checkout.
+- [AnyList category sets](https://help.anylist.com/articles/category-sets/)
+  and [OurGroceries categories](https://www.ourgroceries.com/user-guide):
+  automatic grouping and reorderable categories are established UX.
+  AnyList supports different category sets for the same list.
+
+### Open-source reference: KitchenOwl
+
+Direct inspection of [KitchenOwl at fce44b6](https://github.com/TomBursch/kitchenowl/tree/fce44b6e7200100d0258f46e1ac7ca2c2a059160)
+found:
+- [German names](https://github.com/TomBursch/kitchenowl/blob/fce44b6e7200100d0258f46e1ac7ca2c2a059160/backend/templates/l10n/de.json)
+  and English names: 655 item keys and 10 categories in each locale.
+- [Attributes](https://github.com/TomBursch/kitchenowl/blob/fce44b6e7200100d0258f46e1ac7ca2c2a059160/backend/templates/attributes.json):
+  655 item keys with category/icon metadata; not a verified unit-default catalog.
+- [Ordering implementation](https://github.com/TomBursch/kitchenowl/blob/fce44b6e7200100d0258f46e1ac7ca2c2a059160/backend/app/jobs/item_ordering.py):
+  records item precedence from shopping sequences, accumulates a decaying
+  pairwise cost matrix, then produces a greedy order. This implementation
+  operates on item IDs, not geographic locations. Its dense matrix uses
+  quadratic storage and its repeated sum-and-remove ranking has cubic
+  worst-case time in the number of learned items.
+- Repository/backend license: AGPL-3.0. GPLv3 section 13 permits combination
+  with AGPLv3 subject to the applicable terms; it does not silently relicense
+  copied code/data under GPL. See [GNU license FAQ](https://www.gnu.org/licenses/gpl-faq.html).
+  Do not import templates or code until their specific terms, attribution
+  and combined-work obligations are reviewed. The proposal below uses
+  independently specified grocery defaults and a smaller category-level
+  approach. No KitchenOwl files are copied.
+
+[Open Food Facts](https://openfoodfacts.github.io/openfoodfacts-server/api/tutorials/license-be-on-the-legal-side/)
+is a useful future source for barcode lookups, but its product database is
+ODbL, not a ready-made localized list of likely shopping units. Do not bundle
+the full product database or add a runtime service for this feature.
+
+### Broad catalog sources (reviewed 6 December 2026)
+
+- [Shopify Standard Product Taxonomy v2026-11](https://github.com/Shopify/product-taxonomy/releases/tag/v2026-11)
+  (13 November 2026), MIT, is the preferred general merchandise
+  vocabulary candidate, not an integration with Shopify's platform.
+  Directly parsed dist/de/categories.txt and dist/en/categories.txt in
+  the tagged repository tree: 14,606 distinct category IDs, matching
+  German and English labels, 26 top-level groups. The generated text
+  header says 2026-11-unstable; the numbers refer to the inspected tag
+  files, not a byte-verified release download. Verified branches include
+  1,122 hardware, 906 health/beauty, 2,286 home/garden, 243 office,
+  418 animal/pet, 252 baby/toddler and 764 food/beverage categories.
+  These counts include intermediate nodes, not distinct shopping items.
+  Examples: ha-6-14-6 screws, ha-6-14-1 wall anchors,
+  hg-10-7-4 toilet paper, hb-3-10-13-3 shampoo,
+  hb-3-12-19 toothpaste. The compact UTF-8 JSON projection of
+  [short category ID, German terminal label, English terminal label]
+  for all 14,606 records measured 855,668 bytes, before aliases,
+  shopping-unit profiles, index and APK compression. Preserve the MIT
+  notice. Prefer the pinned official release assets for a reproducible
+  import; filter irrelevant categories, retain meaningful parent terms,
+  and use hierarchy to disambiguate duplicate labels. No full attribute
+  schema, product SKUs, manufacturer names, SDK or runtime API.
+  The source classifies goods; it does not supply preferred purchase units
+  or physical store layouts. Map the useful concepts onto KEKS departments
+  and independently curated unit profiles. Enrich common singular/plural
+  forms, colloquial aliases and food/non-food gaps from appropriately
+  licensed sources. A user can still decide on the actual product in store.
+- [EU Common Procurement Vocabulary](https://ted.europa.eu/de/simap/cpv)
+  provides 9,454 codes according to the German federal economics ministry
+  (https://www.bundeswirtschaftsministerium.de/Navigation/DE/Service/CPV/suche.html).
+  Useful cross-check for generic hardware, office and other goods, but
+  includes public-sector services and technical procurement language;
+  verify reuse terms for the chosen distribution before importing.
+- [GS1 Global Product Classification](https://www.gs1-germany.de/standards/produktklassifikation-gpc/)
+  covers consumer goods including DIY and electronics, with free
+  multilingual access. Redistribution rights for the data have not been
+  verified; free access alone is insufficient. Prefer the MIT taxonomy
+  and CC0 sources rather than introduce unnecessary license restrictions.
+
+- [Ingredient Atlas at d61454f](https://github.com/ionmesca/ingredient-atlas/tree/d61454f74483bc0544fcf2a96824bf100c37f174):
+  promising initial source for generic food AND non-food concepts. The
+  directly inspected README reports 1,830 records, 18 categories, 157
+  subcategories and 8,735 aliases; food, household, personal-care and pet
+  coverage. Its [data license](https://github.com/ionmesca/ingredient-atlas/blob/d61454f74483bc0544fcf2a96824bf100c37f174/LICENSE-DATA.md)
+  explicitly releases project-authored metadata as CC0-1.0; tooling is MIT.
+  The reviewed schema has kind, category, subcategory, displayName,
+  aliases and aliasesDe. The full catalog has not yet been parsed or audited,
+  so the published record counts and German coverage are not independently
+  verified. Import only relevant public, approved generic metadata; exclude
+  images, nutrition, prompts, image metadata and other unused fields.
+  No image assets or resolver dependency are needed.
+- [Wikidata structured data](https://www.wikidata.org/wiki/Wikidata:Licensing)
+  is CC0 and supports multilingual labels and aliases beyond food. Use
+  targeted, reproducible development-time extracts for missing generic
+  household, stationery, tools, garden and other shopping terms. Review
+  category, ambiguity and buying-unit assignments; do not bundle a general
+  knowledge graph or query it from the phone.
+- [Open Beauty Facts, Open Pet Food Facts and Open Products Facts](https://github.com/openfoodfacts/openfoodfacts-server/blob/main/docs/api/tutorials/scanning-cosmetics-pet-food-and-other-products.md)
+  are additional candidate sources for package-unit and category evidence
+  outside food. Verify dataset-specific licensing and provenance before
+  reuse; prefer generic concepts over branded barcode records.
+
+- [Bundeslebensmittelschlüssel 4.0](https://blsdb.de/download),
+  Max Rubner-Institut (2025), DOI
+  [10.25826/Data20251217-134202-0](https://doi.org/10.25826/Data20251217-134202-0).
+  7,140 food/dish records in German and English, CC BY 4.0. Preferred
+  candidate for a broad generic vocabulary with attribution and documented
+  transformations. It is not a shopping-unit dictionary. Filter cooked
+  variants, prepared dishes and redundant nutrition-specific descriptions;
+  do not infer a shopping amount from nutrient reference units. The raw
+  XLSX has not yet been imported or profiled.
+- [Mealie at 256b1d3](https://github.com/mealie-recipes/mealie/tree/256b1d3cf58cec29ac0286e77de3a90782a2478d/mealie/repos/seed/resources):
+  directly parsed German and English food JSON: 580 food rows, 20 category
+  keys (18 nonempty), names and plural names; German unit JSON has 30
+  entries, not linked to per-item purchasing defaults. A compact UTF-8
+  JSON projection of ID, category, German singular/plural and English
+  singular/plural measured 38,830 bytes for all 580 rows (no APK compression,
+  lookup index or unit hints included). Repository license AGPL-3.0.
+- [Open Tandoor Data at be88a6e](https://github.com/TandoorRecipes/open-tandoor-data/tree/be88a6e6c2dec16bb889a87f56789351ad17d53e):
+  directly parsed build/de.json: 391 foods, 22 categories, 14 units,
+  51 store entries and 163 conversion entries. Includes store category
+  assignments and conversions, not verified preferred supermarket purchase
+  units. Some store orders are empty. The README specifies ODbL for schema
+  and DbCL for contents. If reused, keep the derived data as an independently
+  licensed database with attribution and satisfy applicable ODbL obligations.
+- [Groly at 1c560ef](https://github.com/peterthepeter/groly/tree/1c560ef5583537cab7ebffe5b560ed3b060dd3ef):
+  directly inspected src/lib/categories.ts: 1,341 literal keyword
+  occurrences (1,255 distinct strings), 12 keyword groups including
+  household and personal care, both German and English. Its
+  genericFoodsSeed.ts has optional g/ml/piece nutrition-tracking defaults;
+  these are not supermarket purchasing units (e.g. milk in ml). Repository
+  license AGPL-3.0.
+- Open Food Facts product data provides package-unit evidence and
+  multilingual taxonomies, but millions of branded SKUs, nutritional data
+  and package reference units are not appropriate for the bundled catalog.
+  Use only a targeted, reproducible offline analysis if needed and observe
+  the applicable data license. No API dependency or user data transfer.
+
+The earlier example table is a unit-profile specification, not the intended
+catalog size. Prefer openly licensed generic source data, then filter,
+deduplicate, normalize translations/aliases and assign departments and
+purchase-unit profiles offline during development. Do not copy AGPL source
+files into the GPL-only application or treat ODbL data as GPL. Check
+source-specific terms, provenance, attribution and distribution obligations
+before any import. Do not merge incompatible source data into one
+untraceable catalog.
+
+No examined source supplies comprehensive German supermarket purchase-unit
+defaults as-is. The likely retail unit must be explicitly supplied as
+curated data, based on grocery use rather than recipe/nutrition measures:
+milk -> l, flour -> kg, rice -> g, apple -> piece, cream -> tub, etc.
+Use reusable purchase-unit profiles per product family with specific overrides,
+not a hand-written conditional per article. The profiles are authored
+and validated by the project, never by the end user.
+
+## Proposed data and UX
+
+Maintain one comprehensive, compact bundled catalog of generic grocery
+concepts with stable IDs, localized names/aliases, default department ID
+and ordered unit hints. Aim for thousands of relevant concepts and
+aliases covering everyday food, household, personal care, baby, pet and
+non-food purchases rather than thousands of brand SKUs. The exact count
+is secondary to independently measured useful coverage. Use one canonical
+record per concept and reusable department/unit-profile IDs; keep the
+read-only catalog separate from the user's mutable SQLite shopping lists.
+Group related products by department, not by nutritional classification.
+Do not enumerate brands or package SKUs. Author German and English labels;
+allow independent aliases (e.g. Paprika/bell pepper, Paprikapulver/paprika
+powder, Quark, Topfen). Preserve the literal user-entered name and existing
+(list_uuid, name) identity. A catalog match is metadata, not a rename or
+merge of rows.
+
+Lookup: exact normalized name/alias first (trim, case normalization,
+whitespace normalization); known specific variants before generic matching.
+Avoid arbitrary substring matching. Support tested common inflections,
+spelling variants and exact aliases without forcing autocomplete selection.
+Unrecognized or ambiguous entries are immediately added as plain text in
+Other, with no fabricated unit and no mandatory catalog creation or
+correction dialogue. Correcting a unit or department, if desired, uses
+the ordinary item edit and remembers the preference automatically. A correction takes priority over the
+catalog; save explicit category overrides and last user-chosen unit locally,
+scoped to the actual product/name and list where appropriate. Current history
+already preserves quantity and unit (PR #11); reuse it rather than add a
+second copy of the user's unit. Keep free-text units.
+
+A unit suggestion is not a guessed quantity. For a name-only entry, retain
+quick add and show a useful unit hint in the amount editor; do not silently
+turn 'Reis' into an order for 1 g. Preselect the likely unit when entering
+an amount; display the actual quantity only when specified. When a numeric
+amount is provided without a unit (e.g. 'Milch 2'), the likely purchase
+unit can be applied directly; an explicit unit always wins. Never require
+a modal selection to confirm a good default. Parsing numeric quick input
+is a separate small testable step; avoid guessing with ambiguous names. Existing
+quantity=1/unit='' can continue to represent a plain entry without an
+explicit amount. Explicit user input and previously saved amounts win.
+Do not infer prices, pack sizes, quantities, units from locale, or medical
+dosage. Whole amounts follow PR #11; decimal amounts (0.5 l / 1.5 kg) are
+a follow-up decision with validation and migration tests.
+
+### Unit-profile examples: German supermarket
+
+The following table is a reviewable specification of likely unit defaults,
+not a measured frequency distribution, exhaustive product catalog, or
+retailer planogram. Expand the actual catalog from reviewed data sources,
+not merely these examples. Units listed in order: first suggested, then useful
+alternatives. A single row may cover several independently matched names.
+Translate labels for English in the runtime catalog. Department IDs and
+relative order are KEKS proposals.
+
+| Department (ID) | Product names / examples | Suggested units |
+| --- | --- | --- |
+| Produce (produce) | Apfel, Birne, Banane, Orange, Mandarine, Zitrone, Limette, Grapefruit, Kiwi, Mango, Avocado, Pfirsich, Nektarine, Granatapfel, Ananas, Melone | Stück, kg, g |
+| Produce | Erdbeeren, Himbeeren, Heidelbeeren, Brombeeren, Johannisbeeren, Kirschen, Trauben, Pflaumen | g, kg, Schale |
+| Produce | Kartoffeln, Zwiebeln, Möhren, Karotten, Rote Bete, Pastinaken, Süßkartoffeln | kg, g, Stück |
+| Produce | Gurke, Paprika, Tomate, Zucchini, Aubergine, Kürbis, Brokkoli, Blumenkohl, Kohlrabi, Lauch, Fenchel, Sellerie, Radieschen, Weißkohl, Rotkohl, Wirsing | Stück, g, kg |
+| Produce | Kopfsalat, Eisbergsalat, Romanasalat, Chinakohl, Endivie | Stück, g |
+| Produce | Feldsalat, Rucola, Spinat, Champignons, Pilze, Spargel, Rosenkohl, grüne Bohnen, Erbsenschoten | g, kg, Packung |
+| Produce | Petersilie, Schnittlauch, Dill, Koriander, Basilikum, Minze, Frühlingszwiebeln | Bund, Topf, g |
+| Produce | Knoblauch, Ingwer | Stück, g |
+| Bakery (bakery) | Brot, Baguette, Toastbrot, Brötchen, Croissant, Brezel, Laugenstange, Kuchen, Muffin, Berliner | Stück, Packung, g |
+| Dry grains (grains) | Reis, Couscous, Bulgur, Quinoa, Hirse, Grieß, Polenta, Graupen, Haferflocken | g, kg, Packung |
+| Dry grains | Nudeln, Spaghetti, Penne, Makkaroni, Lasagneplatten, Glasnudeln | g, kg, Packung |
+| Dry grains | Linsen, Kichererbsen, getrocknete Bohnen, getrocknete Erbsen | g, kg, Packung |
+| Baking (baking) | Mehl, Zucker, Rohrzucker | kg, g, Packung |
+| Baking | Puderzucker, Speisestärke, Kakao, Kuvertüre, Kokosraspeln, gemahlene Mandeln, Backmohn, Rosinen | g, Packung, kg |
+| Baking | Backpulver, Vanillezucker, Trockenhefe, Tortenguss, Gelatine | Päckchen, g, Packung |
+| Baking | Frische Hefe | Würfel, g |
+| Breakfast & spreads (breakfast) | Müsli, Cornflakes, Granola, Frühstücksflocken | g, kg, Packung |
+| Breakfast & spreads | Marmelade, Konfitüre, Honig, Nuss-Nougat-Creme, Erdnussbutter | Glas, g |
+| Breakfast & spreads | Knäckebrot, Reiswaffeln, Zwieback | Packung, g |
+| Preserved food (preserved) | Mais, Dosentomaten, geschälte Tomaten, Erbsen, Kidneybohnen, Kichererbsen (Dose), Thunfisch (Dose), Kokosmilch | Dose, g, ml |
+| Preserved food | Gewürzgurken, Oliven, Sauerkraut, Apfelmus, Rotkohl (Glas), Kapern, Pesto | Glas, g |
+| Preserved food | Passierte Tomaten, Tomatenmark, fertige Tomatensoße | Packung, g, Glas, Tube |
+| Oil & seasoning (seasoning) | Olivenöl, Rapsöl, Sonnenblumenöl, Sesamöl, Essig, Balsamico | ml, l, Flasche |
+| Oil & seasoning | Salz | g, kg, Packung |
+| Oil & seasoning | Pfeffer, Curry, Paprikapulver, Zimt, Muskat, Kreuzkümmel, Kurkuma, Oregano, Thymian, Rosmarin, Lorbeer | g, Glas, Packung |
+| Oil & seasoning | Senf, Ketchup, Mayonnaise, Sojasoße, Worcestersoße, Tabasco, Salatdressing | Flasche, Glas, g, ml |
+| Oil & seasoning | Brühe, Brühwürfel, Suppenpulver | Packung, g, Stück |
+| Coffee & tea (coffee_tea) | Kaffee, Kaffeebohnen, Espressopulver, Instantkaffee | g, kg, Packung |
+| Coffee & tea | Tee, Kräutertee, Früchtetee | Packung, g |
+| Coffee & tea | Kaffeefilter, Kaffeepads, Kapseln | Packung, Stück |
+| Snacks & sweets (snacks) | Schokolade, Pralinen, Riegel | Tafel, Stück, g, Packung |
+| Snacks & sweets | Chips, Salzstangen, Cracker, Kekse, Gummibärchen, Popcorn, Studentenfutter, Nüsse | g, Packung |
+| Snacks & sweets | Kaugummi, Bonbons | Packung, g |
+| Fresh meat & fish (meat_fish) | Hackfleisch, Rinderhack, Schweinefleisch, Rindfleisch, Hähnchenbrust, Pute, Geschnetzeltes, Lachs, Kabeljau, Forelle, Garnelen | g, kg, Packung |
+| Fresh meat & fish | Steak, Schnitzel, Kotelett, Bratwurst, Hähnchen, Fischfilet | Stück, g, kg |
+| Cold cuts & deli (deli) | Salami, Schinken, Mortadella, Aufschnitt, Fleischwurst, Bacon, Räucherlachs | g, Packung |
+| Cold cuts & deli | Hummus, Antipasti, Feinkostsalat, Krautsalat, Tofu, Tempeh, frische Falafel | g, Becher, Packung |
+| Cold cuts & deli | Frische Tortellini, Gnocchi, frischer Pizzateig, Blätterteig | Packung, g |
+| Dairy & eggs (dairy) | Milch, Vollmilch, Frischmilch, Buttermilch, Kefir, Haferdrink, Sojadrink, Mandeldrink | l, ml, Packung |
+| Dairy & eggs | Sahne, Schlagsahne, saure Sahne, Schmand, Crème fraîche | Becher, ml, g |
+| Dairy & eggs | Joghurt, Quark, Skyr, Frischkäse, Mascarpone, Pudding | g, Becher, Packung |
+| Dairy & eggs | Butter, Margarine, Gouda, Emmentaler, Parmesan, Feta, Mozzarella, Camembert | g, Packung, Stück |
+| Dairy & eggs | Eier | Stück, Packung |
+| Frozen (frozen) | TK-Erbsen, TK-Spinat, TK-Gemüse, TK-Beeren, TK-Fisch, Pommes, Kroketten, Eiswürfel | g, kg, Packung |
+| Frozen | Tiefkühlpizza, TK-Brötchen, Fischstäbchen | Stück, Packung, g |
+| Frozen | Speiseeis, Eiscreme | ml, l, Packung |
+| Drinks (drinks) | Wasser, Mineralwasser, Saft, Apfelsaft, Orangensaft, Limonade, Cola, Eistee, Bier, Wein, Sekt | l, Flasche, Kasten, ml |
+| Drinks | Sirup, Spirituosen, Konzentrate | ml, l, Flasche |
+| Household (household) | Toilettenpapier, Küchenrolle, Taschentücher, Müllbeutel, Gefrierbeutel, Backpapier, Alufolie, Frischhaltefolie, Schwämme | Packung, Rolle, Stück |
+| Household | Waschmittel, Weichspüler, Spülmittel, Allzweckreiniger, Glasreiniger | l, ml, Flasche, kg |
+| Household | Geschirrspültabs, Waschmittelpods | Stück, Packung |
+| Hygiene (hygiene) | Shampoo, Duschgel, Flüssigseife, Mundspülung, Bodylotion | ml, Flasche |
+| Hygiene | Zahnpasta, Sonnencreme, Handcreme | Tube, ml, g |
+| Hygiene | Zahnbürste, Rasierer, Rasierklingen, Deo, Seife, Tampons, Binden, Wattepads | Stück, Packung |
+| Baby (baby) | Windeln, Feuchttücher, Wickelunterlagen | Packung, Stück |
+| Baby | Babybrei, Babynahrung, Milchpulver | g, Glas, Packung |
+| Pet supplies (pet) | Katzenfutter, Hundefutter | Dose, g, kg, Packung |
+| Pet supplies | Trockenfutter, Katzenstreu, Kleintierstreu | kg, Packung, l |
+| Non-food (non_food) | Batterien, Glühbirnen, Kerzen, Blumen, Geschenkpapier, Klebeband, Stifte, Haushaltsgegenstände | Stück, Packung |
+| Other (other) | Unknown / ambiguous | none; free text |
+
+Ambiguity examples: fresh tomatoes versus canned tomatoes; fresh spinach
+versus frozen spinach; fresh salmon versus smoked or frozen salmon; cream
+versus hand cream; butter versus peanut butter; coconut milk versus milk;
+fresh milk versus shelf-stable UHT milk; fresh yeast versus dry yeast.
+Use explicit product aliases and contextual variants. UHT milk can be
+assigned to a shelf-stable department when the store requires it; the
+fresh-milk default is not an immutable fact. Allow store-specific placement
+corrections if experience shows category-level ordering is insufficient.
+
+## Store order: start simple, then learn
+
+Keep product category independent of store layout and of shopping-list
+identity. A store profile is a named ordered sequence of department IDs,
+not a duplicate shopping list. Start with one configurable generic profile,
+for example produce → bakery → dry grains → baking → breakfast → preserved
+→ seasoning → coffee/tea → snacks → household → hygiene → baby → pet
+→ meat/fish → deli → dairy → frozen → drinks → non-food → other.
+This is a convenience default, not an asserted store layout. Put unknowns
+at the end without hiding them. Keep checkout separate from product
+departments. Provide reorder by drag; preserve the relative order of
+products within a group initially. Hide empty groups and keep purchased
+items out of the remaining route. Do not reorder mid-trip.
+
+A user can select a different profile for the same shopping list when
+changing stores. Later allow copying/editing a profile by branch name;
+a chain template is a starting point, not verified coordinates. No GPS,
+indoor map, retailer API, paid service or traveling-salesman solver needed.
+Do not claim an optimal physical path from category order alone.
+
+### Learning from actual shopping
+
+KitchenOwl proves the feasibility of learning precedence from purchase
+sequences. For KEKS, use category-level observations initially, not a
+dense item-by-item matrix. Record only the order of local, deliberate
+check-offs in a store-specific shopping session; ignore remote check-offs,
+bulk operations, undone checks, and repeated appearances of the same
+department when extracting a first-visit sequence. Do not derive a trip
+from last_confirmed alone: it is overwritten by later checks and has no
+store/session identity. A completed session must be explicitly identified;
+the existing cleanup action may offer to finish it, but not every cleanup
+is a shopping trip. Store only necessary local observations, with reset
+and opt-out. No location tracking or analytics.
+
+Illustration: successive trips yield produce before bakery, bakery before
+dairy, dairy before frozen. Accumulate pairwise evidence only among
+departments actually observed together. Missing categories provide no
+evidence. Compare repeated trips, not the number of items checked.
+A sparse/ambiguous record leaves the prior order intact. Derive a stable
+ranking minimizing disagreements with reliable precedence, breaking ties
+using the current manual order; handle inconsistent cycles without
+dropping categories. Start with a proposed order after sufficient
+consistent observations (e.g. at least three independent sessions and
+75% agreement, thresholds to validate); apply after user approval at
+session boundaries. Manual correction wins over learning. Automatic
+updates may be considered later if stable and reversible. This is a
+design proposal, not an implementation of KitchenOwl's exact algorithm.
+
+Resource target: around 20 categories gives at most 400 pair counters
+(about 1.6 KiB raw at 32 bits each, before storage overhead), versus
+hundreds of thousands of cells for a catalog with hundreds of products.
+Lookup by normalized alias should be an in-memory map after loading
+the small catalog; no SQL or network call for each typed character.
+Measure actual catalog bytes and ARM64 APK delta when implemented.
+Do not add an ML runtime, embedding database, extra images, or network
+service.
+
+### Non-food coverage is mandatory
+
+Examples for independent acceptance tests (not an exhaustive catalog):
+toilet paper -> pack/roll; laundry detergent -> kg/l/pack (powder vs
+liquid); dishwashing tablets -> pack/piece; shampoo -> ml/bottle;
+toothpaste -> tube/ml; diapers -> pack/piece; cat litter -> l/kg;
+dog food -> kg/can/pack; printer paper -> pack/sheet; pens -> piece/pack;
+batteries -> pack/piece; screws and wall plugs -> piece/pack;
+cable -> m/roll; paint -> l; potting soil -> l/bag; seeds -> pack.
+Prefer the appropriate variant-specific unit when the text identifies it.
+Ambiguous forms such as detergent retain a plausible pack default or a
+short alternative choice, without forcing a selection.
+
+These are product-family coverage requirements, not a commitment to add
+specialized product attributes (sizes, voltages, screw threads, dosages,
+etc.) or extra store-specific data models. Users can always enter the
+desired description as ordinary free text. Use the same small catalog
+and general item model across all lists.
+
+## Implementation order / acceptance
+
+1. Finish PR #11 and verify migration/persistence/build. Add catalog and
+   unit hints as a self-contained slice; exact matching, ambiguous/unknown
+   fallback, manual precedence, German/English aliases. No new runtime
+   dependency. First produce a reproducible catalog build, provenance/license
+   manifest, and coverage audit. Include ordinary shopping terms independently
+   of the source lists, plus plurals, synonyms, brand-free variants,
+   ambiguous compounds, household/non-food and misspellings. Measure correct
+   category and first-choice purchasing-unit rates separately, including
+   unknowns, with separate results for food, household/personal care,
+   baby/pet and general non-food (including school/office and basic DIY/garden).
+   Aim for >=95% correct first-choice units and categories on a reviewed
+   everyday-shopping benchmark; do not hide weak non-food performance in a
+   food-heavy aggregate or claim population coverage from this proposed target. Record raw catalog bytes and actual release
+   APK delta; initial size budget <=1 MiB UTF-8 catalog, subject to evidence.
+   Test unit suggestions do not invent amounts or overwrite history, and
+   no catalog miss requires an extra action or blocks adding a custom item.
+2. Add category metadata and grouped list UI using existing store and
+   status model. Persist explicit corrections, not inferred names or
+   transient sort indices. Test separate lists, active vs hidden/confirmed,
+   manual override, reload, and stable ordering. Add only schema needed for
+   this slice; retain existing records during migration.
+3. Add a configurable department sequence per local store profile; same
+   list, different order. Test defaults, drag/reorder, missing categories,
+   persisted profile choice, unknown fallback and isolation. No retailer
+   integration.
+4. Learn from local store-specific sessions after real-use feedback.
+   Test multiple trips, missing departments, noise, conflicting order,
+   undo, remote updates, no mid-trip reordering, reset, deterministic
+   output and bounded memory. Compare learning to manual baseline.
+
+For later synchronization, category overrides may be shared as list-item
+metadata where intentionally edited, but personal shopping-route profiles
+and session learning remain local unless the maintainer explicitly decides
+otherwise. This avoids collecting shopping behavior and prevents one
+participant's store layout changing another participant's list view.
+Do not postpone core sharing indefinitely for optional learning polish.
+
+## Non-goals
+
+No product inventory, full grocery SKU database, barcode scanning, recipe
+parser, location permission, route coordinates, retailer scraping,
+unverified aisle number prediction, generalized recommendation engine,
+or imported proprietary Agrama code. The goal is faster shopping with
+the least interaction and small, testable changes.
