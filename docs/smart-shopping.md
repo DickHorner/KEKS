@@ -11,6 +11,12 @@ department, and has a useful suggested unit. Shopping remains offline and
 registration-free. The same list can be arranged for different stores.
 The user can correct any suggestion and shop without configuration.
 The bundled catalog must be broadly populated before the first release.
+KEKS is a general shopping list, not a food or recipe app. Food, household,
+personal care, baby, pet, office/school supplies, basic DIY/garden supplies
+and everyday non-food purchases are first-class catalog coverage. A grocery,
+drugstore, hardware-store or mixed list uses the same item-entry workflow.
+Store profiles can select relevant departments without requiring a second
+catalog or blocking items from other departments.
 The user never has to create a catalog record, select a category or choose
 an initial unit in order to add an item. No catalog administration UI or
 initial setup wizard is part of the ordinary shopping flow.
@@ -68,6 +74,29 @@ the full product database or add a runtime service for this feature.
 
 ### Broad catalog sources (reviewed 6 December 2026)
 
+- [Ingredient Atlas at d61454f](https://github.com/ionmesca/ingredient-atlas/tree/d61454f74483bc0544fcf2a96824bf100c37f174):
+  promising initial source for generic food AND non-food concepts. The
+  directly inspected README reports 1,830 records, 18 categories, 157
+  subcategories and 8,735 aliases; food, household, personal-care and pet
+  coverage. Its [data license](https://github.com/ionmesca/ingredient-atlas/blob/d61454f74483bc0544fcf2a96824bf100c37f174/LICENSE-DATA.md)
+  explicitly releases project-authored metadata as CC0-1.0; tooling is MIT.
+  The reviewed schema has kind, category, subcategory, displayName,
+  aliases and aliasesDe. The full catalog has not yet been parsed or audited,
+  so the published record counts and German coverage are not independently
+  verified. Import only relevant public, approved generic metadata; exclude
+  images, nutrition, prompts, image metadata and other unused fields.
+  No image assets or resolver dependency are needed.
+- [Wikidata structured data](https://www.wikidata.org/wiki/Wikidata:Licensing)
+  is CC0 and supports multilingual labels and aliases beyond food. Use
+  targeted, reproducible development-time extracts for missing generic
+  household, stationery, tools, garden and other shopping terms. Review
+  category, ambiguity and buying-unit assignments; do not bundle a general
+  knowledge graph or query it from the phone.
+- [Open Beauty Facts, Open Pet Food Facts and Open Products Facts](https://github.com/openfoodfacts/openfoodfacts-server/blob/main/docs/api/tutorials/scanning-cosmetics-pet-food-and-other-products.md)
+  are additional candidate sources for package-unit and category evidence
+  outside food. Verify dataset-specific licensing and provenance before
+  reuse; prefer generic concepts over branded barcode records.
+
 - [Bundeslebensmittelschlüssel 4.0](https://blsdb.de/download),
   Max Rubner-Institut (2025), DOI
   [10.25826/Data20251217-134202-0](https://doi.org/10.25826/Data20251217-134202-0).
@@ -117,7 +146,7 @@ No examined source supplies comprehensive German supermarket purchase-unit
 defaults as-is. The likely retail unit must be explicitly supplied as
 curated data, based on grocery use rather than recipe/nutrition measures:
 milk -> l, flour -> kg, rice -> g, apple -> piece, cream -> tub, etc.
-Use reusable unit profiles per food family with specific overrides,
+Use reusable purchase-unit profiles per product family with specific overrides,
 not a hand-written conditional per article. The profiles are authored
 and validated by the project, never by the end user.
 
@@ -304,6 +333,25 @@ Measure actual catalog bytes and ARM64 APK delta when implemented.
 Do not add an ML runtime, embedding database, extra images, or network
 service.
 
+### Non-food coverage is mandatory
+
+Examples for independent acceptance tests (not an exhaustive catalog):
+toilet paper -> pack/roll; laundry detergent -> kg/l/pack (powder vs
+liquid); dishwashing tablets -> pack/piece; shampoo -> ml/bottle;
+toothpaste -> tube/ml; diapers -> pack/piece; cat litter -> l/kg;
+dog food -> kg/can/pack; printer paper -> pack/sheet; pens -> piece/pack;
+batteries -> pack/piece; screws and wall plugs -> piece/pack;
+cable -> m/roll; paint -> l; potting soil -> l/bag; seeds -> pack.
+Prefer the appropriate variant-specific unit when the text identifies it.
+Ambiguous forms such as detergent retain a plausible pack default or a
+short alternative choice, without forcing a selection.
+
+These are product-family coverage requirements, not a commitment to add
+specialized product attributes (sizes, voltages, screw threads, dosages,
+etc.) or extra store-specific data models. Users can always enter the
+desired description as ordinary free text. Use the same small catalog
+and general item model across all lists.
+
 ## Implementation order / acceptance
 
 1. Finish PR #11 and verify migration/persistence/build. Add catalog and
@@ -314,9 +362,11 @@ service.
    of the source lists, plus plurals, synonyms, brand-free variants,
    ambiguous compounds, household/non-food and misspellings. Measure correct
    category and first-choice purchasing-unit rates separately, including
-   unknowns. Aim for >=95% correct first-choice units and categories on a
-   reviewed everyday-shopping benchmark; do not claim population coverage
-   from this proposed target. Record raw catalog bytes and actual release
+   unknowns, with separate results for food, household/personal care,
+   baby/pet and general non-food (including school/office and basic DIY/garden).
+   Aim for >=95% correct first-choice units and categories on a reviewed
+   everyday-shopping benchmark; do not hide weak non-food performance in a
+   food-heavy aggregate or claim population coverage from this proposed target. Record raw catalog bytes and actual release
    APK delta; initial size budget <=1 MiB UTF-8 catalog, subject to evidence.
    Test unit suggestions do not invent amounts or overwrite history, and
    no catalog miss requires an extra action or blocks adding a custom item.
