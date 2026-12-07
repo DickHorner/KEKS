@@ -36,10 +36,20 @@ fi
   --key-pass env:KEKS_ALPHA_KEYSTORE_PASSWORD --v4-signing-enabled false \
   --out "$output" "$input"
 
-verification=$("$build_tools/apksigner" verify --verbose --print-certs "$output")
+# Hash the actual DER certificate, not apksigner's human-readable signer label.
+verification=$("$build_tools/apksigner" verify --verbose --print-certs-pem "$output")
 printf '%s\n' "$verification"
-signed_fingerprint=$(sed -nE 's/^Signer #[0-9]+ certificate SHA-256 digest: ([0-9a-fA-F]+)$/\1/p' <<< "$verification")
-[[ "${signed_fingerprint,,}" == "$expected" ]]
+if [[ $(grep -Fxc -- '-----BEGIN CERTIFICATE-----' <<< "$verification") != 1 ||
+      $(grep -Fxc -- '-----END CERTIFICATE-----' <<< "$verification") != 1 ]]; then
+  echo "Expected exactly one APK signing certificate." >&2
+  exit 1
+fi
+signed_fingerprint=$(sed -n '/^-----BEGIN CERTIFICATE-----$/,/^-----END CERTIFICATE-----$/p' <<< "$verification" |
+  sed '1d;$d' | base64 --decode | sha256sum | cut -d ' ' -f 1)
+if [[ "$signed_fingerprint" != "$expected" ]]; then
+  echo "APK signing certificate does not match the pinned fingerprint." >&2
+  exit 1
+fi
 
 badging=$("$build_tools/aapt" dump badging "$output")
 grep -Fq "package: name='com.github.dickhorner.keks' versionCode='$code' versionName='$version'" <<< "$badging"
