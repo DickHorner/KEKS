@@ -582,44 +582,59 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                       ],
                     ),
                   ),
-                  const Divider(height: 1),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _controller,
-                            focusNode: _inputFocus,
-                            textInputAction: TextInputAction.done,
-                            textCapitalization: TextCapitalization.sentences,
-                            onChanged: (_) => setState(() {}),
-                            onEditingComplete: () {},
-                            onSubmitted: _addItem,
-                            decoration: InputDecoration(
-                              hintText: strings.addItem,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
+                ],
+              ),
+            ),
+      bottomNavigationBar: items == null
+          ? null
+          : Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _controller,
+                              focusNode: _inputFocus,
+                              textInputAction: TextInputAction.done,
+                              textCapitalization: TextCapitalization.sentences,
+                              onChanged: (_) => setState(() {}),
+                              onEditingComplete: () {},
+                              onSubmitted: _addItem,
+                              decoration: InputDecoration(
+                                hintText: strings.addItem,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                isDense: true,
                               ),
-                              isDense: true,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(64, 48),
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                          const SizedBox(width: 8),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(64, 48),
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                            ),
+                            onPressed: _saving || query.isEmpty
+                                ? null
+                                : () => _addItem(_controller.text),
+                            child: Text(strings.add),
                           ),
-                          onPressed: _saving || query.isEmpty
-                              ? null
-                              : () => _addItem(_controller.text),
-                          child: Text(strings.add),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
     );
