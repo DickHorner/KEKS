@@ -10,7 +10,7 @@
   <a href="#contributing">Contributing</a>
 </p>
 
-> **Early development:** K.E.K.S. is currently a project in early development. No public release is available yet. The features below describe what we are building, not what has already shipped.
+> **Early development:** K.E.K.S. is currently a project in early development. Experimental alpha builds are distributed through [GitHub Releases](https://github.com/DickHorner/KEKS/releases) once signing is configured. The features below describe what we are building, not what has already shipped.
 
 ## The idea
 
@@ -57,7 +57,7 @@ K.E.K.S. is being developed in small, testable steps.
 - [ ] Implement invitation links and shared-list management.
 - [ ] Prepare a first installable release.
 
-CI builds debug APKs. See [the build instructions](docs/bootstrap.md). No public release is available yet.
+CI builds debug and optimized ARM64 APKs. See [the build instructions](docs/bootstrap.md) and [alpha release / Obtainium setup](docs/alpha-releases.md). No stable release is available yet.
 
 ## Under the hood
 
