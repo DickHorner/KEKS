@@ -3,7 +3,19 @@
 The app supports creating and switching between local SQLite shopping lists,
 adding and checking off items, clearing completed items into history, and
 reusing them from input suggestions, including their editable quantities
-and optional units. The [reference data model](agrama-reference.md) records the
+and optional units. The text-first shopping screen follows the system's German
+or English locale (including Material controls), places pending items before
+completed items, and keeps item entry at the bottom of the screen. History
+suggestions are text rows, available when the entry field is focused or has
+a prefix; their previous amounts are retained. The original default list title
+is localized for display, without rewriting stored or user-defined titles.
+The theme uses a muted green accent in light and dark mode. No product icons,
+image tiles or bottom navigation are used.
+
+Catalog lookup, unit hints, merchandise groups and store ordering are not
+implemented by this UI slice. See [smart shopping design](smart-shopping.md).
+
+The [reference data model](agrama-reference.md) records the
 Agrama evidence and deliberate KEKS decisions. Firebase and sharing are not
 implemented.
 

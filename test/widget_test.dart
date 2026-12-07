@@ -99,15 +99,25 @@ class TestStore implements ShoppingListStore {
 void main() {
   late TestStore store;
 
-  setUp(() => store = TestStore());
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    store = TestStore();
+    binding.platformDispatcher.localesTestValue = const [Locale('en', 'US')];
+    addTearDown(binding.platformDispatcher.clearLocalesTestValue);
+  });
 
   testWidgets('Adds and checks off an item', (tester) async {
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Milk');
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+    final addButton = find.widgetWithText(FilledButton, 'Add');
+    expect(tester.widget<FilledButton>(addButton).onPressed, isNotNull);
+    await tester.tap(addButton);
     await tester.pumpAndSettle();
-    expect(find.text('Milk'), findsOneWidget);
+    expect(find.widgetWithText(CheckboxListTile, 'Milk'), findsOneWidget);
+    expect(store.items.single.name, 'Milk');
     await tester.tap(find.byType(CheckboxListTile));
     await tester.pumpAndSettle();
     expect(
@@ -121,7 +131,12 @@ void main() {
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '   ');
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+    expect(
+      tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Add')).onPressed,
+      isNull,
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.byType(CheckboxListTile), findsNothing);
     expect(store.items, isEmpty);
@@ -143,7 +158,10 @@ void main() {
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), ' Milk ');
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+    final addButton = find.widgetWithText(FilledButton, 'Add');
+    expect(tester.widget<FilledButton>(addButton).onPressed, isNotNull);
+    await tester.tap(addButton);
     await tester.pumpAndSettle();
     expect(find.byType(CheckboxListTile), findsOneWidget);
     expect(
@@ -157,7 +175,10 @@ void main() {
     await tester.pumpAndSettle();
     store.failWrites = true;
     await tester.enterText(find.byType(TextField), 'Milk');
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+    final addButton = find.widgetWithText(FilledButton, 'Add');
+    expect(tester.widget<FilledButton>(addButton).onPressed, isNotNull);
+    await tester.tap(addButton);
     await tester.pumpAndSettle();
     expect(find.text('Could not save item. Try again.'), findsOneWidget);
     expect(
@@ -173,7 +194,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Milk'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('New list'));
+    await tester.tap(find.widgetWithText(TextButton, 'New list'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
@@ -187,9 +208,13 @@ void main() {
     expect(find.text('Milk'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'Screws');
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+    final addButton = find.widgetWithText(FilledButton, 'Add');
+    expect(tester.widget<FilledButton>(addButton).onPressed, isNotNull);
+    await tester.tap(addButton);
     await tester.pumpAndSettle();
-    expect(find.text('Screws'), findsOneWidget);
+    expect(find.widgetWithText(CheckboxListTile, 'Screws'), findsOneWidget);
+    expect(store.itemsByList[store.lists.last.uuid]!.single.name, 'Screws');
 
     await tester.tap(find.byType(DropdownButton<String>));
     await tester.pumpAndSettle();
@@ -220,7 +245,14 @@ void main() {
       'default',
     );
     await tester.enterText(find.byType(TextField), 'Milk');
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+    final addButton = find.widgetWithText(FilledButton, 'Add');
+    expect(tester.widget<FilledButton>(addButton).onPressed, isNotNull);
+    final error = find.byType(SnackBar);
+    expect(error, findsOneWidget);
+    expect(tester.getRect(error).bottom,
+        lessThanOrEqualTo(tester.getRect(addButton).top));
+    await tester.tap(addButton);
     await tester.pumpAndSettle();
     expect(store.items.single.name, 'Milk');
     expect(store.itemsByList[other.uuid], isEmpty);
@@ -245,12 +277,12 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'mi');
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(ActionChip, 'Milk'), findsOneWidget);
+    expect(find.byKey(const ValueKey('history:Milk')), findsOneWidget);
     expect(find.text('Mineral water'), findsNothing);
-    await tester.tap(find.widgetWithText(ActionChip, 'Milk'));
+    await tester.tap(find.byKey(const ValueKey('history:Milk')));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(CheckboxListTile, 'Milk'), findsOneWidget);
-    expect(find.byType(ActionChip), findsNothing);
+    expect(find.byKey(const ValueKey('history:Milk')), findsNothing);
     expect(store.items.first.status, ShoppingItemStatus.visible);
     expect(store.items, hasLength(2));
   });
@@ -299,7 +331,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'ri');
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ActionChip, 'Rice'));
+    await tester.tap(find.byKey(const ValueKey('history:Rice')));
     await tester.pumpAndSettle();
     expect(find.text('500 g'), findsOneWidget);
     expect(store.items.single.status, ShoppingItemStatus.visible);
@@ -320,5 +352,157 @@ void main() {
     expect(find.text('Could not save quantity. Try again.'), findsOneWidget);
     expect(find.text('2 l'), findsOneWidget);
     expect(store.items.single.quantity, 2);
+  });
+
+  testWidgets('Displays German UI and dialogs for the German system locale', (tester) async {
+    binding.platformDispatcher.localesTestValue = const [
+      Locale('de', 'DE'),
+      Locale('en', 'US'),
+    ];
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Einkaufsliste'), findsOneWidget);
+    expect(find.text('Neue Liste'), findsOneWidget);
+    expect(find.text('Artikel hinzufügen'), findsOneWidget);
+    expect(find.text('Hinzufügen'), findsOneWidget);
+    expect(find.text('Deine Liste ist leer.'), findsOneWidget);
+    final context = tester.element(find.byType(ShoppingListPage));
+    expect(Localizations.localeOf(context).languageCode, 'de');
+    expect(MaterialLocalizations.of(context).cancelButtonLabel.toLowerCase(), 'abbrechen');
+
+    await tester.enterText(find.byType(TextField), 'Milch');
+    await tester.pump();
+    final addButton = find.widgetWithText(FilledButton, 'Hinzufügen');
+    expect(tester.widget<FilledButton>(addButton).onPressed, isNotNull);
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Offen · 1'), findsOneWidget);
+    expect(find.widgetWithText(CheckboxListTile, 'Milch'), findsOneWidget);
+    expect(store.items.single.name, 'Milch');
+    await tester.tap(find.byTooltip('Menge für Milch ändern'));
+    await tester.pumpAndSettle();
+    expect(find.text('Menge'), findsOneWidget);
+    expect(find.text('Einheit (optional)'), findsOneWidget);
+    await tester.tap(find.text('Abbrechen'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(TextButton, 'Neue Liste'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Shopping list');
+    await tester.tap(find.text('Erstellen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Shopping list'), findsOneWidget);
+    expect(store.lists.last.title, 'Shopping list');
+    expect(store.lists.first.title, 'Shopping list');
+  });
+
+  testWidgets('Keeps open items above completed ones in a compact text list', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    store.items.addAll([
+      (name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 2, unit: 'l'),
+      (name: 'Bread', status: ShoppingItemStatus.visible, quantity: 1, unit: ''),
+    ]);
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+
+    expect(tester.getTopLeft(find.text('Bread')).dy,
+        lessThan(tester.getTopLeft(find.text('Milk')).dy));
+    expect(find.text('To buy · 1'), findsOneWidget);
+    expect(find.text('Completed · 1'), findsOneWidget);
+    expect(find.text('2 l'), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.widgetWithText(CheckboxListTile, 'Bread'));
+    await tester.pumpAndSettle();
+    expect(find.text('All items checked off.'), findsOneWidget);
+    expect(find.text('Completed · 2'), findsOneWidget);
+    expect(store.items.every((item) => item.status == ShoppingItemStatus.confirmed), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Offers text-only history on focus without requiring typing', (tester) async {
+    store.items.add((
+      name: 'Milk', status: ShoppingItemStatus.hidden, quantity: 2, unit: 'l',
+    ));
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    expect(find.text('Milk'), findsNothing);
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    expect(find.text('Previously purchased'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('history:Milk')));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(CheckboxListTile, 'Milk'), findsOneWidget);
+    expect(find.text('2 l'), findsOneWidget);
+    expect(store.items.single.status, ShoppingItemStatus.visible);
+  });
+
+  testWidgets('Keeps input focused for consecutive keyboard submissions', (tester) async {
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Milk');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
+    await tester.enterText(find.byType(TextField), 'Bread');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(store.items.map((item) => item.name), ['Milk', 'Bread']);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+  });
+
+  testWidgets('Can retry an item write with the keyboard and error visible', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    final input = find.byType(TextField);
+    final addButton = find.widgetWithText(FilledButton, 'Add');
+    await tester.enterText(input, 'Milk');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(input).bottom, lessThanOrEqualTo(390));
+    expect(tester.widget<FilledButton>(addButton).onPressed, isNotNull);
+
+    store.failWrites = true;
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+    expect(store.items, isEmpty);
+    expect(tester.widget<TextField>(input).controller!.text, 'Milk');
+    final error = find.byType(SnackBar);
+    expect(error, findsOneWidget);
+    expect(tester.getRect(error).bottom,
+        lessThanOrEqualTo(tester.getRect(addButton).top));
+
+    store.failWrites = false;
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+    expect(store.items.single.name, 'Milk');
+    expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Resolves preferred locales and responds to system language changes', (tester) async {
+    binding.platformDispatcher.localesTestValue = const [
+      Locale('fr', 'FR'),
+      Locale('de', 'AT'),
+      Locale('en', 'US'),
+    ];
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    expect(find.text('Einkaufsliste'), findsOneWidget);
+
+    binding.platformDispatcher.localesTestValue = const [Locale('fr', 'FR')];
+    await tester.pumpAndSettle();
+    expect(find.text('Shopping list'), findsOneWidget);
+    expect(find.text('Add item'), findsOneWidget);
   });
 }

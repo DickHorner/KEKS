@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'keks_strings.dart';
 import 'shopping_list_store.dart';
 
 void main() {
@@ -17,9 +18,11 @@ class KeksApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'K.E.K.S.',
-      theme: ThemeData(colorSchemeSeed: Colors.orange),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('en'), Locale('de')],
+      theme: ThemeData(colorSchemeSeed: const Color(0xFF2D6A4F)),
       darkTheme: ThemeData(
-        colorSchemeSeed: Colors.orange,
+        colorSchemeSeed: const Color(0xFF2D6A4F),
         brightness: Brightness.dark,
       ),
       home: ShoppingListPage(store: store),
@@ -38,6 +41,7 @@ class ShoppingListPage extends StatefulWidget {
 
 class _ShoppingListPageState extends State<ShoppingListPage> {
   final _controller = TextEditingController();
+  final _inputFocus = FocusNode();
   List<ShoppingList> _lists = [];
   String? _listId;
   List<ShoppingItem>? _items;
@@ -47,7 +51,12 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   @override
   void initState() {
     super.initState();
+    _inputFocus.addListener(_inputFocusChanged);
     _loadItems();
+  }
+
+  void _inputFocusChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadItems() async {
@@ -57,6 +66,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       final items = await widget.store.loadItems(listId);
       if (!mounted) return;
       setState(() {
+        _loadFailed = false;
         _lists = lists;
         _listId = listId;
         _items = items;
@@ -69,6 +79,8 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
 
   Future<void> _selectList(String listId) async {
     if (_saving || listId == _listId) return;
+    _inputFocus.unfocus();
+    final input = _controller.text;
     setState(() => _saving = true);
     try {
       final items = await widget.store.loadItems(listId);
@@ -77,11 +89,11 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         _listId = listId;
         _items = items;
       });
-      _controller.clear();
+      if (_controller.text == input) _controller.clear();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open shopping list. Try again.')),
+          SnackBar(content: Text(KeksStrings.of(context).loadFailed)),
         );
       }
     } finally {
@@ -91,19 +103,21 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
 
   Future<void> _createList() async {
     if (_saving || _items == null) return;
+    _inputFocus.unfocus();
+    final strings = KeksStrings.of(context);
     final formKey = GlobalKey<FormState>();
     var title = '';
     final name = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('New list'),
+        title: Text(strings.newList),
         content: Form(
           key: formKey,
           child: TextFormField(
             autofocus: true,
-            decoration: const InputDecoration(labelText: 'List name'),
+            decoration: InputDecoration(labelText: strings.listName),
             validator: (value) => (value ?? '').trim().isEmpty
-                ? 'Enter a list name.'
+                ? strings.enterListName
                 : null,
             onSaved: (value) => title = value!.trim(),
           ),
@@ -111,7 +125,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
+            child: Text(strings.cancel),
           ),
           TextButton(
             onPressed: () {
@@ -120,7 +134,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
               form.save();
               Navigator.of(dialogContext).pop(title);
             },
-            child: const Text('Create'),
+            child: Text(strings.create),
           ),
         ],
       ),
@@ -139,7 +153,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not create list. Try again.')),
+          SnackBar(content: Text(KeksStrings.of(context).createFailed)),
         );
       }
     } finally {
@@ -149,6 +163,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
 
   Future<void> _addItem(String name) async {
     if (_saving || name.trim().isEmpty) return;
+    final input = _controller.text;
     setState(() => _saving = true);
     try {
       final item = await widget.store.addItem(_listId!, name);
@@ -161,11 +176,11 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
           _items![index] = item;
         }
       });
-      _controller.clear();
+      if (_controller.text == input) _controller.clear();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save item. Try again.')),
+          SnackBar(content: Text(KeksStrings.of(context).saveFailed)),
         );
       }
     } finally {
@@ -194,7 +209,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save item. Try again.')),
+          SnackBar(content: Text(KeksStrings.of(context).saveFailed)),
         );
       }
     } finally {
@@ -204,6 +219,8 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
 
   Future<void> _editQuantity(ShoppingItem item) async {
     if (_saving) return;
+    _inputFocus.unfocus();
+    final strings = KeksStrings.of(context);
     final formKey = GlobalKey<FormState>();
     var quantity = item.quantity;
     var unit = item.unit;
@@ -221,18 +238,18 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                 initialValue: quantity.toString(),
                 autofocus: true,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Quantity'),
+                decoration: InputDecoration(labelText: strings.quantity),
                 validator: (value) {
                   final number = int.tryParse(value ?? '', radix: 10);
                   return number == null || number <= 0
-                      ? 'Enter a positive whole number.'
+                      ? strings.positiveQuantity
                       : null;
                 },
                 onSaved: (value) => quantity = int.parse(value!, radix: 10),
               ),
               TextFormField(
                 initialValue: unit,
-                decoration: const InputDecoration(labelText: 'Unit (optional)'),
+                decoration: InputDecoration(labelText: strings.unit),
                 onSaved: (value) => unit = (value ?? '').trim(),
               ),
             ],
@@ -241,7 +258,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
+            child: Text(strings.cancel),
           ),
           TextButton(
             onPressed: () {
@@ -250,7 +267,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
               form.save();
               Navigator.of(dialogContext).pop((quantity: quantity, unit: unit));
             },
-            child: const Text('Save'),
+            child: Text(strings.save),
           ),
         ],
       ),
@@ -274,7 +291,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save quantity. Try again.')),
+          SnackBar(content: Text(KeksStrings.of(context).quantityFailed)),
         );
       }
     } finally {
@@ -305,7 +322,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not clear completed items. Try again.')),
+          SnackBar(content: Text(KeksStrings.of(context).clearFailed)),
         );
       }
     } finally {
@@ -315,63 +332,123 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
 
   @override
   void dispose() {
+    _inputFocus.removeListener(_inputFocusChanged);
+    _inputFocus.dispose();
     _controller.dispose();
     super.dispose();
   }
 
+
+  String _listTitle(ShoppingList list, KeksStrings strings) {
+    // The existing database creates its first list with this fixed title.
+    // Localize its display only; never translate a user's own list names.
+    if (list.uuid == _lists.first.uuid && list.title == 'Shopping list') {
+      return strings.shoppingList;
+    }
+    return list.title;
+  }
+
+  Widget _itemRow(BuildContext context, ShoppingItem item, KeksStrings strings) {
+    final theme = Theme.of(context);
+    final checked = item.status == ShoppingItemStatus.confirmed;
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: CheckboxListTile(
+                title: Text(
+                  item.name,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: checked ? theme.colorScheme.onSurfaceVariant : null,
+                    decoration: checked ? TextDecoration.lineThrough : null,
+                  ),
+                ),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: const EdgeInsets.only(left: 4, right: 8),
+                dense: true,
+                value: checked,
+                onChanged: _saving
+                    ? null
+                    : (value) => _setChecked(item, value ?? false),
+              ),
+            ),
+            Tooltip(
+              message: strings.editQuantity(item.name),
+              child: TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: _saving ? null : () => _editQuantity(item),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 112),
+                  child: Text(
+                    '${item.quantity} ${item.unit}'.trim(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
+        const Divider(height: 1, indent: 16, endIndent: 16),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final strings = KeksStrings.of(context);
+    final theme = Theme.of(context);
     final items = _items;
-    final activeItems = items
-        ?.where((item) => item.status != ShoppingItemStatus.hidden)
-        .toList();
+    final pending = items
+        ?.where((item) => item.status == ShoppingItemStatus.visible)
+        .toList() ?? <ShoppingItem>[];
+    final completed = items
+        ?.where((item) => item.status == ShoppingItemStatus.confirmed)
+        .toList() ?? <ShoppingItem>[];
     final query = _controller.text.trim().toLowerCase();
-    final suggestions = query.isEmpty || items == null
-        ? <String>[]
+    final suggestions = items == null || (!_inputFocus.hasFocus && query.isEmpty)
+        ? <ShoppingItem>[]
         : (items
             .where((item) =>
                 item.status == ShoppingItemStatus.hidden &&
                 item.name.toLowerCase().startsWith(query))
-            .map((item) => item.name)
             .toList()
-          ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())));
+          ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())))
+            .take(5)
+            .toList();
+
+    Widget sectionTitle(String title) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+      child: Text(
+        title,
+        style: theme.textTheme.titleSmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('K.E.K.S.'),
-        actions: [
-          IconButton(
-            onPressed: _saving || items == null ||
-                    !items.any((item) => item.status == ShoppingItemStatus.confirmed)
-                ? null
-                : _clearConfirmed,
-            tooltip: 'Clear completed items',
-            icon: const Icon(Icons.done_all),
-          ),
-          IconButton(
-            onPressed: _saving || items == null ? null : _createList,
-            tooltip: 'New list',
-            icon: const Icon(Icons.playlist_add),
-          ),
-        ],
-      ),
-      body: activeItems == null
-          ? Center(
-              child: Text(_loadFailed
-                  ? 'Could not open shopping list. Restart the app to try again.'
-                  : 'Loading shopping list…'),
-            )
-          : Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+        title: items == null
+            ? const Text('K.E.K.S.')
+            : DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
                   isExpanded: true,
                   value: _listId,
+                  style: theme.textTheme.titleLarge,
                   items: [
                     for (final list in _lists)
                       DropdownMenuItem(
                         value: list.uuid,
-                        child: Text(list.title, overflow: TextOverflow.ellipsis),
+                        child: Text(
+                          _listTitle(list, strings),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                   ],
                   onChanged: _saving
@@ -381,78 +458,185 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                         },
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: TextField(
-                  controller: _controller,
-                  enabled: !_saving,
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: _addItem,
-                  decoration: InputDecoration(
-                    labelText: 'Add item',
-                    suffixIcon: IconButton(
-                      onPressed: _saving ? null : () => _addItem(_controller.text),
-                      tooltip: 'Add item',
-                      icon: const Icon(Icons.add),
-                    ),
-                  ),
-                ),
+        actions: [
+          TextButton(
+            onPressed: _saving || items == null ? null : _createList,
+            child: Text(strings.newList),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: items == null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: _loadFailed
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(strings.loadFailed, textAlign: TextAlign.center),
+                          TextButton(
+                            onPressed: () {
+                              setState(() => _loadFailed = false);
+                              _loadItems();
+                            },
+                            child: Text(strings.retry),
+                          ),
+                        ],
+                      )
+                    : Text(strings.loading),
               ),
-              if (suggestions.isNotEmpty)
-                SizedBox(
-                  height: 48,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    children: [
-                      for (final name in suggestions.take(5))
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ActionChip(
-                            label: Text(name),
-                            onPressed: _saving ? null : () => _addItem(name),
+            )
+          : SafeArea(
+              top: false,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: CustomScrollView(
+                      slivers: [
+                        if (suggestions.isNotEmpty) ...[
+                          SliverToBoxAdapter(
+                            child: sectionTitle(strings.previousPurchases),
                           ),
-                        ),
-                    ],
-                  ),
-                ),
-              Expanded(
-                child: ListView.builder(
-                  itemCount: activeItems.length,
-                  itemBuilder: (context, index) {
-                    final item = activeItems[index];
-                    return Row(
-                      children: [
-                        Expanded(
-                          child: CheckboxListTile(
-                            title: Text(item.name),
-                            value: item.status == ShoppingItemStatus.confirmed,
-                            onChanged: _saving
-                                ? null
-                                : (value) => _setChecked(item, value ?? false),
+                          SliverList.builder(
+                            itemCount: suggestions.length,
+                            itemBuilder: (context, index) {
+                              final item = suggestions[index];
+                              return ListTile(
+                                key: ValueKey('history:${item.name}'),
+                                dense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                ),
+                                title: Text(item.name),
+                                trailing: Text(
+                                  '${item.quantity} ${item.unit}'.trim(),
+                                  style: theme.textTheme.bodyMedium,
+                                ),
+                                onTap: _saving ? null : () => _addItem(item.name),
+                              );
+                            },
                           ),
+                        ],
+                        SliverToBoxAdapter(
+                          child: sectionTitle(strings.openCount(pending.length)),
                         ),
-                        Tooltip(
-                          message: 'Edit quantity for ${item.name}',
-                          child: TextButton(
-                            onPressed: _saving ? null : () => _editQuantity(item),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 96),
-                              child: Text(
-                                '${item.quantity} ${item.unit}'.trim(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                        if (pending.isEmpty)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    completed.isEmpty
+                                        ? strings.emptyList
+                                        : strings.allDone,
+                                    style: theme.textTheme.titleMedium,
+                                  ),
+                                  if (completed.isEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(strings.emptyHint),
+                                  ],
+                                ],
                               ),
                             ),
                           ),
+                        SliverList.builder(
+                          itemCount: pending.length,
+                          itemBuilder: (context, index) =>
+                              _itemRow(context, pending[index], strings),
                         ),
+                        if (completed.isNotEmpty) ...[
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 16, 12, 0),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      strings.completedCount(completed.length),
+                                      style: theme.textTheme.titleSmall?.copyWith(
+                                        color: theme.colorScheme.onSurfaceVariant,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  Tooltip(
+                                    message: strings.clearCompleted,
+                                    child: TextButton(
+                                      onPressed: _saving ? null : _clearConfirmed,
+                                      child: Text(strings.clear),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          SliverList.builder(
+                            itemCount: completed.length,
+                            itemBuilder: (context, index) =>
+                                _itemRow(context, completed[index], strings),
+                          ),
+                        ],
                       ],
-                    );
-                  },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+      bottomNavigationBar: items == null
+          ? null
+          : Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _controller,
+                              focusNode: _inputFocus,
+                              textInputAction: TextInputAction.done,
+                              textCapitalization: TextCapitalization.sentences,
+                              onChanged: (_) => setState(() {}),
+                              onEditingComplete: () {},
+                              onSubmitted: _addItem,
+                              decoration: InputDecoration(
+                                hintText: strings.addItem,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                isDense: true,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(64, 48),
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                            ),
+                            onPressed: _saving || query.isEmpty
+                                ? null
+                                : () => _addItem(_controller.text),
+                            child: Text(strings.add),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
     );
   }
 }
