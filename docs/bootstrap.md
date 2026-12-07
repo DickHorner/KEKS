@@ -21,7 +21,9 @@ The CI workflow runs the same commands, verifies that the versioned Android
 scaffold and lockfile did not change, and uploads a debug APK on success.
 Flutter manages ignored local build files, including its Gradle wrapper
 bootstrap files. Do not regenerate the project in routine CI.
-The generated template uses debug signing; production release signing is not
-configured.
+The generated template uses debug signing for test artifacts. The separate
+main-only alpha job re-signs the optimized ARM64 APK using a persistent key;
+see [alpha release setup](alpha-releases.md). Stable production distribution
+is not configured.
 
 The app uses the standalone material_ui package.
