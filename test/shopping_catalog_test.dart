@@ -26,11 +26,14 @@ void main() {
 
   test('Offers localized, deterministic choices for an ambiguous alias', () {
     final choices = sample.suggest('zange', 'de');
-    expect(choices.map((choice) => choice.name), ['Küchenzange', 'Kombizange']);
+    expect(choices.map((choice) => choice.name), ['zange', 'zange']);
     expect(choices.map((choice) => choice.product.department), ['household', 'non_food']);
-    expect(sample.suggest('zange', 'en').map((choice) => choice.name), ['Tongs', 'Pliers']);
+    expect(sample.suggest('Zange', 'en').map((choice) => choice.name), ['Zange', 'Zange']);
     expect(sample.suggest('zange', 'de', limit: 1), [choices.first]);
-    expect(sample.suggest('zange', 'de', excludedNames: {'küchenzange'}), [choices.last]);
+    expect(sample.suggest('zange', 'de', excludedNames: {'zange'}), isEmpty);
+    expect(sample.unitHints('Zange', null), isEmpty);
+    expect(sample.unitHints('Zange', 'household'), ['piece']);
+    expect(sample.unitHints('Zange', 'other'), isEmpty);
     expect(sample.suggest('', 'de'), isEmpty);
   });
 

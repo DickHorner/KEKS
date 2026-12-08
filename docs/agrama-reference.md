@@ -88,6 +88,13 @@ boolean-only item model.
   Do not implement speculative combined repositories before the second
   storage backend exists.
 
+Schema v3 adds a nullable department ID to each existing list/name row.
+Null means catalog inference; a selected department (including Other) is
+explicit and persists through status changes, cleanup and reactivation.
+The ordinary item editor can correct it without renaming or merging a row.
+This is a KEKS decision, not a claim about Agrama. No extra table or change
+to the existing quantity/unit contract or list identity is required.
+
 The current local store exposes only the operations needed by the first
 screen and the item status model. The same small repository contract
 lets widget tests run without native SQLite scheduling; persistence tests

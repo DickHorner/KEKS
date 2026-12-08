@@ -36,6 +36,8 @@ class KeksStrings {
       ? 'Katalog nicht verfügbar – freie Eingabe möglich.'
       : 'Catalog unavailable – free text is still available.';
 
+  String get departmentLabel => _de ? 'Warengruppe' : 'Department';
+
   String department(String id) => switch (id) {
     'produce' => _de ? 'Obst und Gemüse' : 'Produce',
     'bakery' => _de ? 'Backwaren' : 'Bakery',

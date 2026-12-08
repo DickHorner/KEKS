@@ -107,12 +107,13 @@ provisional; some labels and unit profiles still need refinement.
 
 The compiler uses only checked-in source projections and curated names.
 The generated JSON is bundled with the two source license notices.
-No new dependencies, database changes or network calls. The existing
+No new dependencies or network calls. The existing
 source licenses and frozen benchmark remain unchanged. Runtime exact
-lookup abstains on ambiguous aliases; prefix suggestions display distinct
-selectable names and departments. Literal input is always available.
+lookup abstains on ambiguous aliases; exact shared aliases display the
+same literal name with alternative departments. Literal input is always
+available. Explicit choices are stored per list/name, using SQLite v3.
 The runtime test reports every frozen benchmark miss and per-domain and
 per-language category/unit counts; quality gates remain unchanged.
-Further source-family refinement, unit hints, persistence, UI and device
-acceptance remain necessary. The candidate row count is not a count of
+Further source-family refinement, unit-editor interaction, integration
+checks and device acceptance remain necessary. The candidate row count is not a count of
 validated unique shopping concepts or population coverage.

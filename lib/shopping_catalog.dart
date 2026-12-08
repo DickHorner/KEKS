@@ -110,8 +110,20 @@ class ShoppingCatalog {
     return matches != null && matches.length == 1 ? matches.single : null;
   }
 
-  /// Exact aliases precede longer prefixes. A selectable display name must
-  /// resolve uniquely; ambiguous literal input remains available unchanged.
+  /// Unit alternatives for an explicit department; no guesses for unresolved names.
+  List<String> unitHints(String name, String? department) {
+    if (department == null) return lookup(name)?.units ?? [];
+    final matches = _aliases[normalizeName(name)] ?? [];
+    return [
+      ...{
+        for (final product in matches)
+          if (product.department == department) ...product.units,
+      },
+    ];
+  }
+
+  /// Exact shared aliases retain their literal name with one choice per
+  /// department. Longer prefixes offer localized, uniquely resolving names.
   List<CatalogSuggestion> suggest(
     String input,
     String languageCode, {
@@ -121,6 +133,7 @@ class ShoppingCatalog {
     final query = normalizeName(input);
     if (query.isEmpty || limit <= 0) return [];
     final seen = <String>{};
+    final displayed = <(String, String)>{};
     final result = <CatalogSuggestion>[];
     for (final alias in _sortedAliases) {
       if (alias.compareTo(query) < 0) continue;
@@ -128,14 +141,15 @@ class ShoppingCatalog {
       for (final product in _aliases[alias]!) {
         if (seen.contains(product.id)) continue;
         final names = languageCode == 'de' ? product.german : product.english;
-        final name = names.firstWhere(
+        final sharedExact = alias == query && _aliases[alias]!.length > 1;
+        final name = sharedExact ? input.trim() : names.firstWhere(
           (name) => lookup(name)?.id == product.id,
           orElse: () => '',
         );
-        if (name.isEmpty || excludedNames.contains(normalizeName(name))) {
-          continue;
-        }
+        final normalized = normalizeName(name);
+        if (name.isEmpty || excludedNames.contains(normalized)) continue;
         seen.add(product.id);
+        if (!displayed.add((normalized, product.department))) continue;
         result.add((name: name, product: product));
         if (result.length == limit) return result;
       }
