@@ -1,7 +1,7 @@
 # Combined shopping candidates
 
-Development-only inventory for #17. This is not a Flutter asset, a
-runtime lookup or a claim of semantic accuracy.
+Inventory for #17. The generated candidate JSON is now the provisional
+bundled Flutter vocabulary; this is not a claim of semantic accuracy.
 
 ## Inputs and provenance
 
@@ -106,10 +106,13 @@ provisional; some labels and unit profiles still need refinement.
     python3 -B -m unittest discover -s tools
 
 The compiler uses only checked-in source projections and curated names.
-No new dependencies, runtime assets, database changes or network calls.
-The existing source licenses and frozen benchmark remain unchanged.
-The next step is offline runtime lookup with explicit ambiguity handling
-and evaluation of the frozen benchmark through actual app semantics.
+The generated JSON is bundled with the two source license notices.
+No new dependencies, database changes or network calls. The existing
+source licenses and frozen benchmark remain unchanged. Runtime exact
+lookup abstains on ambiguous aliases; prefix suggestions display distinct
+selectable names and departments. Literal input is always available.
+The runtime test reports every frozen benchmark miss and per-domain and
+per-language category/unit counts; quality gates remain unchanged.
 Further source-family refinement, unit hints, persistence, UI and device
 acceptance remain necessary. The candidate row count is not a count of
 validated unique shopping concepts or population coverage.

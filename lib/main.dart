@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'keks_strings.dart';
+import 'shopping_catalog.dart';
 import 'shopping_list_store.dart';
 
 void main() {
@@ -45,6 +46,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   List<ShoppingList> _lists = [];
   String? _listId;
   List<ShoppingItem>? _items;
+  ShoppingCatalog? _catalog;
   bool _loadFailed = false;
   bool _saving = false;
 
@@ -61,6 +63,12 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
 
   Future<void> _loadItems() async {
     try {
+      ShoppingCatalog? catalog;
+      try {
+        catalog = _catalog ?? await ShoppingCatalog.load();
+      } catch (error) {
+        debugPrint('Could not load shopping catalog: $error');
+      }
       final lists = await widget.store.loadLists();
       final listId = lists.first.uuid;
       final items = await widget.store.loadItems(listId);
@@ -70,6 +78,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         _lists = lists;
         _listId = listId;
         _items = items;
+        _catalog = catalog;
       });
     } catch (_) {
       if (!mounted) return;
@@ -249,7 +258,12 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
               ),
               TextFormField(
                 initialValue: unit,
-                decoration: InputDecoration(labelText: strings.unit),
+                decoration: InputDecoration(
+                  labelText: strings.unit,
+                  hintText: unit.isEmpty
+                      ? _catalog?.lookup(item.name)?.units.map(strings.purchaseUnit).join(' / ')
+                      : null,
+                ),
                 onSaved: (value) => unit = (value ?? '').trim(),
               ),
             ],
@@ -408,17 +422,26 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     final completed = items
         ?.where((item) => item.status == ShoppingItemStatus.confirmed)
         .toList() ?? <ShoppingItem>[];
-    final query = _controller.text.trim().toLowerCase();
+    final query = ShoppingCatalog.normalizeName(_controller.text);
     final suggestions = items == null || (!_inputFocus.hasFocus && query.isEmpty)
         ? <ShoppingItem>[]
         : (items
             .where((item) =>
                 item.status == ShoppingItemStatus.hidden &&
-                item.name.toLowerCase().startsWith(query))
+                ShoppingCatalog.normalizeName(item.name).startsWith(query))
             .toList()
           ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())))
             .take(5)
             .toList();
+
+    final catalogSuggestions = _catalog?.suggest(
+      query,
+      Localizations.localeOf(context).languageCode,
+      limit: 5 - suggestions.length,
+      excludedNames: suggestions.map(
+        (item) => ShoppingCatalog.normalizeName(item.name),
+      ).toSet(),
+    ) ?? <CatalogSuggestion>[];
 
     Widget sectionTitle(String title) => Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
@@ -514,6 +537,32 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                                   style: theme.textTheme.bodyMedium,
                                 ),
                                 onTap: _saving ? null : () => _addItem(item.name),
+                              );
+                            },
+                          ),
+                        ],
+                        if (_catalog == null)
+                          SliverToBoxAdapter(
+                            child: sectionTitle(strings.catalogUnavailable),
+                          ),
+                        if (catalogSuggestions.isNotEmpty) ...[
+                          SliverToBoxAdapter(
+                            child: sectionTitle(strings.catalogSuggestions),
+                          ),
+                          SliverList.builder(
+                            itemCount: catalogSuggestions.length,
+                            itemBuilder: (context, index) {
+                              final suggestion = catalogSuggestions[index];
+                              return ListTile(
+                                key: ValueKey('catalog:${suggestion.product.id}'),
+                                dense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                ),
+                                title: Text(suggestion.name),
+                                subtitle: Text(strings.department(suggestion.product.department)),
+                                trailing: Text(strings.purchaseUnit(suggestion.product.units.first)),
+                                onTap: _saving ? null : () => _addItem(suggestion.name),
                               );
                             },
                           ),

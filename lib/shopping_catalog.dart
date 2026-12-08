@@ -1,0 +1,145 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+
+typedef CatalogProduct = ({
+  String id,
+  List<String> german,
+  List<String> english,
+  String department,
+  List<String> units,
+});
+
+typedef CatalogSuggestion = ({String name, CatalogProduct product});
+
+/// Bundled read-only shopping metadata; never changes a stored item name.
+class ShoppingCatalog {
+  ShoppingCatalog._(this._aliases)
+      : _sortedAliases = _aliases.keys.toList()..sort();
+
+  static const asset = 'catalog/shopping-candidates.json';
+
+  static const departments = [
+    'produce', 'bakery', 'grains', 'baking', 'breakfast', 'preserved',
+    'seasoning', 'coffee_tea', 'snacks', 'household', 'hygiene', 'baby',
+    'pet', 'meat_fish', 'deli', 'dairy', 'frozen', 'drinks', 'non_food',
+    'other',
+  ];
+
+  static const units = {
+    'piece', 'pack', 'g', 'kg', 'ml', 'l', 'bottle', 'roll', 'pair',
+    'sheet', 'tube', 'jar', 'can', 'm', 'bar', 'bag', 'cup', 'sachet',
+    'bunch', 'pot', 'cube',
+  };
+
+  final Map<String, List<CatalogProduct>> _aliases;
+  final List<String> _sortedAliases;
+
+  static Future<ShoppingCatalog> load() async {
+    final bytes = await rootBundle.load(asset);
+    return ShoppingCatalog.fromJson(utf8.decode(bytes.buffer.asUint8List(
+      bytes.offsetInBytes, bytes.lengthInBytes,
+    )));
+  }
+
+  static String normalizeName(String name) {
+    var normalized = name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    // Compose common decomposed Latin accents in the bilingual vocabulary.
+    // This is not a general Unicode normalization implementation.
+    const accents = {
+      'a\u0302': 'â', 'a\u0308': 'ä', 'c\u0327': 'ç',
+      'e\u0300': 'è', 'e\u0301': 'é', 'e\u0302': 'ê',
+      'i\u0301': 'í', 'i\u0302': 'î', 'n\u0303': 'ñ',
+      'o\u0308': 'ö', 'u\u0302': 'û', 'u\u0308': 'ü',
+    };
+    for (final entry in accents.entries) {
+      normalized = normalized.replaceAll(entry.key, entry.value);
+    }
+    return normalized;
+  }
+
+  factory ShoppingCatalog.fromJson(String source) {
+    final decoded = jsonDecode(source);
+    if (decoded is! List) throw const FormatException('Expected catalog rows');
+    final ids = <String>{};
+    final aliases = <String, List<CatalogProduct>>{};
+
+    List<String> strings(Object? value) {
+      if (value is! List || value.isEmpty ||
+          value.any((entry) => entry is! String || entry.trim().isEmpty)) {
+        throw const FormatException('Invalid catalog string list');
+      }
+      return List<String>.unmodifiable(value.cast<String>());
+    }
+
+    for (final row in decoded) {
+      if (row is! List || row.length != 5) {
+        throw const FormatException('Invalid catalog row');
+      }
+      final refs = strings(row[0]);
+      for (final ref in refs) {
+        if (!ids.add(ref)) throw FormatException('Duplicate catalog ID: $ref');
+      }
+      final german = strings(row[1]);
+      final english = strings(row[2]);
+      final department = row[3];
+      final profile = strings(row[4]);
+      if (department is! String ||
+          !departments.contains(department) || department == 'other' ||
+          !units.containsAll(profile) || profile.toSet().length != profile.length) {
+        throw FormatException('Invalid purchase metadata: ${refs.first}');
+      }
+      final product = (
+        id: refs.first,
+        german: german,
+        english: english,
+        department: department,
+        units: profile,
+      );
+      final names = {...german.map(normalizeName), ...english.map(normalizeName)};
+      for (final name in names) {
+        (aliases[name] ??= []).add(product);
+      }
+    }
+    return ShoppingCatalog._(aliases);
+  }
+
+  /// A shared alias is ambiguous even if one match is in the system locale.
+  CatalogProduct? lookup(String name) {
+    final matches = _aliases[normalizeName(name)];
+    return matches != null && matches.length == 1 ? matches.single : null;
+  }
+
+  /// Exact aliases precede longer prefixes. A selectable display name must
+  /// resolve uniquely; ambiguous literal input remains available unchanged.
+  List<CatalogSuggestion> suggest(
+    String input,
+    String languageCode, {
+    int limit = 5,
+    Set<String> excludedNames = const {},
+  }) {
+    final query = normalizeName(input);
+    if (query.isEmpty || limit <= 0) return [];
+    final seen = <String>{};
+    final result = <CatalogSuggestion>[];
+    for (final alias in _sortedAliases) {
+      if (alias.compareTo(query) < 0) continue;
+      if (!alias.startsWith(query)) break;
+      for (final product in _aliases[alias]!) {
+        if (seen.contains(product.id)) continue;
+        final names = languageCode == 'de' ? product.german : product.english;
+        final name = names.firstWhere(
+          (name) => lookup(name)?.id == product.id,
+          orElse: () => '',
+        );
+        if (name.isEmpty || excludedNames.contains(normalizeName(name))) {
+          continue;
+        }
+        seen.add(product.id);
+        result.add((name: name, product: product));
+        if (result.length == limit) return result;
+      }
+    }
+    return result;
+  }
+}

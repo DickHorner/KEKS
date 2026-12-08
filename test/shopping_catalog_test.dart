@@ -1,0 +1,86 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keks/shopping_catalog.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final sample = ShoppingCatalog.fromJson(jsonEncode([
+    [['one'], ['Milch'], ['Milk'], 'dairy', ['l', 'ml']],
+    [['two'], ['Küchenzange', 'Zange'], ['Tongs'], 'household', ['piece']],
+    [['three'], ['Zange', 'Kombizange'], ['Pliers'], 'non_food', ['piece']],
+    [['four'], ['Äpfel', 'Apfel'], ['Apples', 'Apple'], 'produce', ['piece', 'kg']],
+  ]));
+
+  test('Normalizes literal names, without guessing unknown or shared aliases', () {
+    expect(sample.lookup('  MILCH ')?.units, ['l', 'ml']);
+    expect(sample.lookup('milk')?.department, 'dairy');
+    expect(sample.lookup('A\u0308PFEL')?.department, 'produce');
+    expect(sample.lookup('Zange'), isNull);
+    expect(sample.lookup('Milhc'), isNull);
+    expect(sample.lookup(''), isNull);
+  });
+
+  test('Offers localized, deterministic choices for an ambiguous alias', () {
+    final choices = sample.suggest('zange', 'de');
+    expect(choices.map((choice) => choice.name), ['Küchenzange', 'Kombizange']);
+    expect(choices.map((choice) => choice.product.department), ['household', 'non_food']);
+    expect(sample.suggest('zange', 'en').map((choice) => choice.name), ['Tongs', 'Pliers']);
+    expect(sample.suggest('zange', 'de', limit: 1), [choices.first]);
+    expect(sample.suggest('zange', 'de', excludedNames: {'küchenzange'}), [choices.last]);
+    expect(sample.suggest('', 'de'), isEmpty);
+  });
+
+  test('Loads the actual bundled catalog with validated metadata', () async {
+    final catalog = await ShoppingCatalog.load();
+    expect(catalog.lookup('Milch')?.units.first, 'l');
+    expect(catalog.lookup('Rice')?.department, 'grains');
+    expect(catalog.lookup('Zange'), isNull);
+    expect(catalog.suggest('Zange', 'de').map((choice) => choice.product.department),
+        containsAll(['household', 'non_food']));
+  });
+
+  test('Evaluates the frozen benchmark through runtime exact lookup', () async {
+    final catalog = await ShoppingCatalog.load();
+    final benchmark = jsonDecode(File('catalog/semantic-benchmark.json').readAsStringSync())
+        as Map<String, dynamic>;
+    final domains = benchmark['domains'] as Map<String, dynamic>;
+    for (final domain in domains.entries) {
+      final rows = domain.value as List;
+      var categories = 0;
+      var units = 0;
+      final counts = {'de': [0, 0, 0], 'en': [0, 0, 0]};
+      for (final row in rows) {
+        final locale = row[0] as String;
+        final name = row[1] as String;
+        final product = catalog.lookup(name);
+        final categoryCorrect = product?.department == row[2];
+        final unitCorrect = product?.units.first == row[3];
+        counts[locale]![0]++;
+        if (categoryCorrect) {
+          categories++;
+          counts[locale]![1]++;
+        }
+        if (unitCorrect) {
+          units++;
+          counts[locale]![2]++;
+        }
+        if (!categoryCorrect || !unitCorrect) {
+          debugPrintSynchronously('MISS ${domain.key}/$locale $name: '
+              '${product?.department}/${product?.units.first} '
+              'expected ${row[2]}/${row[3]}');
+        }
+      }
+      debugPrintSynchronously('${domain.key}: category $categories/${rows.length}, '
+          'unit $units/${rows.length}; locale [total, category, unit]: $counts');
+    }
+    for (final row in benchmark['abstain'] as List) {
+      expect(catalog.lookup(row[1] as String), isNull, reason: row[1] as String);
+    }
+    // The positive >=95% per-domain gate remains a draft-PR acceptance
+    // criterion; this test reports every miss without modifying the fixture.
+  });
+}

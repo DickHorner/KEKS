@@ -127,6 +127,30 @@ void main() {
     expect(store.items.single.status, ShoppingItemStatus.confirmed);
   });
 
+  testWidgets('Offers catalog choices without inventing a stored amount or unit', (tester) async {
+    binding.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Zange');
+    await tester.pumpAndSettle();
+    expect(find.text('Haushalt'), findsOneWidget);
+    expect(find.text('Sonstige Waren'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Hinzufügen'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(CheckboxListTile, 'Zange'), findsOneWidget);
+    expect(store.items.single.unit, isEmpty);
+    await tester.enterText(find.byType(TextField), 'Milch');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('catalog:atlas:milk')));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(CheckboxListTile, 'Milch'), findsOneWidget);
+    expect(store.items.last.unit, isEmpty);
+    await tester.tap(find.byTooltip('Menge für Milch ändern'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.descendant(of: find.byType(TextFormField).at(1), matching: find.byType(TextField))).decoration?.hintText,
+        'l / ml / Packung');
+  });
+
   testWidgets('Ignores blank items', (tester) async {
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
