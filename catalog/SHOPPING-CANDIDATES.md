@@ -12,10 +12,13 @@ runtime lookup or a claim of semantic accuracy.
 - [Curated Atlas names](ingredient-atlas/shopping-names.json), authored
   from the actual source record identifiers, names, categories and
   selected aliases, using the purchase-unit design in
-  [smart-shopping.md](../docs/smart-shopping.md). No independent human
-  review. The frozen semantic benchmark was not read or used as input.
+  [smart-shopping.md](../docs/smart-shopping.md).
+- [Source-linked refinements](shopping-refinements.json), authored from
+  the pinned Shopify taxonomy and the combined source-label audit.
+  No independent human review. The frozen semantic benchmark was not
+  read or used as input for either curation pass.
 
-The curated rows are [Atlas slug, department, ordered purchasing units,
+The Atlas rows are [Atlas slug, department, ordered purchasing units,
 German names, English names, explicitly linked Shopify IDs]. The first
 name in each language is the preferred display label; subsequent names
 are selected synonyms, singular/plural forms or spelling variants.
@@ -23,58 +26,78 @@ The source's untagged multilingual aliases are not imported wholesale.
 Only 491 of the 1,896 Atlas records are selected: ordinary groceries,
 household, hygiene, baby/pet and general supplies. Obscure nutritional
 variants, brand records, medicine and unreviewed translations are not
-included in this curated selection. This does not imply the remaining
-Shopify candidates are all suitable.
+included in this curated selection.
 
 ## Consolidation
 
-Generated rows are [source IDs, German names, English names, department,
+Intermediate rows are [source IDs, German names, English names, department,
 ordered units]. A Shopify row is merged into a curated Atlas row only
 when both normalized language labels match exactly in the same department
 and there is a unique target, or when an explicitly reviewed source-ID
 link in the same department identifies an equivalent concept despite a
 translation or naming difference. Explicit links cannot contradict a
 different bilingual match. Curated names and units win; source IDs remain.
-For example, the pet shampoo taxonomy label is linked to Tiershampoo /
-Pet Shampoo rather than adding an unqualified Shampoo alias. A broad
-German source translation is not automatically added to the curated names.
+No automatic cross-department merge, fuzzy matching, plural stripping or
+first-match resolution. All 2,201 initial selected source references
+occur exactly once in this intermediate projection.
 
-No cross-department merge, fuzzy matching, automatic plural stripping or
-first-match resolution. Unmatched Shopify rows and unresolved collisions
-remain separate. All 2,201 selected source references occur exactly once.
+## Source-linked refinement
 
-| Inventory measure | Count |
-| --- | ---: |
-| Curated Atlas records | 491 |
-| Curated German names (including aliases) | 747 |
-| Curated English names (including aliases) | 715 |
-| Shopify candidates | 1,710 |
-| Automatic unique bilingual merges | 119 |
-| Explicit source-ID links | 37 |
-| Merges with different ordered unit profiles | 59 |
-| Combined candidate rows | 2,045 |
-| Departments | 19 |
-| Distinct normalized German labels | 2,282 |
-| Distinct normalized English labels | 2,261 |
-| Unresolved German exact-name collisions | 19 |
-| Unresolved English exact-name collisions | 8 |
+Refinements use the same row shape as the generated candidates. Every
+source reference must exist in the consolidated rows or pinned taxonomy.
+A refinement replaces an entire consolidated row or explicitly combines
+multiple rows; partial replacement, splitting, unknown or duplicate IDs
+are rejected. This permits reviewed cross-department consolidation of
+the same product (e.g. rice cakes or toothpicks), not automatic inference
+from a shared label. New taxonomy references may identify a useful
+subset of a broad source heading; they are provenance, not assertions
+that every product in that heading is equivalent.
 
-## Remaining collision audit
+For non-food, retain the curated Atlas concepts and explicitly selected
+Shopify concepts rather than passing through all descendants of broad
+hardware, garden and office families. Select everyday fasteners, hand
+tools, abrasives, paint supplies, electrical supplies, garden supplies,
+stationery, paper and general goods. Include ordinary German and English
+singular/plural forms and regional names. For example, the source's
+generic German label for Duct Tape becomes Gewebeband/Panzerband, while
+the broad adhesive-tape heading supports Klebeband. Distinguish tool
+pliers from kitchen tongs; keep the ambiguous Zange alias on both.
+Exclude 321 unselected Shopify-only non-food rows (including specialist
+industrial equipment, unnecessary tool variants and brand-like labels)
+from this candidate projection, not from the pinned source files.
+Thirty-eight additional source references recover useful concepts or
+headings omitted by the initial family filter, such as printer paper
+and general office scissors. All selected Atlas references are retained.
 
-German: Backformen, Besen, Besteck-Sets, Brezeln, Brotbeutel, Conditioner,
-Feuchttücher, Fruchtgummis, Gelstifte, Hähnchen, Kauspielzeug, Maisstärke,
-Reiswaffeln, Schlagsahne, Schuhschränke, Trimmer, Wäschekörbe, Wäscheständer,
-Zahnstocher.
+| Inventory measure | Initial consolidation | Refined |
+| --- | ---: | ---: |
+| Candidate rows | 2,045 | 1,748 |
+| Non-food rows | 490 | 199 |
+| Source references | 2,201 | 1,918 |
+| Departments | 19 | 19 |
+| Distinct normalized German labels | 2,282 | 2,244 |
+| Distinct normalized English labels | 2,261 | 2,214 |
+| German exact-name collisions | 19 | 5 |
+| English exact-name collisions | 8 | 3 |
 
-English: celery, chew toys, flatware sets, laundry detergent, popcorn
-kernels, pretzels, toothpicks, trimmers.
+The refinement table has 223 rows, including 193 non-food rows.
+The initial consolidation still has 491 Atlas rows, 1,710 Shopify rows,
+119 unique bilingual automatic merges, 37 explicit links and 59 merges
+with different ordered unit profiles. The curated Atlas name table has
+747 German and 715 English names including aliases.
 
-These are normalized label collisions, not benchmark misses. Some are
-genuine ambiguity (bakery pretzels vs. snack pretzels), some are broad
-or defective source translations (cooking starch vs. cornstarch), and
-some are duplicate concepts requiring further consolidation. Keep them
-unresolved until qualified or reviewed; do not choose a confident exact
-match merely because one source appears first.
+## Remaining exact-name ambiguity
+
+German: Brezeln, Brotbeutel, Feuchttücher, Trimmer, Zange.
+English: celery, pretzels, trimmers.
+
+These are deliberately retained ambiguities, not benchmark misses.
+Qualified names remain selectable. Exact lookup must abstain on a
+shared normalized label rather than choosing a row by source order.
+The counts are within-language collisions under NFC/lowercase/whitespace
+normalization, not a proof that every synonym or translation is correct.
+Other raw food, household and personal-care taxonomy rows remain
+provisional; some labels and unit profiles still need refinement.
 
 ## Reproduce
 
@@ -85,7 +108,8 @@ match merely because one source appears first.
 The compiler uses only checked-in source projections and curated names.
 No new dependencies, runtime assets, database changes or network calls.
 The existing source licenses and frozen benchmark remain unchanged.
-Further source-family refinement, qualification, everyday hardware and
-office vocabulary, runtime lookup, semantic benchmark evaluation, and
-device acceptance are still required. The candidate row count is not
-a count of validated unique shopping concepts or population coverage.
+The next step is offline runtime lookup with explicit ambiguity handling
+and evaluation of the frozen benchmark through actual app semantics.
+Further source-family refinement, unit hints, persistence, UI and device
+acceptance remain necessary. The candidate row count is not a count of
+validated unique shopping concepts or population coverage.

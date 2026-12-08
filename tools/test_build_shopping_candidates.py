@@ -3,7 +3,8 @@ import unittest
 from collections import Counter
 
 from build_shopping_candidates import (
-    CANDIDATES, NAMES, SHOPIFY, build_candidates, label_collisions,
+    CANDIDATES, NAMES, REFINEMENTS, SHOPIFY, TAXONOMY, build_candidates,
+    label_collisions, refine_candidates,
 )
 from import_ingredient_atlas import DESTINATION, encode_vocabulary, git_blob_hash
 
@@ -78,26 +79,87 @@ class ConsolidationTest(unittest.TestCase):
                 self.curated[0][column] = original
 
 
+class RefinementTest(unittest.TestCase):
+    def setUp(self):
+        self.rows = [
+            [["atlas:brush", "shopify:hb-1"], ["Bürste"], ["Brush"], "hygiene", ["piece"]],
+            [["shopify:ap-1"], ["Bürste"], ["Brush"], "pet", ["piece"]],
+            [["shopify:ha-1"], ["Werkzeug"], ["Tool"], "non_food", ["piece"]],
+            [["atlas:paper"], ["Papier"], ["Paper"], "non_food", ["pack"]],
+        ]
+        self.taxonomy = [["os-1", "Schreibpapier", "Writing Paper"]]
+        self.refinements = [
+            [["atlas:brush", "shopify:hb-1"], ["Haarbürste", "Bürste"],
+             ["Hair Brush", "Brush"], "hygiene", ["piece"]],
+            [["shopify:ap-1"], ["Fellbürste", "Bürste"],
+             ["Pet Brush", "Brush"], "pet", ["piece"]],
+            [["shopify:os-1"], ["Schreibpapier"], ["Writing Paper"], "non_food", ["pack"]],
+        ]
+
+    def test_selection_and_qualified_ambiguity(self):
+        rows = refine_candidates(self.rows, self.taxonomy, self.refinements)
+        self.assertEqual(rows, [self.rows[3], *self.refinements])
+        self.assertEqual(label_collisions(rows), {"de": ["bürste"], "en": ["brush"]})
+
+    def test_rejects_partial_or_split_consolidated_row(self):
+        row = self.refinements[0]
+        for replacements in ([[["atlas:brush"], *row[1:]]],
+                             [[["atlas:brush"], *row[1:]], [["shopify:hb-1"], *row[1:]]]):
+            with self.subTest(replacements=replacements):
+                with self.assertRaises(ValueError):
+                    refine_candidates(self.rows, self.taxonomy, replacements)
+
+    def test_rejects_unknown_or_duplicate_source(self):
+        row = self.refinements[2]
+        for refs in (["shopify:missing"], ["shopify:os-1", "shopify:os-1"], []):
+            with self.subTest(refs=refs):
+                with self.assertRaises(ValueError):
+                    refine_candidates(self.rows, self.taxonomy, [[refs, *row[1:]]])
+        with self.assertRaises(ValueError):
+            refine_candidates(self.rows, self.taxonomy, [row, row])
+
+    def test_rejects_invalid_semantics(self):
+        row = self.refinements[2]
+        with self.assertRaises(ValueError):
+            refine_candidates(self.rows, self.taxonomy, [[*row[:4], ["calories"]]])
+
+
 class InventoryTest(unittest.TestCase):
     def test_reproducible_projection(self):
         source = (DESTINATION / "vocabulary.json").read_bytes()
+        taxonomy = TAXONOMY.read_bytes()
         self.assertEqual(git_blob_hash(source), "886020810af63b933cc1c3fe89af98704b9b624b")
+        self.assertEqual(git_blob_hash(taxonomy), "33ec55cb9819219832dfeac78fcbae2e99453eaf")
         curated = json.loads(NAMES.read_bytes())
         shopify = json.loads(SHOPIFY.read_bytes())
-        rows = build_candidates(json.loads(source), curated, shopify)
+        candidates = build_candidates(json.loads(source), curated, shopify)
+        original_refs = [ref for row in candidates for ref in row[0]]
+        self.assertEqual(Counter(original_refs), Counter(
+            [f"atlas:{row[0]}" for row in curated]
+            + [f"shopify:{row[0]}" for row in shopify["rows"]]))
+        self.assertEqual((len(curated), len(candidates)), (491, 2045))
+        self.assertEqual(len(original_refs), 2201)
+
+        refinements = json.loads(REFINEMENTS.read_bytes())
+        rows = refine_candidates(candidates, json.loads(taxonomy), refinements)
         payload = CANDIDATES.read_bytes()
         self.assertEqual(payload, encode_vocabulary(rows))
         refs = [ref for row in rows for ref in row[0]]
-        self.assertEqual(Counter(refs), Counter(
-            [f"atlas:{row[0]}" for row in curated]
-            + [f"shopify:{row[0]}" for row in shopify["rows"]]))
-        self.assertEqual((len(curated), len(rows)), (491, 2045))
-        self.assertEqual(len(refs), 2201)
+        self.assertEqual(len(refs), len(set(refs)))
+        self.assertEqual((len(refinements), len(rows), len(refs)), (223, 1748, 1918))
+        self.assertEqual(len(set(refs) - set(original_refs)), 38)
+        omitted = set(original_refs) - set(refs)
+        self.assertEqual(len(omitted), 321)
+        self.assertTrue(all(row[3] == "non_food" and all(ref.startswith("shopify:") for ref in row[0])
+                            for row in candidates if omitted.intersection(row[0])))
+        self.assertEqual(sum(row[3] == "non_food" for row in rows), 199)
         self.assertEqual(len({row[3] for row in rows}), 19)
         self.assertLessEqual(len(payload), 1024 * 1024)
         collisions = label_collisions(rows)
-        self.assertEqual({locale: len(names) for locale, names in collisions.items()},
-                         {"de": 19, "en": 8})
+        self.assertEqual(collisions, {
+            "de": ["brezeln", "brotbeutel", "feuchttücher", "trimmer", "zange"],
+            "en": ["celery", "pretzels", "trimmers"],
+        })
         print(f"\nCombined candidates: {len(rows)} rows; {len(payload)} bytes; "
               f"unresolved labels: {collisions}")
 

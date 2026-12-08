@@ -11,12 +11,27 @@ from import_ingredient_atlas import (
 
 
 NAMES = DESTINATION / "shopping-names.json"
+TAXONOMY = SHOPIFY.parent / "categories.json"
+REFINEMENTS = ROOT / "catalog" / "shopping-refinements.json"
 CANDIDATES = ROOT / "catalog" / "shopping-candidates.json"
 PURCHASE_UNITS = UNITS | {"sachet", "bunch", "pot", "cube"}
 
 
 def normalize_name(name):
     return " ".join(unicodedata.normalize("NFC", name).lower().split())
+
+
+def validate_semantics(identifier, department, units, german, english):
+    if (department not in DEPARTMENTS or not isinstance(units, list) or not units
+            or len(units) != len(set(units))
+            or not set(units) <= PURCHASE_UNITS):
+        raise ValueError(f"Invalid purchase semantics: {identifier}")
+    for names in (german, english):
+        if not isinstance(names, list) or any(not isinstance(name, str) for name in names):
+            raise ValueError(f"Invalid name list: {identifier}")
+        normalized = [normalize_name(name) for name in names]
+        if not normalized or "" in normalized or len(set(normalized)) != len(names):
+            raise ValueError(f"Empty or duplicate name: {identifier}")
 
 
 def build_candidates(source, curated, shopify):
@@ -34,16 +49,7 @@ def build_candidates(source, curated, shopify):
     by_id = {}
     result = []
     for identifier, department, units, german, english, links in curated:
-        if (department not in DEPARTMENTS or not isinstance(units, list) or not units
-                or len(units) != len(set(units))
-                or not set(units) <= PURCHASE_UNITS):
-            raise ValueError(f"Invalid purchase semantics: {identifier}")
-        for names in (german, english):
-            if not isinstance(names, list) or any(not isinstance(name, str) for name in names):
-                raise ValueError(f"Invalid name list: {identifier}")
-            normalized = [normalize_name(name) for name in names]
-            if not normalized or "" in normalized or len(set(normalized)) != len(names):
-                raise ValueError(f"Empty or duplicate name: {identifier}")
+        validate_semantics(identifier, department, units, german, english)
         row = [[f"atlas:{identifier}"], german, english, department, units]
         result.append(row)
         by_id[identifier] = row
@@ -72,6 +78,33 @@ def build_candidates(source, curated, shopify):
     return result
 
 
+def refine_candidates(rows, taxonomy, refinements):
+    known = {ref for row in rows for ref in row[0]}
+    known.update(f"shopify:{row[0]}" for row in taxonomy)
+    replaced = {}
+    for i, (refs, german, english, department, units) in enumerate(refinements):
+        if not isinstance(refs, list) or not refs:
+            raise ValueError("Missing refinement source IDs")
+        for ref in refs:
+            if ref not in known or ref in replaced:
+                raise ValueError(f"Unknown or duplicate refinement source: {ref}")
+            replaced[ref] = i
+        validate_semantics(refs[0], department, units, german, english)
+
+    result = []
+    for row in rows:
+        refs = row[0]
+        targets = {replaced.get(ref) for ref in refs}
+        if targets != {None}:
+            if None in targets or len(targets) != 1:
+                raise ValueError(f"Refinement splits a consolidated row: {refs}")
+        elif row[3] != "non_food" or any(ref.startswith("atlas:") for ref in refs):
+            result.append(row)
+    # Non-food taxonomy-only rows require explicit selection. The original
+    # source projections remain available for future review.
+    return result + refinements
+
+
 def label_collisions(rows):
     collisions = {}
     for locale, column in (("de", 1), ("en", 2)):
@@ -85,10 +118,14 @@ def label_collisions(rows):
 
 def main():
     source = (DESTINATION / "vocabulary.json").read_bytes()
+    taxonomy = TAXONOMY.read_bytes()
     if git_blob_hash(source) != "886020810af63b933cc1c3fe89af98704b9b624b":
         raise ValueError("Unexpected pinned Atlas projection")
+    if git_blob_hash(taxonomy) != "33ec55cb9819219832dfeac78fcbae2e99453eaf":
+        raise ValueError("Unexpected pinned taxonomy projection")
     rows = build_candidates(json.loads(source), json.loads(NAMES.read_bytes()),
                             json.loads(SHOPIFY.read_bytes()))
+    rows = refine_candidates(rows, json.loads(taxonomy), json.loads(REFINEMENTS.read_bytes()))
     payload = encode_vocabulary(rows)
     CANDIDATES.write_bytes(payload)
     print(f"{len(rows)} candidate rows; {len(payload)} UTF-8 bytes")
