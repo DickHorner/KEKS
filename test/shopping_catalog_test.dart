@@ -160,6 +160,18 @@ void main() {
     expect(catalog.lookup('Cod')?.id, isNot(catalog.lookup('Cod Fillet')?.id));
   });
 
+  test('Leaves generic filters open and resolves qualified household supplies',
+      () async {
+    final catalog = await ShoppingCatalog.load();
+    for (final name in ['Filter', 'Filters', 'Starter Kits']) {
+      expect(catalog.lookup(name), isNull, reason: name);
+    }
+    expect(catalog.lookup('Staubsaugerfilter')?.department, 'household');
+    expect(catalog.lookup('Vacuum Filters')?.units.first, 'pack');
+    expect(catalog.lookup('Aquarium Filter')?.department, 'pet');
+    expect(catalog.lookup('Kaffeefilter')?.department, 'coffee_tea');
+  });
+
   test('Reports the separate department sample through runtime lookup',
       () async {
     final catalog = await ShoppingCatalog.load();

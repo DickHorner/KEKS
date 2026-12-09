@@ -59,3 +59,15 @@ were known for the second pass. This was not a blinded evaluation.
 The four first-unit misses in the original benchmark remain visible and
 the original fixture is byte-identical. Further department coverage and
 independent human semantic review are open.
+
+## Follow-up pass
+
+The vacuum-accessory subtree is excluded from automatic taxonomy import.
+Only useful, explicitly qualified vacuum bags, filters, and belts retain
+their source references in the curated catalog. The app abstains on the
+unqualified Filter, Filters and Starter Kits, while qualified aquarium,
+coffee and vacuum filters remain distinct.
+
+Additional source-family reviews cover ground and dried seasonings,
+dry noodles and grains, ready-to-eat popcorn, and general-purpose
+fasteners, bits and plant supports. Neither evaluation fixture changed.
