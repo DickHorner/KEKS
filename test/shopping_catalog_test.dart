@@ -172,6 +172,51 @@ void main() {
     expect(catalog.lookup('Kaffeefilter')?.department, 'coffee_tea');
   });
 
+  test('Inflects known German names throughout the catalog', () async {
+    final catalog = await ShoppingCatalog.load();
+    final cases = {
+      'Apfel': 'Äpfel',
+      'Ei': 'Eier',
+      'Kartoffel': 'Kartoffeln',
+      'Brot': 'Brote',
+      'Bratwurst': 'Bratwürste',
+      'Zahnbürste': 'Zahnbürsten',
+      'Windel': 'Windeln',
+      'Kerze': 'Kerzen',
+    };
+    for (final entry in cases.entries) {
+      expect(catalog.germanName(entry.key, plural: true), entry.value,
+          reason: entry.key);
+    }
+    expect(catalog.lookup('Apfel')?.department, 'produce');
+    expect(catalog.germanName('Äpfel', plural: false), 'Apfel');
+    expect(catalog.germanName('Ganze Tomaten (Dose)', plural: false),
+        'Ganze Tomate (Dose)');
+    for (final name in ['Mehl', 'Milch', 'Magermilch', 'Backpapier', 'Blumenkohl',
+      'Äpfel vom Markt', 'Zange']) {
+      expect(catalog.germanName(name, plural: true), name);
+    }
+  });
+
+  test('Keeps canned tomato variants distinct with the can unit', () async {
+    final catalog = await ShoppingCatalog.load();
+    final names = [
+      'Dosentomaten',
+      'Ganze Tomaten (Dose)',
+      'Cherrytomaten (Dose)',
+      'Fein stückige Tomaten (Dose)',
+      'Passierte Tomaten (Dose)',
+    ];
+    final ids = <String>{};
+    for (final name in names) {
+      final item = catalog.lookup(name);
+      expect(item?.department, 'preserved', reason: name);
+      expect(item?.units.first, 'can', reason: name);
+      expect(ids.add(item!.id), isTrue, reason: name);
+    }
+    expect(catalog.lookup('Passierte Tomaten')?.units.first, 'pack');
+  });
+
   test('Reports the separate department sample through runtime lookup',
       () async {
     final catalog = await ShoppingCatalog.load();

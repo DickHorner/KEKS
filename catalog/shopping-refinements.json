@@ -690,5 +690,9 @@
 [["atlas:dried-thyme"],["Thymian (getrocknet)","Getrockneter Thymian","Thymian getrocknet"],["Dried Thyme"],"seasoning",["g","jar","pack"]],
 [["atlas:dried-rosemary"],["Rosmarin (getrocknet)","Getrockneter Rosmarin","Rosmarin getrocknet"],["Dried Rosemary"],"seasoning",["g","jar","pack"]],
 [["atlas:smoked-paprika"],["Geräuchertes Paprikapulver","Räucherpaprika gemahlen"],["Smoked Paprika","Smoked Paprika Powder"],"seasoning",["g","jar","pack"]],
-[["atlas:dark-chocolate"],["Zartbitterschokolade","Dunkle Schokolade","Tafel Zartbitterschokolade"],["Dark Chocolate","Dark Chocolate Bar"],"snacks",["bar","g","pack"]]
+[["atlas:dark-chocolate"],["Zartbitterschokolade","Dunkle Schokolade","Tafel Zartbitterschokolade"],["Dark Chocolate","Dark Chocolate Bar"],"snacks",["bar","g","pack"]],
+[["shopify:fb-2-10-2-1#whole"],["Ganze Tomaten (Dose)","Ganze Dosentomaten","Ganze Tomaten in der Dose"],["Canned Whole Tomatoes","Tinned Whole Tomatoes"],"preserved",["can","g"]],
+[["shopify:fb-2-10-2-1#cherry"],["Cherrytomaten (Dose)","Kirsch-Tomaten in der Dose","Cherrytomaten aus der Dose"],["Canned Cherry Tomatoes","Tinned Cherry Tomatoes"],"preserved",["can","g"]],
+[["shopify:fb-2-10-2-1#finely-chopped"],["Fein stückige Tomaten (Dose)","Fein stückige Dosentomaten"],["Canned Finely Chopped Tomatoes","Tinned Finely Chopped Tomatoes"],"preserved",["can","g"]],
+[["shopify:fb-2-10-2-1#strained"],["Passierte Tomaten (Dose)","Passierte Tomaten aus der Dose"],["Canned Passata","Tinned Passata","Canned Strained Tomatoes"],"preserved",["can","g"]]
 ]

@@ -174,7 +174,7 @@
 ["duck-leg","meat_fish",["piece","g","pack"],["Entenkeule","Entenkeulen"],["Duck Leg","Duck Legs"],[]],
 ["dustpan","household",["piece","pack"],["Kehrschaufel"],["Dustpan"],[]],
 ["edam-cheese","dairy",["g","pack","piece"],["Edamer"],["Edam","Edam Cheese"],[]],
-["egg","dairy",["piece","pack"],["Ei","Eier"],["Egg","Eggs"],[]],
+["egg","dairy",["pack","piece"],["Eier","Ei"],["Eggs","Egg"],[]],
 ["egg-noodle","grains",["g","kg","pack"],["Eiernudeln","Getrocknete Eiernudeln"],["Egg Noodle","Egg Noodles","Dried Egg Noodles"],[]],
 ["eggplant","produce",["piece","kg","g"],["Aubergine","Auberginen"],["Eggplant","Eggplants","Aubergine","Aubergines"],[]],
 ["elbow-macaroni","grains",["g","kg","pack"],["Makkaroni","Maccheroni"],["Macaroni","Elbow Macaroni"],[]],

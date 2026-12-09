@@ -14,10 +14,11 @@ typedef CatalogSuggestion = ({String name, CatalogProduct product});
 
 /// Bundled read-only shopping metadata; never changes a stored item name.
 class ShoppingCatalog {
-  ShoppingCatalog._(this._aliases)
+  ShoppingCatalog._(this._aliases, this._germanNumberForms)
       : _sortedAliases = _aliases.keys.toList()..sort();
 
   static const asset = 'catalog/shopping-candidates.json';
+  static const _numberAsset = 'catalog/german-number-forms.json';
 
   static const departments = [
     'produce', 'bakery', 'grains', 'baking', 'breakfast', 'preserved',
@@ -34,12 +35,19 @@ class ShoppingCatalog {
 
   final Map<String, List<CatalogProduct>> _aliases;
   final List<String> _sortedAliases;
+  final Map<String, (String, String)> _germanNumberForms;
 
   static Future<ShoppingCatalog> load() async {
-    final bytes = await rootBundle.load(asset);
-    return ShoppingCatalog.fromJson(utf8.decode(bytes.buffer.asUint8List(
-      bytes.offsetInBytes, bytes.lengthInBytes,
-    )));
+    final catalogBytes = await rootBundle.load(asset);
+    final numberBytes = await rootBundle.load(_numberAsset);
+    return ShoppingCatalog.fromJson(
+      utf8.decode(catalogBytes.buffer.asUint8List(
+        catalogBytes.offsetInBytes, catalogBytes.lengthInBytes,
+      )),
+      germanNumberForms: utf8.decode(numberBytes.buffer.asUint8List(
+        numberBytes.offsetInBytes, numberBytes.lengthInBytes,
+      )),
+    );
   }
 
   static String normalizeName(String name) {
@@ -58,7 +66,7 @@ class ShoppingCatalog {
     return normalized;
   }
 
-  factory ShoppingCatalog.fromJson(String source) {
+  factory ShoppingCatalog.fromJson(String source, {String? germanNumberForms}) {
     final decoded = jsonDecode(source);
     if (decoded is! List) throw const FormatException('Expected catalog rows');
     final ids = <String>{};
@@ -101,7 +109,31 @@ class ShoppingCatalog {
         (aliases[name] ??= []).add(product);
       }
     }
-    return ShoppingCatalog._(aliases);
+    final forms = <String, (String, String)>{};
+    if (germanNumberForms != null) {
+      final rows = jsonDecode(germanNumberForms) as List;
+      for (final row in rows) {
+        final id = row[0] as String;
+        for (final pair in row[1] as List) {
+          final singular = pair[0] as String;
+          final plural = pair[1] as String;
+          for (final form in [singular, plural]) {
+            final key = normalizeName(form);
+            final matches = aliases[key];
+            if (matches != null && matches.length == 1 && matches.single.id == id) {
+              forms[key] = (singular, plural);
+            }
+          }
+        }
+      }
+    }
+    return ShoppingCatalog._(aliases, forms);
+  }
+
+  String germanName(String name, {required bool plural}) {
+    final forms = _germanNumberForms[normalizeName(name)];
+    if (forms == null) return name;
+    return plural ? forms.$2 : forms.$1;
   }
 
   /// A shared alias is ambiguous even if one match is in the system locale.

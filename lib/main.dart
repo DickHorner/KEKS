@@ -214,6 +214,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
           quantity: item.quantity,
           unit: item.unit,
           department: item.department,
+          note: item.note,
         );
       });
     } catch (_) {
@@ -230,7 +231,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   String _departmentOf(ShoppingItem item) => item.department ??
       _catalog?.lookup(item.name)?.department ?? 'other';
 
-  Future<void> _editQuantity(ShoppingItem item) async {
+  Future<void> _editDetails(ShoppingItem item) async {
     if (_saving) return;
     _inputFocus.unfocus();
     final strings = KeksStrings.of(context);
@@ -239,7 +240,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     var quantity = item.quantity;
     var unit = item.unit;
     var department = item.department;
-    final amount = await showDialog<({int? quantity, String unit, String? department})>(
+    var note = item.note;
+    final amount = await showDialog<
+        ({int? quantity, String unit, String? department, String note})>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(item.name),
@@ -297,6 +300,15 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                     ],
                     onChanged: (value) => setDialogState(() => department = value),
                   ),
+                  TextFormField(
+                    key: const ValueKey('item-note'),
+                    initialValue: note,
+                    decoration: InputDecoration(labelText: strings.note),
+                    textCapitalization: TextCapitalization.sentences,
+                    minLines: 1,
+                    maxLines: 3,
+                    onSaved: (value) => note = (value ?? '').trim(),
+                  ),
                 ],
               ),
             );
@@ -313,7 +325,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
               if (!form.validate()) return;
               form.save();
               Navigator.of(dialogContext).pop((
-                quantity: quantity, unit: unit, department: department,
+                quantity: quantity, unit: unit, department: department, note: note,
               ));
             },
             child: Text(strings.save),
@@ -328,6 +340,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       await widget.store.setQuantity(
         _listId!, item.name, amount.quantity, amount.unit,
         department: amount.department,
+        note: amount.note,
       );
       if (!mounted) return;
       setState(() {
@@ -337,12 +350,13 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
           quantity: amount.quantity,
           unit: amount.unit,
           department: amount.department,
+          note: amount.note,
         );
       });
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(KeksStrings.of(context).quantityFailed)),
+          SnackBar(content: Text(KeksStrings.of(context).detailsFailed)),
         );
       }
     } finally {
@@ -366,6 +380,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                 quantity: item.quantity,
                 unit: item.unit,
                 department: item.department,
+                note: item.note,
               )
             else
               item,
@@ -400,15 +415,21 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     return list.title;
   }
 
-  String _amountText(ShoppingItem item) => [
+  String _itemName(ShoppingItem item, KeksStrings strings) {
+    final plural = strings.germanItemPlural(item.unit, item.quantity);
+    if (plural == null) return item.name;
+    return _catalog?.germanName(item.name, plural: plural) ?? item.name;
+  }
+
+  String _amountText(ShoppingItem item, KeksStrings strings) => [
     ?item.quantity?.toString(),
-    if (item.unit.isNotEmpty) item.unit,
+    if (item.unit.isNotEmpty) strings.amountUnit(item.unit, item.quantity),
   ].join(' ');
 
   Widget _itemRow(BuildContext context, ShoppingItem item, KeksStrings strings) {
     final theme = Theme.of(context);
     final checked = item.status == ShoppingItemStatus.confirmed;
-    final amount = _amountText(item);
+    final amount = _amountText(item, strings);
     return Column(
       children: [
         Row(
@@ -416,13 +437,14 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
             Expanded(
               child: CheckboxListTile(
                 title: Text(
-                  item.name,
+                  _itemName(item, strings),
                   style: theme.textTheme.bodyLarge?.copyWith(
                     fontWeight: FontWeight.w500,
                     color: checked ? theme.colorScheme.onSurfaceVariant : null,
                     decoration: checked ? TextDecoration.lineThrough : null,
                   ),
                 ),
+                subtitle: item.note.isEmpty ? null : Text(item.note),
                 controlAffinity: ListTileControlAffinity.leading,
                 contentPadding: const EdgeInsets.only(left: 4, right: 8),
                 dense: true,
@@ -433,14 +455,14 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
               ),
             ),
             Tooltip(
-              message: strings.editQuantity(item.name),
+              message: strings.editDetails(item.name),
               child: TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: _saving ? null : () => _editQuantity(item),
+                onPressed: _saving ? null : () => _editDetails(item),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 112),
                   child: Text(
-                    amount.isEmpty ? strings.quantity : amount,
+                    amount.isEmpty ? strings.details : amount,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -581,9 +603,10 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 20,
                                 ),
-                                title: Text(item.name),
+                                title: Text(_itemName(item, strings)),
+                                subtitle: item.note.isEmpty ? null : Text(item.note),
                                 trailing: Text(
-                                  _amountText(item),
+                                  _amountText(item, strings),
                                   style: theme.textTheme.bodyMedium,
                                 ),
                                 onTap: _saving ? null : () => _addItem(item.name),
