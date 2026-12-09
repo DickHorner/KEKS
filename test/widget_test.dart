@@ -609,6 +609,46 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
   });
 
+  testWidgets('Keeps the composer and history usable across theme changes',
+      (tester) async {
+    final dispatcher = binding.platformDispatcher;
+    dispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+    store.items.add((
+      name: 'Milk',
+      status: ShoppingItemStatus.hidden,
+      quantity: 2,
+      unit: 'l',
+      department: 'dairy',
+    ));
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+
+    final input = find.byType(TextField);
+    await tester.enterText(input, 'milk');
+    await tester.pumpAndSettle();
+    final history = find.byKey(const ValueKey('history:Milk'));
+    final catalog = find.byKey(const ValueKey('catalog:atlas:milk-chocolate'));
+    expect(Theme.of(tester.element(input)).brightness, Brightness.light);
+    expect(history, findsOneWidget);
+    expect(catalog, findsOneWidget);
+    expect(tester.getTopLeft(history).dy, lessThan(tester.getTopLeft(catalog).dy));
+
+    dispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    expect(Theme.of(tester.element(input)).brightness, Brightness.dark);
+    expect(tester.widget<TextField>(input).controller!.text, 'milk');
+    expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+    await tester.tap(history);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(CheckboxListTile, 'Milk'), findsOneWidget);
+    expect(find.text('2 l'), findsOneWidget);
+    expect(store.items.single.status, ShoppingItemStatus.visible);
+    expect(store.items.single.quantity, 2);
+    expect(store.items.single.unit, 'l');
+    expect(store.items.single.department, 'dairy');
+  });
+
   testWidgets('Can retry an item write with the keyboard and error visible', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
