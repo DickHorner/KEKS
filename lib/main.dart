@@ -415,6 +415,12 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     return list.title;
   }
 
+  String _itemName(ShoppingItem item, KeksStrings strings) {
+    final plural = strings.germanItemPlural(item.unit, item.quantity);
+    if (plural == null) return item.name;
+    return _catalog?.germanName(item.name, plural: plural) ?? item.name;
+  }
+
   String _amountText(ShoppingItem item, KeksStrings strings) => [
     ?item.quantity?.toString(),
     if (item.unit.isNotEmpty) strings.amountUnit(item.unit, item.quantity),
@@ -431,7 +437,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
             Expanded(
               child: CheckboxListTile(
                 title: Text(
-                  item.name,
+                  _itemName(item, strings),
                   style: theme.textTheme.bodyLarge?.copyWith(
                     fontWeight: FontWeight.w500,
                     color: checked ? theme.colorScheme.onSurfaceVariant : null,
@@ -597,7 +603,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 20,
                                 ),
-                                title: Text(item.name),
+                                title: Text(_itemName(item, strings)),
                                 subtitle: item.note.isEmpty ? null : Text(item.note),
                                 trailing: Text(
                                   _amountText(item, strings),

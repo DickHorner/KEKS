@@ -20,5 +20,8 @@ flutter:
   uses-material-design: true
   assets:
     - catalog/shopping-candidates.json
+    - catalog/german-number-forms.json
+    - catalog/GERMAN-NUMBER-SOURCE.md
+    - catalog/GERMAN-NUMBER-LICENSE.txt
     - catalog/shopify/LICENSE
     - catalog/ingredient-atlas/LICENSE-DATA.md

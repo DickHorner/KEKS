@@ -544,6 +544,28 @@ void main() {
     expect(store.items.last.unit, 'Packung');
   });
 
+  testWidgets('Changes a German item label with its amount, not its stored name',
+      (tester) async {
+    binding.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
+    store.items.add((
+      name: 'Apfel', status: ShoppingItemStatus.visible,
+      quantity: 1, unit: 'Stück', department: 'produce', note: 'säuerlich',
+    ));
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(CheckboxListTile, 'Apfel'), findsOneWidget);
+    await tester.tap(find.byTooltip('Details für Apfel ändern'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '2');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(CheckboxListTile, 'Äpfel'), findsOneWidget);
+    expect(find.text('2 Stück'), findsOneWidget);
+    expect(store.items.single.name, 'Apfel');
+    expect(store.items.single.note, 'säuerlich');
+  });
+
   testWidgets('Saves an item note and displays it in history', (tester) async {
     store.items.add((
       name: 'Canned Tomatoes', status: ShoppingItemStatus.visible,

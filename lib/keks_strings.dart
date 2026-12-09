@@ -94,10 +94,7 @@ class KeksStrings {
     };
   }
 
-  /// Older lists store the label that was visible when a unit was selected.
-  /// Only known unit names are inflected. Custom units and symbols are literal.
-  String amountUnit(String unit, int? quantity) {
-    if (quantity == null) return unit;
+  String? _knownUnitId(String unit) {
     final key = unit.toLowerCase();
     for (final entry in _units.entries) {
       final (de, dePlural, en, enPlural) = entry.value;
@@ -106,10 +103,29 @@ class KeksStrings {
           key == dePlural.toLowerCase() ||
           key == en ||
           key == enPlural) {
-        return purchaseUnit(entry.key, quantity: quantity);
+        return entry.key;
       }
     }
-    return unit;
+    return null;
+  }
+
+  /// Older lists store the label that was visible when a unit was selected.
+  /// Only known unit names are inflected. Custom units and symbols are literal.
+  String amountUnit(String unit, int? quantity) {
+    if (quantity == null) return unit;
+    final id = _knownUnitId(unit);
+    return id == null ? unit : purchaseUnit(id, quantity: quantity);
+  }
+
+  /// Null means the quantity does not determine the name's grammatical number.
+  bool? germanItemPlural(String unit, int? quantity) {
+    if (!_de || quantity == null) return null;
+    if (unit.isEmpty) return quantity != 1;
+    return switch (_knownUnitId(unit)) {
+      'piece' => quantity != 1,
+      'pack' || 'bag' || 'pair' || 'can' => true,
+      _ => null,
+    };
   }
 
   String get clear => _de ? 'Entfernen' : 'Clear';
