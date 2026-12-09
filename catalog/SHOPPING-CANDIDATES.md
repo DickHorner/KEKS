@@ -134,6 +134,25 @@ Current inventory: 1829 rows, 2025 unique catalog references
 The preceding tables are historical snapshots. No new source or license,
 dependency, runtime schema, network or SQLite behavior is introduced.
 
+## Hardware, stationery and general supplies (9 December 2026)
+
+This pass reviews everyday fasteners, drill accessories, paint and sealing
+supplies, protective eyewear, school paper goods, printer consumables,
+household batteries and laces. Variants follow pinned source families:
+metal and tile drill bits, contact adhesives, loose drawing paper versus
+pads, refill ink versus toner, and cylindrical versus coin cells.
+Profiles distinguish individual tools, fastener and battery packs, liquid
+adhesives and sealant tubes. The generic screw still offers pieces first.
+The source taxonomy and both licenses are unchanged. The frozen benchmark
+was not an input to the catalog changes. Previous evaluation results were
+known, and this pass has no independent human review.
+
+Current inventory: 1875 rows, 2071 catalog references (1976 raw source IDs
+and 95 authored variants), 470 refinement rows, 197468 UTF-8 bytes.
+The inventory test checks retained IDs and exact refinement rows directly
+against source and selection data, while the benchmark fixture hash,
+collision checks and size budget remain fixed.
+
 ## Remaining exact-name ambiguity
 
 German: Brezeln, Brotbeutel, Feuchttücher, Kamm, Kämme, Trimmer, Zange.

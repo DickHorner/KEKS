@@ -197,6 +197,25 @@ class InventoryTest(unittest.TestCase):
                 self.assertEqual((matches[0][3], matches[0][4][0]),
                                  (department, unit))
 
+    def test_hardware_and_stationery_variants_keep_distinct_purchase_profiles(self):
+        rows = json.loads(CANDIDATES.read_bytes())
+        for first, second, first_unit, second_unit in (
+            ("Bohrmaschine", "Metal Drill Bit", "piece", "piece"),
+            ("Farbroller", "Paint Roller Sleeve", "piece", "piece"),
+            ("Holzbeize", "Kontaktklebstoff", "l", "tube"),
+            ("Aquarellblock", "Craft Tissue Paper", "piece", "pack"),
+            ("Nachfülltinte", "Tonerkartusche", "bottle", "piece"),
+            ("Mignonbatterie", "Microbatterie", "pack", "pack"),
+        ):
+            with self.subTest(first=first, second=second):
+                matches = [[row for row in rows if name in row[1] or name in row[2]]
+                           for name in (first, second)]
+                self.assertEqual(list(map(len, matches)), [1, 1])
+                left, right = (match[0] for match in matches)
+                self.assertNotEqual(left[0], right[0])
+                self.assertEqual((left[3], right[3]), ("non_food", "non_food"))
+                self.assertEqual((left[4][0], right[4][0]), (first_unit, second_unit))
+
     def test_reproducible_projection(self):
         source = (DESTINATION / "vocabulary.json").read_bytes()
         taxonomy = TAXONOMY.read_bytes()
@@ -218,22 +237,22 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(payload, encode_vocabulary(rows))
         refs = [ref for row in rows for ref in row[0]]
         self.assertEqual(len(refs), len(set(refs)))
-        authored = [ref for ref in refs if "#" in ref]
-        self.assertEqual(len(authored), 59)
+        row_by_ref = {ref: row for row in rows for ref in row[0]}
+        for refinement in refinements:
+            for ref in refinement[0]:
+                self.assertEqual(row_by_ref.get(ref), refinement, ref)
+
+        # Only unselected Shopify-only non-food rows may disappear. Derive
+        # the check from source selection, so enrichment cannot stale a count.
+        selected = {ref for row in refinements for ref in row[0]}
+        required = {ref for row in candidates
+                    if row[3] != "non_food" or any(ref.startswith("atlas:") for ref in row[0])
+                    for ref in row[0]}
+        self.assertEqual(set(refs), required | selected)
         taxonomy_ids = {f"shopify:{row[0]}" for row in json.loads(taxonomy)}
-        self.assertTrue(all(ref.split("#")[0] in taxonomy_ids for ref in authored))
-        self.assertEqual((len(refinements), len(rows), len(refs)), (424, 1829, 2025))
-        self.assertEqual(len(set(refs) - set(original_refs)), 141)
-        omitted = set(original_refs) - set(refs)
-        self.assertEqual(len(omitted), 317)
-        self.assertTrue(all(row[3] == "non_food" and all(ref.startswith("shopify:") for ref in row[0])
-                            for row in candidates if omitted.intersection(row[0])))
-        self.assertEqual(
-            Counter(row[3] for row in rows if row[3] in {"non_food", "baby", "pet"}),
-            {"non_food": 246, "baby": 111, "pet": 135})
-        self.assertEqual(
-            Counter(row[3] for row in rows if any("#" in ref for ref in row[0])),
-            {"non_food": 35, "baby": 7, "pet": 17})
+        self.assertTrue(all(ref.split("#")[0] in taxonomy_ids
+                            for ref in refs if "#" in ref))
+        self.assertTrue(any(ref not in row_by_ref for ref in original_refs))
         self.assertEqual(len({row[3] for row in rows}), 19)
         self.assertLessEqual(len(payload), 1024 * 1024)
         collisions = label_collisions(rows)

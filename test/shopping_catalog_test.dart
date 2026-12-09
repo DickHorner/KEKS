@@ -75,6 +75,24 @@ void main() {
     expect(catalog.suggest('kakteener', 'de').first.name, 'Kakteenerde');
   });
 
+  test('Offers localized hardware and stationery variants', () async {
+    final catalog = await ShoppingCatalog.load();
+    final drill = catalog.lookup('Bohrmaschine');
+    final bit = catalog.lookup('HSS Drill Bit');
+    expect(bit?.department, 'non_food');
+    expect(bit?.units.first, 'piece');
+    expect(bit?.id, isNot(drill?.id));
+
+    expect(catalog.suggest('aquarellbl', 'de').first.name, 'Aquarellblock');
+    expect(catalog.suggest('watercolor pa', 'en').first.name, 'Watercolor Pad');
+
+    final toner = catalog.lookup('Toner Cartridge');
+    final ink = catalog.lookup('Nachfülltinte');
+    expect(toner?.units.first, 'piece');
+    expect(ink?.units.first, 'bottle');
+    expect(toner?.id, isNot(ink?.id));
+  });
+
   test('Evaluates the frozen benchmark through runtime exact lookup', () async {
     final catalog = await ShoppingCatalog.load();
     final benchmark = jsonDecode(File('catalog/semantic-benchmark.json').readAsStringSync())
