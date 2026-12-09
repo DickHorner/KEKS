@@ -143,7 +143,7 @@ class LocalShoppingListStore implements ShoppingListStore {
         'list_uuid': listId,
         'name': name,
         'status': status.name,
-        if (department != null) 'department': department,
+        'department': ?department,
         'timestamp': now,
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
       await txn.update(
@@ -210,7 +210,7 @@ class LocalShoppingListStore implements ShoppingListStore {
       {
         'quantity': quantity,
         'unit': unit.trim(),
-        if (department != null) 'department': department,
+        'department': ?department,
         'timestamp': DateTime.now().millisecondsSinceEpoch,
       },
       where: 'list_uuid = ? AND name = ?',

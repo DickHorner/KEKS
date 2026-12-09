@@ -102,7 +102,25 @@ void main() {
     expect((await reopened.loadItems(other)).single.department, 'non_food');
     await expectLater(reopened.addItem(id, 'Unknown', department: 'bad'), throwsArgumentError);
     await reopened.setQuantity(id, 'Zange', 3, 'pack');
-    expect((await reopened.loadItems(id)).single.department, 'household');
+    final corrected = (name: 'Zange', status: ShoppingItemStatus.visible,
+        quantity: 3, unit: 'pack', department: 'household');
+    expect((await reopened.loadItems(id)).single, corrected);
+    await expectLater(
+      reopened.setQuantity(id, 'Zange', 4, 'g', department: 'bad'),
+      throwsArgumentError,
+    );
+    expect((await reopened.loadItems(id)).single, corrected);
+    await reopened.setQuantity(id, 'Zange', 3, 'pack', department: 'other');
+    expect((await reopened.loadItems(id)).single.department, 'other');
+    expect(await reopened.addItem(id, 'Zange'), (
+      name: 'Zange', status: ShoppingItemStatus.visible,
+      quantity: 3, unit: 'pack', department: 'other',
+    ));
+    final unknown = await reopened.addItem(id, 'Unlisted item');
+    expect(unknown.department, isNull);
+    await reopened.setQuantity(id, unknown.name, 2, 'piece');
+    expect((await reopened.loadItems(id)).last.department, isNull);
+    expect((await reopened.loadItems(other)).single.department, 'non_food');
   });
 
   test('Rejects blank items and missing names; duplicate add is idempotent', () async {
