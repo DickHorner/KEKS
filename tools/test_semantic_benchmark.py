@@ -7,6 +7,24 @@ from import_shopify_taxonomy import ROOT, git_blob_hash
 
 
 class SemanticBenchmarkTest(unittest.TestCase):
+    def test_frozen_department_quality_sample(self):
+        payload = (ROOT / "catalog" / "department-quality-sample.json").read_bytes()
+        self.assertEqual(git_blob_hash(payload), "ed18c898ffd14677f83baa90fb972981877c79e0")
+        sample = json.loads(payload)
+        departments = {row[3] for row in json.loads(
+            (ROOT / "catalog" / "shopping-candidates.json").read_bytes())}
+        self.assertEqual(set(sample), departments)
+        seen = set()
+        for department, rows in sample.items():
+            per_locale = 6 if department in {"deli", "meat_fish"} else 3
+            self.assertEqual(Counter(row[0] for row in rows),
+                             {"de": per_locale, "en": per_locale})
+            for _, name, unit in rows:
+                key = " ".join(unicodedata.normalize("NFC", name).lower().split())
+                self.assertTrue(key and unit)
+                self.assertNotIn(key, seen)
+                seen.add(key)
+
     def test_frozen_fixture(self):
         payload = (ROOT / "catalog" / "semantic-benchmark.json").read_bytes()
         self.assertEqual(git_blob_hash(payload), "533c4ad1f3f024c3c1a4ffc5ebe749c29a23b18b")

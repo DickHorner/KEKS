@@ -141,6 +141,36 @@ void main() {
     expect(catalog.lookup('Pizzateig')?.department, 'deli');
   });
 
+  test('Reports the separate department sample through runtime lookup',
+      () async {
+    final catalog = await ShoppingCatalog.load();
+    final sample = jsonDecode(
+      File('catalog/department-quality-sample.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    for (final entry in sample.entries) {
+      final rows = entry.value as List;
+      var departments = 0;
+      var firstUnits = 0;
+      var offeredUnits = 0;
+      for (final List row in rows) {
+        final [String locale, String name, String unit] = row;
+        final product = catalog.lookup(name);
+        final correctDepartment = product?.department == entry.key;
+        final correctFirstUnit = correctDepartment && product!.units.first == unit;
+        if (correctDepartment) departments++;
+        if (correctFirstUnit) firstUnits++;
+        if (correctDepartment && product!.units.contains(unit)) offeredUnits++;
+        if (!correctFirstUnit) {
+          debugPrintSynchronously('AUDIT MISS ${entry.key}/$locale $name: '
+              '${product?.department}/${product?.units.first} '
+              'expected ${entry.key}/$unit');
+        }
+      }
+      debugPrintSynchronously('AUDIT ${entry.key} ${rows.length}: '
+          'department $departments, first unit $firstUnits, offered unit $offeredUnits');
+    }
+  });
+
   test('Evaluates the frozen benchmark through runtime exact lookup', () async {
     final catalog = await ShoppingCatalog.load();
     final benchmark = jsonDecode(File('catalog/semantic-benchmark.json').readAsStringSync())

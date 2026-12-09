@@ -1,0 +1,166 @@
+{
+  "produce": [
+    ["de", "Spitzkohl", "piece"],
+    ["de", "Strauchtomaten", "g"],
+    ["de", "Blutorange", "piece"],
+    ["en", "flat-leaf parsley", "bunch"],
+    ["en", "spring onions", "bunch"],
+    ["en", "yellow bell pepper", "piece"]
+  ],
+  "bakery": [
+    ["de", "Roggenbrot", "piece"],
+    ["de", "Laugenstange", "piece"],
+    ["de", "Mohnbrötchen", "piece"],
+    ["en", "sourdough loaf", "piece"],
+    ["en", "burger buns", "pack"],
+    ["en", "plain bagel", "piece"]
+  ],
+  "grains": [
+    ["de", "Perlgraupen", "g"],
+    ["de", "Dinkelreis", "g"],
+    ["de", "Vollkornnudeln", "g"],
+    ["en", "pearl barley", "g"],
+    ["en", "egg noodles", "g"],
+    ["en", "green split peas", "g"]
+  ],
+  "baking": [
+    ["de", "Weinsteinbackpulver", "sachet"],
+    ["de", "Weizenstärke", "g"],
+    ["de", "Bourbonvanillezucker", "sachet"],
+    ["en", "bread flour", "kg"],
+    ["en", "icing sugar", "g"],
+    ["en", "dried yeast", "sachet"]
+  ],
+  "breakfast": [
+    ["de", "Bitterorangenmarmelade", "jar"],
+    ["de", "Knuspermüsli", "g"],
+    ["de", "Pflaumenmus", "jar"],
+    ["en", "rolled oat cereal", "g"],
+    ["en", "crunchy peanut butter", "jar"],
+    ["en", "multigrain crispbread", "pack"]
+  ],
+  "preserved": [
+    ["de", "Rotkohl im Glas", "jar"],
+    ["de", "Geschälte Tomaten in Dosen", "can"],
+    ["de", "Gewürzgurken im Glas", "jar"],
+    ["en", "canned cannellini beans", "can"],
+    ["en", "tinned peach halves", "can"],
+    ["en", "canned sweetcorn", "can"]
+  ],
+  "seasoning": [
+    ["de", "Gemahlener Kreuzkümmel", "g"],
+    ["de", "Apfelessig", "ml"],
+    ["de", "Getrockneter Majoran", "g"],
+    ["en", "smoked paprika powder", "g"],
+    ["en", "whole black peppercorns", "g"],
+    ["en", "toasted sesame oil", "ml"]
+  ],
+  "coffee_tea": [
+    ["de", "Filterkaffee", "g"],
+    ["de", "Pfefferminzteebeutel", "pack"],
+    ["de", "Entkoffeinierter Instantkaffee", "g"],
+    ["en", "loose black tea", "g"],
+    ["en", "chamomile tea bags", "pack"],
+    ["en", "decaf ground coffee", "g"]
+  ],
+  "snacks": [
+    ["de", "Salzbrezeln", "g"],
+    ["de", "Naturbelassene Studentenfuttermischung", "g"],
+    ["de", "Paprikachips", "g"],
+    ["en", "dark chocolate bar", "bar"],
+    ["en", "salted popcorn", "g"],
+    ["en", "plain pretzel sticks", "g"]
+  ],
+  "household": [
+    ["de", "Küchenpapierrolle", "roll"],
+    ["de", "Fensterputzmittel", "ml"],
+    ["de", "Waschmaschinen-Entkalker", "pack"],
+    ["en", "baking parchment roll", "roll"],
+    ["en", "dishwasher salt", "kg"],
+    ["en", "reusable dish brushes", "piece"]
+  ],
+  "hygiene": [
+    ["de", "Zahnpastatube", "tube"],
+    ["de", "Deoroller", "piece"],
+    ["de", "Papierwattestäbchen", "pack"],
+    ["en", "unscented hand lotion", "ml"],
+    ["en", "electric toothbrush refill", "pack"],
+    ["en", "sensitive shaving gel", "ml"]
+  ],
+  "baby": [
+    ["de", "Mullwindeln", "pack"],
+    ["de", "Trinklernbecher", "piece"],
+    ["de", "Abendbrei für Babys", "g"],
+    ["en", "reusable changing mat", "piece"],
+    ["en", "baby bottle brush", "piece"],
+    ["en", "baby nail clippers", "piece"]
+  ],
+  "pet": [
+    ["de", "Papageienfutter", "kg"],
+    ["de", "Katzen-Nassfutter", "can"],
+    ["de", "Vogelsand", "kg"],
+    ["en", "unscented clumping cat litter", "l"],
+    ["en", "dog poop bags", "pack"],
+    ["en", "guinea pig hay", "kg"]
+  ],
+  "meat_fish": [
+    ["de", "Rinderhüftsteak", "piece"],
+    ["de", "Schweinefilet", "g"],
+    ["de", "Kalbsschnitzel", "piece"],
+    ["de", "Hähnchenbrustfilet", "g"],
+    ["de", "Forellenfilet", "g"],
+    ["de", "Seelachsfilet", "g"],
+    ["en", "sirloin steak", "piece"],
+    ["en", "pork tenderloin", "g"],
+    ["en", "bone-in chicken thighs", "g"],
+    ["en", "turkey breast fillets", "g"],
+    ["en", "fresh haddock fillet", "g"],
+    ["en", "fresh mussels", "kg"]
+  ],
+  "deli": [
+    ["de", "Putenbrustaufschnitt", "g"],
+    ["de", "Geräucherte Forellenfilets", "g"],
+    ["de", "Eiersalat", "g"],
+    ["de", "Gefüllte Weinblätter", "g"],
+    ["de", "Frische Käsetortellini", "pack"],
+    ["de", "Grüne Oliven aus der Frischetheke", "g"],
+    ["en", "cooked ham slices", "g"],
+    ["en", "chicken liver pâté", "g"],
+    ["en", "smoked trout fillets", "g"],
+    ["en", "fresh potato gnocchi", "pack"],
+    ["en", "roasted red pepper hummus", "g"],
+    ["en", "marinated artichoke hearts from the deli", "g"]
+  ],
+  "dairy": [
+    ["de", "Körniger Frischkäse", "g"],
+    ["de", "Laktosefreier Naturjoghurt", "g"],
+    ["de", "Magerquark", "g"],
+    ["en", "unsalted butter", "g"],
+    ["en", "double cream", "ml"],
+    ["en", "grated cheddar", "g"]
+  ],
+  "frozen": [
+    ["de", "Tiefkühlhimbeeren", "g"],
+    ["de", "TK-Prinzessbohnen", "g"],
+    ["de", "Vanilleeis im Becher", "ml"],
+    ["en", "frozen scampi", "g"],
+    ["en", "frozen puff pastry", "pack"],
+    ["en", "frozen potato wedges", "g"]
+  ],
+  "drinks": [
+    ["de", "Apfelschorle", "l"],
+    ["de", "Orangensaft mit Fruchtfleisch", "l"],
+    ["de", "Traubensaft", "l"],
+    ["en", "unsweetened iced tea", "l"],
+    ["en", "sparkling apple juice", "l"],
+    ["en", "blackcurrant cordial", "ml"]
+  ],
+  "non_food": [
+    ["de", "Torx-Bits", "pack"],
+    ["de", "Komposterde", "l"],
+    ["de", "Druckbleistiftminen", "pack"],
+    ["en", "stainless steel washers", "pack"],
+    ["en", "tomato plant supports", "piece"],
+    ["en", "A4 graph paper", "pack"]
+  ]
+}
