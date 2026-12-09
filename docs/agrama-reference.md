@@ -95,6 +95,15 @@ The ordinary item editor can correct it without renaming or merging a row.
 This is a KEKS decision, not a claim about Agrama. No extra table or change
 to the existing quantity/unit contract or list identity is required.
 
+Schema v4 distinguishes an unspecified quantity from a user-entered integer.
+A single quantity_set column preserves the existing positive integer schema:
+0 means no quantity (the internal placeholder 1 is not exposed), 1 means
+an actual quantity. Existing v1-v3 rows keep their stored amounts, including
+1 without a unit: their original intent cannot be reconstructed reliably.
+New items have no quantity until explicitly entered; choosing a unit or
+category alone does not invent one. Blank quantity clears the amount, and
+user-selected or free-text units remain independent. This is a KEKS decision.
+
 The current local store exposes only the operations needed by the first
 screen and the item status model. The same small repository contract
 lets widget tests run without native SQLite scheduling; persistence tests

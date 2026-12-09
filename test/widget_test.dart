@@ -37,7 +37,7 @@ class TestStore implements ShoppingListStore {
     final item = (
       name: name,
       status: ShoppingItemStatus.visible,
-      quantity: index == -1 ? 1 : items[index].quantity,
+      quantity: index == -1 ? null : items[index].quantity,
       unit: index == -1 ? '' : items[index].unit,
       department: index == -1 ? department : items[index].department,
     );
@@ -68,7 +68,7 @@ class TestStore implements ShoppingListStore {
   Future<void> setQuantity(
     String listId,
     String name,
-    int quantity,
+    int? quantity,
     String unit, {
     String? department,
   }) async {
@@ -141,6 +141,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(CheckboxListTile, 'Zange'), findsOneWidget);
     expect(store.items.single.unit, isEmpty);
+    expect(store.items.single.quantity, isNull);
     expect(store.items.single.department, isNull);
     expect(find.text('Andere'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Milch');
@@ -149,10 +150,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(CheckboxListTile, 'Milch'), findsOneWidget);
     expect(store.items.last.unit, isEmpty);
+    expect(store.items.last.quantity, isNull);
     await tester.tap(find.byTooltip('Menge für Milch ändern'));
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(find.descendant(of: find.byType(TextFormField).at(1), matching: find.byType(TextField))).decoration?.hintText,
-        'l / ml / Packung');
+    final fields = find.byType(TextFormField);
+    final quantityInput = find.descendant(
+      of: fields.at(0), matching: find.byType(TextField),
+    );
+    final unitInput = find.descendant(
+      of: fields.at(1), matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(quantityInput).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(unitInput).controller!.text, isEmpty);
+    expect(find.byKey(const ValueKey('unit:l')), findsOneWidget);
+    expect(find.byKey(const ValueKey('unit:ml')), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Packung'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('unit:l')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(unitInput).controller!.text, 'l');
+    expect(store.items.last.unit, isEmpty);
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+    expect(store.items.last.quantity, isNull);
+    expect(store.items.last.unit, 'l');
+    expect(find.widgetWithText(TextButton, 'l'), findsOneWidget);
+    expect(find.text('1 l'), findsNothing);
   });
 
   testWidgets('Chooses and corrects a department without changing a literal name', (tester) async {
@@ -177,15 +199,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Drogerie und Pflege').last);
     await tester.pumpAndSettle();
-    final unitInput = find.descendant(
-      of: find.byType(TextFormField).at(1), matching: find.byType(TextField),
-    );
-    expect(tester.widget<TextField>(unitInput).decoration?.hintText, isEmpty);
+    expect(find.byKey(const ValueKey('unit:piece')), findsNothing);
     await tester.tap(find.text('Speichern'));
     await tester.pumpAndSettle();
     expect(store.items.single.department, 'hygiene');
     expect(store.items.single.name, 'Zange');
-    expect(store.items.single.quantity, 1);
+    expect(store.items.single.quantity, isNull);
     expect(store.items.single.unit, isEmpty);
     expect(find.text('Drogerie und Pflege'), findsOneWidget);
   });
@@ -418,6 +437,44 @@ void main() {
     expect(store.items.single.status, ShoppingItemStatus.visible);
   });
 
+  testWidgets('Keeps explicit one distinct from an unspecified quantity', (tester) async {
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Unknown item');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(store.items.single.quantity, isNull);
+    expect(find.widgetWithText(TextButton, 'Quantity'), findsOneWidget);
+    expect(find.text('1'), findsNothing);
+
+    final edit = find.byTooltip('Edit quantity for Unknown item');
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '1');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(store.items.single.quantity, 1);
+    expect(find.widgetWithText(TextButton, '1'), findsOneWidget);
+
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '');
+    await tester.pump();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(store.items.single.quantity, 1);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(store.items.single.quantity, isNull);
+    expect(find.widgetWithText(TextButton, 'Quantity'), findsOneWidget);
+  });
+
   testWidgets('Failed quantity write retains previous amount', (tester) async {
     store.items.add((
       name: 'Milk', status: ShoppingItemStatus.visible, quantity: 2, unit: 'l', department: null,
@@ -427,12 +484,28 @@ void main() {
     await tester.tap(find.byTooltip('Edit quantity for Milk'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), '3');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('unit:ml')));
+    await tester.pumpAndSettle();
     store.failWrites = true;
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('Could not save quantity. Try again.'), findsOneWidget);
     expect(find.text('2 l'), findsOneWidget);
     expect(store.items.single.quantity, 2);
+    expect(store.items.single.unit, 'l');
+    store.failWrites = false;
+    await tester.tap(find.byTooltip('Edit quantity for Milk'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '3');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('unit:ml')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(store.items.single.quantity, 3);
+    expect(store.items.single.unit, 'ml');
+    expect(find.text('3 ml'), findsOneWidget);
   });
 
   testWidgets('Displays German UI and dialogs for the German system locale', (tester) async {
@@ -463,7 +536,7 @@ void main() {
     expect(store.items.single.name, 'Milch');
     await tester.tap(find.byTooltip('Menge für Milch ändern'));
     await tester.pumpAndSettle();
-    expect(find.text('Menge'), findsOneWidget);
+    expect(find.text('Menge (optional)'), findsOneWidget);
     expect(find.text('Einheit (optional)'), findsOneWidget);
     await tester.tap(find.text('Abbrechen'));
     await tester.pumpAndSettle();

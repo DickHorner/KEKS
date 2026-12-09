@@ -18,6 +18,7 @@ class KeksStrings {
   String get create => _de ? 'Erstellen' : 'Create';
   String get save => _de ? 'Speichern' : 'Save';
   String get quantity => _de ? 'Menge' : 'Quantity';
+  String get quantityOptional => _de ? 'Menge (optional)' : 'Quantity (optional)';
   String get unit => _de ? 'Einheit (optional)' : 'Unit (optional)';
   String get positiveQuantity => _de
       ? 'Gib eine positive ganze Zahl ein.'

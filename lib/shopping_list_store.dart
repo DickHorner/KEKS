@@ -10,7 +10,7 @@ typedef ShoppingList = ({String uuid, String title});
 typedef ShoppingItem = ({
   String name,
   ShoppingItemStatus status,
-  int quantity,
+  int? quantity,
   String unit,
   String? department,
 });
@@ -21,7 +21,7 @@ abstract interface class ShoppingListStore {
   Future<List<ShoppingItem>> loadItems(String listId);
   Future<ShoppingItem> addItem(String listId, String name, {String? department});
   Future<void> setStatus(String listId, String name, ShoppingItemStatus status);
-  Future<void> setQuantity(String listId, String name, int quantity, String unit, {String? department});
+  Future<void> setQuantity(String listId, String name, int? quantity, String unit, {String? department});
   Future<void> clearConfirmed(String listId);
 }
 
@@ -34,7 +34,7 @@ class LocalShoppingListStore implements ShoppingListStore {
   late final Future<Database> _database = _factory.openDatabase(
     _path,
     options: OpenDatabaseOptions(
-      version: 3,
+      version: 4,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await db.execute('''
@@ -51,6 +51,7 @@ class LocalShoppingListStore implements ShoppingListStore {
             name TEXT NOT NULL CHECK(length(trim(name)) > 0),
             status TEXT NOT NULL CHECK(status IN ('visible', 'confirmed', 'hidden')),
             quantity INTEGER NOT NULL DEFAULT 1 CHECK(quantity > 0),
+            quantity_set INTEGER NOT NULL DEFAULT 1 CHECK(quantity_set IN (0, 1)),
             unit TEXT NOT NULL DEFAULT '',
             department TEXT,
             locale TEXT,
@@ -73,6 +74,10 @@ class LocalShoppingListStore implements ShoppingListStore {
         }
         if (oldVersion < 3) {
           await db.execute('ALTER TABLE shopping_items ADD COLUMN department TEXT');
+        }
+        if (oldVersion < 4) {
+          await db.execute('''ALTER TABLE shopping_items ADD COLUMN
+            quantity_set INTEGER NOT NULL DEFAULT 1 CHECK(quantity_set IN (0, 1))''');
         }
       },
     ),
@@ -111,7 +116,7 @@ class LocalShoppingListStore implements ShoppingListStore {
     final db = await _database;
     final rows = await db.query(
       'shopping_items',
-      columns: ['name', 'status', 'quantity', 'unit', 'department'],
+      columns: ['name', 'status', 'quantity', 'quantity_set', 'unit', 'department'],
       where: 'list_uuid = ?',
       whereArgs: [listId],
       orderBy: 'rowid',
@@ -121,7 +126,7 @@ class LocalShoppingListStore implements ShoppingListStore {
         (
           name: row['name'] as String,
           status: ShoppingItemStatus.values.byName(row['status'] as String),
-          quantity: row['quantity'] as int,
+          quantity: row['quantity_set'] == 1 ? row['quantity'] as int : null,
           unit: row['unit'] as String,
           department: row['department'] as String?,
         ),
@@ -143,6 +148,7 @@ class LocalShoppingListStore implements ShoppingListStore {
         'list_uuid': listId,
         'name': name,
         'status': status.name,
+        'quantity_set': 0,
         'department': ?department,
         'timestamp': now,
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
@@ -154,7 +160,7 @@ class LocalShoppingListStore implements ShoppingListStore {
       );
       final rows = await txn.query(
         'shopping_items',
-        columns: ['quantity', 'unit', 'department'],
+        columns: ['quantity', 'quantity_set', 'unit', 'department'],
         where: 'list_uuid = ? AND name = ?',
         whereArgs: [listId, name],
       );
@@ -163,7 +169,7 @@ class LocalShoppingListStore implements ShoppingListStore {
     return (
       name: name,
       status: status,
-      quantity: row['quantity'] as int,
+      quantity: row['quantity_set'] == 1 ? row['quantity'] as int : null,
       unit: row['unit'] as String,
       department: row['department'] as String?,
     );
@@ -194,21 +200,22 @@ class LocalShoppingListStore implements ShoppingListStore {
   Future<void> setQuantity(
     String listId,
     String name,
-    int quantity,
+    int? quantity,
     String unit, {
     String? department,
   }) async {
     if (department != null && !ShoppingCatalog.departments.contains(department)) {
       throw ArgumentError.value(department, 'department', 'Unknown department');
     }
-    if (quantity <= 0) {
+    if (quantity != null && quantity <= 0) {
       throw ArgumentError.value(quantity, 'quantity', 'Must be positive');
     }
     final db = await _database;
     final count = await db.update(
       'shopping_items',
       {
-        'quantity': quantity,
+        'quantity': quantity ?? 1,
+        'quantity_set': quantity == null ? 0 : 1,
         'unit': unit.trim(),
         'department': ?department,
         'timestamp': DateTime.now().millisecondsSinceEpoch,

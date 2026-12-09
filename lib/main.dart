@@ -235,56 +235,72 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     _inputFocus.unfocus();
     final strings = KeksStrings.of(context);
     final formKey = GlobalKey<FormState>();
+    final unitField = GlobalKey<FormFieldState<String>>();
     var quantity = item.quantity;
     var unit = item.unit;
     var department = item.department;
-    final amount = await showDialog<({int quantity, String unit, String? department})>(
+    final amount = await showDialog<({int? quantity, String unit, String? department})>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(item.name),
         scrollable: true,
         content: StatefulBuilder(
-          builder: (context, setDialogState) => Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  initialValue: quantity.toString(),
-                  autofocus: true,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: strings.quantity),
-                  validator: (value) {
-                    final number = int.tryParse(value ?? '', radix: 10);
-                    return number == null || number <= 0
-                        ? strings.positiveQuantity
-                        : null;
-                  },
-                  onSaved: (value) => quantity = int.parse(value!, radix: 10),
-                ),
-                TextFormField(
-                  initialValue: unit,
-                  decoration: InputDecoration(
-                    labelText: strings.unit,
-                    hintText: unit.isEmpty
-                        ? _catalog?.unitHints(item.name, department).map(strings.purchaseUnit).join(' / ')
-                        : null,
+          builder: (context, setDialogState) {
+            final hints = _catalog?.unitHints(item.name, department) ?? [];
+            return Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    initialValue: quantity?.toString() ?? '',
+                    autofocus: true,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(labelText: strings.quantityOptional),
+                    validator: (value) {
+                      final input = (value ?? '').trim();
+                      if (input.isEmpty) return null;
+                      final number = int.tryParse(input, radix: 10);
+                      return number == null || number <= 0
+                          ? strings.positiveQuantity
+                          : null;
+                    },
+                    onSaved: (value) => quantity = int.tryParse((value ?? '').trim(), radix: 10),
                   ),
-                  onSaved: (value) => unit = (value ?? '').trim(),
-                ),
-                DropdownButtonFormField<String>(
-                  initialValue: department ?? _departmentOf(item),
-                  isExpanded: true,
-                  decoration: InputDecoration(labelText: strings.departmentLabel),
-                  items: [
-                    for (final id in ShoppingCatalog.departments)
-                      DropdownMenuItem(value: id, child: Text(strings.department(id))),
-                  ],
-                  onChanged: (value) => setDialogState(() => department = value),
-                ),
-              ],
-            ),
-          ),
+                  TextFormField(
+                    key: unitField,
+                    initialValue: unit,
+                    decoration: InputDecoration(labelText: strings.unit),
+                    onSaved: (value) => unit = (value ?? '').trim(),
+                  ),
+                  if (hints.isNotEmpty)
+                    Wrap(
+                      spacing: 4,
+                      children: [
+                        for (final hint in hints)
+                          TextButton(
+                            key: ValueKey('unit:$hint'),
+                            onPressed: () => unitField.currentState!.didChange(
+                              strings.purchaseUnit(hint),
+                            ),
+                            child: Text(strings.purchaseUnit(hint)),
+                          ),
+                      ],
+                    ),
+                  DropdownButtonFormField<String>(
+                    initialValue: department ?? _departmentOf(item),
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: strings.departmentLabel),
+                    items: [
+                      for (final id in ShoppingCatalog.departments)
+                        DropdownMenuItem(value: id, child: Text(strings.department(id))),
+                    ],
+                    onChanged: (value) => setDialogState(() => department = value),
+                  ),
+                ],
+              ),
+            );
+          },
         ),
         actions: [
           TextButton(
@@ -384,9 +400,15 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     return list.title;
   }
 
+  String _amountText(ShoppingItem item) => [
+    ?item.quantity?.toString(),
+    if (item.unit.isNotEmpty) item.unit,
+  ].join(' ');
+
   Widget _itemRow(BuildContext context, ShoppingItem item, KeksStrings strings) {
     final theme = Theme.of(context);
     final checked = item.status == ShoppingItemStatus.confirmed;
+    final amount = _amountText(item);
     return Column(
       children: [
         Row(
@@ -418,7 +440,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 112),
                   child: Text(
-                    '${item.quantity} ${item.unit}'.trim(),
+                    amount.isEmpty ? strings.quantity : amount,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -561,7 +583,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                                 ),
                                 title: Text(item.name),
                                 trailing: Text(
-                                  '${item.quantity} ${item.unit}'.trim(),
+                                  _amountText(item),
                                   style: theme.textTheme.bodyMedium,
                                 ),
                                 onTap: _saving ? null : () => _addItem(item.name),

@@ -111,9 +111,11 @@ No new dependencies or network calls. The existing
 source licenses and frozen benchmark remain unchanged. Runtime exact
 lookup abstains on ambiguous aliases; exact shared aliases display the
 same literal name with alternative departments. Literal input is always
-available. Explicit choices are stored per list/name, using SQLite v3.
+available. Explicit choices are stored per list/name. SQLite v4 retains
+existing quantities and distinguishes new unspecified amounts. Unit choices
+are optional text buttons in the existing editor; they do not assign amounts.
 The runtime test reports every frozen benchmark miss and per-domain and
 per-language category/unit counts; quality gates remain unchanged.
-Further source-family refinement, unit-editor interaction, integration
-checks and device acceptance remain necessary. The candidate row count is not a count of
+Further source-family refinement, integration checks and device acceptance
+remain necessary. The candidate row count is not a count of
 validated unique shopping concepts or population coverage.
