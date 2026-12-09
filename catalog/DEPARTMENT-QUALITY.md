@@ -21,3 +21,41 @@ in multiple forms. This small, deliberately varied sample does not estimate
 population accuracy. Do not copy its names or misses into the lookup
 tables. Use the pinned source hierarchy to review families and product
 forms and keep regression tests separate.
+
+## First source-family pass
+
+These are preflight counts from exact matching on the generated JSON.
+The Flutter test runs the same queries through the app lookup and prints
+every miss. The first source pass reviewed butcher cuts, seafood forms,
+cold cuts, chilled pasta and salads. It also checked the pinned families
+across the other departments. A second pass expanded distinctions such
+as bagged versus loose tea, dairy forms, dog waste bags and infant care.
+The same assistant authored and curated, and first-pass aggregate results
+were known for the second pass. This was not a blinded evaluation.
+
+| Department | Cases | Department before → after | First unit before → after | Offered unit before → after |
+| --- | ---: | ---: | ---: | ---: |
+| produce | 6 | 2 → 5 | 2 → 5 | 2 → 5 |
+| bakery | 6 | 2 → 5 | 1 → 4 | 2 → 5 |
+| grains | 6 | 2 → 3 | 2 → 3 | 2 → 3 |
+| baking | 6 | 1 → 5 | 1 → 5 | 1 → 5 |
+| breakfast | 6 | 1 → 5 | 1 → 5 | 1 → 5 |
+| preserved | 6 | 0 → 5 | 0 → 5 | 0 → 5 |
+| seasoning | 6 | 1 → 2 | 1 → 2 | 1 → 2 |
+| coffee_tea | 6 | 0 → 5 | 0 → 5 | 0 → 5 |
+| snacks | 6 | 1 → 3 | 1 → 3 | 1 → 3 |
+| household | 6 | 1 → 4 | 1 → 4 | 1 → 4 |
+| hygiene | 6 | 0 → 6 | 0 → 6 | 0 → 6 |
+| baby | 6 | 2 → 6 | 2 → 6 | 2 → 6 |
+| pet | 6 | 0 → 5 | 0 → 5 | 0 → 5 |
+| meat_fish | 12 | 3 → 12 | 3 → 12 | 3 → 12 |
+| deli | 12 | 0 → 12 | 0 → 12 | 0 → 12 |
+| dairy | 6 | 3 → 6 | 2 → 6 | 3 → 6 |
+| frozen | 6 | 0 → 5 | 0 → 5 | 0 → 5 |
+| drinks | 6 | 0 → 5 | 0 → 5 | 0 → 5 |
+| non_food | 6 | 1 → 2 | 1 → 2 | 1 → 2 |
+| TOTAL | 126 | 20 → 101 | 18 → 100 | 20 → 101 |
+
+The four first-unit misses in the original benchmark remain visible and
+the original fixture is byte-identical. Further department coverage and
+independent human semantic review are open.

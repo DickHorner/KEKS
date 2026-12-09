@@ -141,6 +141,25 @@ void main() {
     expect(catalog.lookup('Pizzateig')?.department, 'deli');
   });
 
+  test('Separates butcher, deli and frozen purchase forms', () async {
+    final catalog = await ShoppingCatalog.load();
+    final cases = {
+      'Entenkeulen': ('meat_fish', 'piece'),
+      'Ox Cheeks': ('meat_fish', 'g'),
+      'Räuchermakrelenfilet': ('deli', 'g'),
+      'Deli Chicken Breast': ('deli', 'g'),
+      'Chilled Ravioli': ('deli', 'pack'),
+      'TK-Blätterteig': ('frozen', 'pack'),
+    };
+    for (final entry in cases.entries) {
+      final product = catalog.lookup(entry.key);
+      expect((product?.department, product?.units.first), entry.value,
+          reason: entry.key);
+    }
+    expect(catalog.lookup('Ham')?.id, isNot(catalog.lookup('Cooked Ham')?.id));
+    expect(catalog.lookup('Cod')?.id, isNot(catalog.lookup('Cod Fillet')?.id));
+  });
+
   test('Reports the separate department sample through runtime lookup',
       () async {
     final catalog = await ShoppingCatalog.load();
@@ -153,13 +172,16 @@ void main() {
       var firstUnits = 0;
       var offeredUnits = 0;
       for (final List row in rows) {
-        final [String locale, String name, String unit] = row;
+        final locale = row[0] as String;
+        final name = row[1] as String;
+        final unit = row[2] as String;
         final product = catalog.lookup(name);
         final correctDepartment = product?.department == entry.key;
-        final correctFirstUnit = correctDepartment && product!.units.first == unit;
+        final units = product?.units ?? const <String>[];
+        final correctFirstUnit = correctDepartment && units.first == unit;
         if (correctDepartment) departments++;
         if (correctFirstUnit) firstUnits++;
-        if (correctDepartment && product!.units.contains(unit)) offeredUnits++;
+        if (correctDepartment && units.contains(unit)) offeredUnits++;
         if (!correctFirstUnit) {
           debugPrintSynchronously('AUDIT MISS ${entry.key}/$locale $name: '
               '${product?.department}/${product?.units.first} '
