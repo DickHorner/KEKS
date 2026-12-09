@@ -36,12 +36,24 @@ jobs:
           image="system-images;android-30;default;x86_64"
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           "$tools/sdkmanager" --install emulator "$image"
-          "$tools/avdmanager" create avd --name keks-test --package "$image" <<< no
-          "$ANDROID_HOME/emulator/emulator" -avd keks-test -no-window -no-audio -no-snapshot -no-boot-anim -no-metrics -gpu swiftshader_indirect &
-          emulator_pid=$!
+          export ANDROID_USER_HOME="$RUNNER_TEMP/keks-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          "$tools/avdmanager" create avd --name keks-test --package "$image" \
+            --path "$ANDROID_AVD_HOME/keks-test.avd" <<< no
+          emulator="$ANDROID_HOME/emulator/emulator"
+          "$emulator" -list-avds | grep -Fx keks-test
+          "$emulator" -avd keks-test -port 5554 -no-window -no-audio -no-snapshot \
+            -no-boot-anim -no-metrics -gpu swiftshader_indirect &
+          export emulator_pid=$!
           trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          timeout 180 bash -c 'adb -s emulator-5554 wait-for-device; until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          timeout 180 bash -e -c '
+            until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do
+              kill -0 "$emulator_pid"
+              sleep 2
+            done
+          '
           npx --yes firebase-tools@15.38.1 emulators:exec \
             --project demo-keks --config firebase/firebase.json --only auth,firestore \
             'python3 -B tools/check_shared_list_rules.py && flutter test --no-pub -d emulator-5554 integration_test/shared_list_emulator_test.dart'
