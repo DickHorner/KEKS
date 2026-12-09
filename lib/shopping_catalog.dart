@@ -38,14 +38,16 @@ class ShoppingCatalog {
   final Map<String, (String, String)> _germanNumberForms;
 
   static Future<ShoppingCatalog> load() async {
-    final sources = await Future.wait([
-      rootBundle.load(asset),
-      rootBundle.load(_numberAsset),
-    ]);
-    final decoded = sources.map((bytes) => utf8.decode(bytes.buffer.asUint8List(
-      bytes.offsetInBytes, bytes.lengthInBytes,
-    ))).toList(growable: false);
-    return ShoppingCatalog.fromJson(decoded[0], germanNumberForms: decoded[1]);
+    final catalogBytes = await rootBundle.load(asset);
+    final numberBytes = await rootBundle.load(_numberAsset);
+    return ShoppingCatalog.fromJson(
+      utf8.decode(catalogBytes.buffer.asUint8List(
+        catalogBytes.offsetInBytes, catalogBytes.lengthInBytes,
+      )),
+      germanNumberForms: utf8.decode(numberBytes.buffer.asUint8List(
+        numberBytes.offsetInBytes, numberBytes.lengthInBytes,
+      )),
+    );
   }
 
   static String normalizeName(String name) {

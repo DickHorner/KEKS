@@ -188,10 +188,12 @@ void main() {
       expect(catalog.germanName(entry.key, plural: true), entry.value,
           reason: entry.key);
     }
+    expect(catalog.lookup('Apfel')?.department, 'produce');
     expect(catalog.germanName('Äpfel', plural: false), 'Apfel');
     expect(catalog.germanName('Ganze Tomaten (Dose)', plural: false),
         'Ganze Tomate (Dose)');
-    for (final name in ['Mehl', 'Milch', 'Äpfel vom Markt', 'Zange']) {
+    for (final name in ['Mehl', 'Milch', 'Magermilch', 'Backpapier', 'Blumenkohl',
+      'Äpfel vom Markt', 'Zange']) {
       expect(catalog.germanName(name, plural: true), name);
     }
   });

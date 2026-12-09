@@ -13,6 +13,8 @@ class GermanNumberFormsTest(unittest.TestCase):
             "tomaten": {("Tomate", "Tomaten", "f")},
             "aufstrich": {("Aufstrich", "Aufstriche", "m")},
             "kabel": {None},
+            "blumenkohl": {("Blumenkohl", "Blumenkohle", "m")},
+            "magermilch": {("Magermilch", "Magermilche", "f")},
         }
         self.assertEqual(number_forms("Tafeläpfel", lexicon), ("Tafelapfel", "Tafeläpfel"))
         self.assertEqual(number_forms("Gehackte Tomaten (Dose)", lexicon),
@@ -21,6 +23,8 @@ class GermanNumberFormsTest(unittest.TestCase):
                          ("Veganer Aufstrich", "Vegane Aufstriche"))
         self.assertIsNone(number_forms("Mehl", lexicon))
         self.assertIsNone(number_forms("Ladekabel", lexicon))
+        self.assertIsNone(number_forms("Blumenkohl", lexicon))
+        self.assertIsNone(number_forms("Magermilch", lexicon))
         self.assertIsNone(number_forms("Äpfel vom Markt", lexicon))
 
     def test_shared_alias_is_excluded(self):

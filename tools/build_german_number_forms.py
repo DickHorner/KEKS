@@ -16,14 +16,15 @@ LEXICON_BLOB = "b2bbf3c70a8a41d11581ce4e4ee2cc2425207c73"
 # Material and collective readings in a shopping list. The dictionary may also
 # contain countable readings such as different types of flour, soap or coffee.
 MASS_HEADS = set("""
-Alkohol Apfelsaft Backpulver Beton Butter Dinkel Eis Essig Farbe Fleisch Futter
-Erde Garn Gel Gemüse Gold Gummi Hafer Hafermilch Honig Holz Joghurt Kaffee Kakao
-Karton Ketchup Kleber Kohl Konzentrat Kunststoff Lack Leder Leim Mehl Milch
-Mörtel Mus Natron Obst Öl Papier Parfüm Pfeffer Pulver Quark Reis Salz Sand Saft
-Sahne Schaum Schmalz Schokolade Seife Senf Serum Sirup Spinat Speiseöl Sprudel Stärke
-Streu Tabak Tee Tinte Tofu Ton Waschmittel Wasser Wachs Wein Wolle Zucker
-Zubehör
-""".split())
+Alkohol Apfelsaft Backpulver Beton Butter Dinkel Dill Eis Essig Farbe Fleisch Futter
+Erde Garn Gel Gemüse Geschirr Gold Gummi Hafer Hafermilch Honig Holz Joghurt Kaffee Kakao
+Karton Ketchup Kleber Kohl Konzentrat Kunststoff Lack Lauch Leder Leim Mehl Milch
+Minze Mörtel Mus Natron Obst Öl Papier Parfüm Petersilie Pfeffer Pulver Quark Reis Salz
+Sand Saft Sahne Schaum Schmalz Schokolade Seife Senf Serum Sirup Speck Spinat Speiseöl
+Sprudel Stärke Streu Tabak Tee Teig Thymian Tinte Tofu Ton Waschmittel Wasser Wachs Wein
+Wolle Zucker Zubehör
+""".casefold().split())
+MASS_COMPOUND_HEADS = tuple(head for head in MASS_HEADS if len(head) >= 4)
 # Adjectives that describe retail preparation, variety or material. Match only
 # complete inflected tokens so brand-like or compound qualifiers stay literal.
 ADJECTIVES = set("""
@@ -46,27 +47,29 @@ def read_lexicon(path):
         for row in csv.DictReader(stream):
             if row["pos"] != "Substantiv":
                 continue
-            singular = row["nominativ singular"] or row["lemma"]
-            if not NOUN.fullmatch(singular):
-                continue
-            plurals = {v for k, v in row.items()
-                       if k.startswith("nominativ plural") and NOUN.fullmatch(v)}
+            singular = row["nominativ singular"]
+            if not singular:
+                singulars = {v for k, v in row.items()
+                             if k.startswith("nominativ singular ") and v}
+                singular = next(iter(singulars)) if len(singulars) == 1 else ""
+            plurals = list(dict.fromkeys(v for k, v in row.items()
+                                        if k.startswith("nominativ plural") and NOUN.fullmatch(v)))
             gender = row["genus"]
             if not gender:
                 genders = {v for k, v in row.items() if k.startswith("genus ") and v}
                 gender = next(iter(genders)) if len(genders) == 1 else ""
-            preferred = row["nominativ plural"]
-            if preferred and NOUN.fullmatch(preferred) and preferred != singular:
-                plurals = {preferred}
-            if (singular in MASS_HEADS or len(plurals) != 1
-                    or gender not in {"m", "f", "n"} or singular in plurals):
+            # The source puts its preferred form first, then alternative
+            # forms from the same inflection table. Preserve a same-form
+            # plural when listed first.
+            if (not NOUN.fullmatch(singular) or singular.casefold() in MASS_HEADS
+                    or not plurals or singular == plurals[0]):
                 # Prevent a known unchanged, uncertain or mass noun from being
                 # treated as a compound with an unrelated, shorter head.
-                exact[singular.casefold()].add(None)
-                for plural in plurals:
-                    exact[plural.casefold()].add(None)
+                for word in [singular or row["lemma"], *plurals]:
+                    if NOUN.fullmatch(word):
+                        exact[word.casefold()].add(None)
                 continue
-            plural = next(iter(plurals))
+            plural = plurals[0]
             entry = (singular, plural, gender)
             exact[singular.casefold()].add(entry)
             exact[plural.casefold()].add(entry)
@@ -76,14 +79,15 @@ def read_lexicon(path):
 def noun_forms(word, lexicon):
     if not NOUN.fullmatch(word):
         return None
+    key = word.casefold()
+    if key in MASS_HEADS or key.endswith(MASS_COMPOUND_HEADS):
+        return None
     # Prefer the longest attested head. Ambiguous forms are not approximated
     # using a shorter suffix. Unsuffixed mass nouns remain invariant.
     for offset in range(len(word)):
         if offset and len(word) - offset < 4:
             break
         head = word[offset:]
-        if head[:1].upper() + head[1:] in MASS_HEADS:
-            return None
         options = lexicon.get(head.casefold())
         if options is None:
             continue
@@ -110,6 +114,8 @@ def number_forms(label, lexicon):
     if not modifiers:
         return singular + tail, plural + tail
     ends = {"m": "er", "f": "e", "n": "es"}
+    if gender not in ends:
+        return None
     singular_modifiers = []
     plural_modifiers = []
     for word in modifiers:
