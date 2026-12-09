@@ -59,6 +59,23 @@ void main() {
     expect(catalog.lookup('Haarkamm')?.department, 'hygiene');
   });
 
+  test('Distinguishes cleaning and hygiene forms in both locales', () async {
+    final catalog = await ShoppingCatalog.load();
+    final powder = catalog.lookup('Waschpulver');
+    final pods = catalog.lookup('Laundry Pods');
+    expect(powder?.department, 'household');
+    expect(powder?.units.first, 'kg');
+    expect(pods?.department, 'household');
+    expect(pods?.units.first, 'pack');
+    expect(powder?.id, isNot(pods?.id));
+
+    expect(catalog.suggest('sonnenschutzst', 'de').first.name, 'Sonnenstick');
+    expect(catalog.suggest('emery bo', 'en').first.name, 'Emery Board');
+    expect(catalog.lookup('Duschöl')?.department, 'hygiene');
+    expect(catalog.lookup('Nail Polish Remover')?.units.first, 'ml');
+    expect(catalog.lookup('Feuchttücher'), isNull);
+  });
+
   test('Distinguishes source-linked food and gardening variants', () async {
     final catalog = await ShoppingCatalog.load();
     final dry = catalog.lookup('Hundetrockenfutter');

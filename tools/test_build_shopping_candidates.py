@@ -176,6 +176,25 @@ class InventoryTest(unittest.TestCase):
                 self.assertEqual((matches[0][3], matches[0][4][0]),
                                  (department, unit))
 
+    def test_cleaning_and_hygiene_forms_have_distinct_catalog_identities(self):
+        rows = json.loads(CANDIDATES.read_bytes())
+        for first, second, department, units in (
+            ("Waschpulver", "Laundry Pods", "household", ("kg", "pack")),
+            ("Drain Cleaner Gel", "Rohrreiniger-Granulat", "household", ("ml", "g")),
+            ("Microfiber Cloth", "Surface Cleaning Wipes", "household", ("pack", "pack")),
+            ("Sun Protection Stick", "Sonnenschutzspray", "hygiene", ("piece", "ml")),
+            ("Handzahnbürsten", "Aufsteckbürste", "hygiene", ("piece", "pack")),
+            ("Nagelknipser", "Emery Board", "hygiene", ("piece", "pack")),
+        ):
+            with self.subTest(first=first, second=second):
+                matches = [[row for row in rows if name in row[1] or name in row[2]]
+                           for name in (first, second)]
+                self.assertEqual(list(map(len, matches)), [1, 1])
+                left, right = (match[0] for match in matches)
+                self.assertNotEqual(left[0], right[0])
+                self.assertEqual((left[3], right[3]), (department, department))
+                self.assertEqual((left[4][0], right[4][0]), units)
+
     def test_garden_and_pet_variants_are_separate_concepts(self):
         rows = json.loads(CANDIDATES.read_bytes())
         for name, department, unit in (

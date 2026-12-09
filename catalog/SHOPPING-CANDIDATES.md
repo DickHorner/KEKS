@@ -170,6 +170,23 @@ Current inventory is 1908 rows, 2104 references (1984 raw source IDs and
 120 authored variants), 496 refinement rows and 202291 UTF-8 bytes.
 The exact-name ambiguities below remain unchanged.
 
+## Household and personal-care purchase forms (9 December 2026)
+
+This pass follows the existing Shopify and Atlas references for laundry,
+surface care, waste bags, kitchen textiles and drinkware, then hair,
+sun care, nails, shaving, bathing and oral care. It distinguishes liquid
+detergent from powders, pods and sheets, scouring cream from powder,
+and sunscreen lotions and sprays from sticks. Generic laundry and drain
+cleaner offer packs first and retain units for specific forms. Floss
+retains rolls first and packs as an alternative. Established source IDs
+remain attached, and the same microfiber cloth is represented by one row.
+
+The projection contains 1939 rows and 2136 references (1990 raw source
+IDs and 146 authored variants), 550 refinement rows and 208233 UTF-8 bytes.
+The published taxonomy projections and the two license notices are
+unchanged. Previous findings from the frozen benchmark were known. The
+evaluation is not blinded and no independent human review has taken place.
+
 ## Remaining exact-name ambiguity
 
 German: Brezeln, Brotbeutel, Feuchttücher, Kamm, Kämme, Trimmer, Zange.
