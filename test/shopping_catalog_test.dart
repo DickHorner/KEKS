@@ -59,6 +59,22 @@ void main() {
     expect(catalog.lookup('Haarkamm')?.department, 'hygiene');
   });
 
+  test('Distinguishes source-linked food and gardening variants', () async {
+    final catalog = await ShoppingCatalog.load();
+    final dry = catalog.lookup('Hundetrockenfutter');
+    final wet = catalog.lookup('Wet Dog Food');
+    expect(dry?.department, 'pet');
+    expect(dry?.units.first, 'kg');
+    expect(wet?.units.first, 'can');
+    expect(dry?.id, isNot(wet?.id));
+    expect(catalog.lookup('Kakteenerde')?.units.first, 'l');
+    expect(catalog.lookup('Carrot Seeds')?.units.first, 'pack');
+    expect(catalog.lookup('Folgemilch')?.department, 'baby');
+    expect(catalog.lookup('Pre-Nahrung')?.id,
+        isNot(catalog.lookup('1er-Milch')?.id));
+    expect(catalog.suggest('kakteener', 'de').first.name, 'Kakteenerde');
+  });
+
   test('Evaluates the frozen benchmark through runtime exact lookup', () async {
     final catalog = await ShoppingCatalog.load();
     final benchmark = jsonDecode(File('catalog/semantic-benchmark.json').readAsStringSync())

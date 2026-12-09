@@ -16,7 +16,7 @@ bundled Flutter vocabulary; this is not a claim of semantic accuracy.
 - [Source-linked refinements](shopping-refinements.json), authored from
   the pinned Shopify taxonomy and the combined source-label audit.
   No independent human review. The frozen semantic benchmark was not
-  read or used as input for either curation pass.
+  read or used as input for the curation passes.
 
 The Atlas rows are [Atlas slug, department, ordered purchasing units,
 German names, English names, explicitly linked Shopify IDs]. The first
@@ -44,7 +44,14 @@ occur exactly once in this intermediate projection.
 ## Source-linked refinement
 
 Refinements use the same row shape as the generated candidates. Every
-source reference must exist in the consolidated rows or pinned taxonomy.
+raw source reference must exist in the consolidated rows or pinned taxonomy.
+An authored variant uses `shopify:<pinned-id>#<stable-ascii-slug>` as its
+single reference. The base ID must occur in the pinned taxonomy; the
+suffix and localized names describe a KEKS-authored narrower concept,
+not a new Shopify record or a source-provided translation. Multiple
+variants may share a parent, but their IDs must be unique. They cannot
+replace or split the original consolidated source row. No runtime schema
+or lookup change is needed: the full reference is an opaque catalog ID.
 A refinement replaces an entire consolidated row or explicitly combines
 multiple rows; partial replacement, splitting, unknown or duplicate IDs
 are rejected. This permits reviewed cross-department consolidation of
@@ -104,6 +111,28 @@ projection has 1749 rows, 1941 unique source references,
 The original non-food selection is unchanged. Personal and pet combs
 share their literal generic aliases; both departments remain selectable.
 No independent human review.
+
+## Garden, infant and pet families (9 December 2026)
+
+The pinned source contains broad categories such as fertilizers, soil,
+edible plant seeds, dog/cat food, small animal food and infant formula.
+A broad source heading is not a suitable single purchase profile for
+every subvariant: dry and wet pet food, liquid and granular fertilizers,
+and seed varieties need independently selectable concepts. The additional
+rows are authored from these families, not extracted from the benchmark.
+The pass also revises ordinary baby feeding, changing and care supplies,
+pet bowls/leashes/toilets, aquarium supplies, animal bedding, garden tools,
+plant supports and growing supplies. The compiler checks parent IDs and
+variant syntax; the new tests verify distinct identities, reject missing
+parents, malformed IDs and mixed/duplicate variant references. Labels,
+unit ordering and taxonomy membership still require human review.
+
+Current inventory: 1829 rows, 2025 unique catalog references
+(1966 raw source IDs and 59 authored subvariant IDs),
+424 refinement rows, 189845 UTF-8 bytes.
+317 original specialist non-food references remain unselected.
+The preceding tables are historical snapshots. No new source or license,
+dependency, runtime schema, network or SQLite behavior is introduced.
 
 ## Remaining exact-name ambiguity
 

@@ -1,6 +1,7 @@
 """Combine curated Atlas names with the Shopify development candidates."""
 
 import json
+import re
 import unicodedata
 from collections import defaultdict
 
@@ -80,13 +81,22 @@ def build_candidates(source, curated, shopify):
 
 def refine_candidates(rows, taxonomy, refinements):
     known = {ref for row in rows for ref in row[0]}
-    known.update(f"shopify:{row[0]}" for row in taxonomy)
+    taxonomy_refs = {f"shopify:{row[0]}" for row in taxonomy}
+    known.update(taxonomy_refs)
     replaced = {}
     for i, (refs, german, english, department, units) in enumerate(refinements):
         if not isinstance(refs, list) or not refs:
             raise ValueError("Missing refinement source IDs")
         for ref in refs:
-            if ref not in known or ref in replaced:
+            if not isinstance(ref, str):
+                raise ValueError(f"Invalid refinement reference: {ref}")
+            source, separator, variant = ref.partition("#")
+            # An authored subvariant has its own identity and a real pinned
+            # taxonomy parent. It cannot replace or split a source row.
+            authored = (len(refs) == 1 and separator == "#"
+                        and source in taxonomy_refs
+                        and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", variant))
+            if (ref not in known and not authored) or ref in replaced:
                 raise ValueError(f"Unknown or duplicate refinement source: {ref}")
             replaced[ref] = i
         validate_semantics(refs[0], department, units, german, english)

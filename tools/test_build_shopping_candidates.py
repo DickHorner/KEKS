@@ -118,6 +118,23 @@ class RefinementTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             refine_candidates(self.rows, self.taxonomy, [row, row])
 
+    def test_authored_variants_keep_their_pinned_parent_and_distinct_identity(self):
+        generic = self.refinements[2]
+        variant = [["shopify:os-1#graph"], ["Millimeterpapier"],
+                   ["Graph Paper"], "non_food", ["pack", "sheet"]]
+        self.assertEqual(refine_candidates(
+            self.rows, self.taxonomy, [generic, variant]),
+            [self.rows[0], self.rows[1], self.rows[3], generic, variant])
+        for refs in (["shopify:missing#graph"], ["shopify:os-1#"],
+                     ["shopify:os-1#Bad/slug"], ["shopify:os-1#graph#other"],
+                     ["atlas:brush#variant"],
+                     ["shopify:os-1#graph", "shopify:os-1"]):
+            with self.subTest(refs=refs):
+                with self.assertRaises(ValueError):
+                    refine_candidates(self.rows, self.taxonomy, [[refs, *variant[1:]]])
+        with self.assertRaises(ValueError):
+            refine_candidates(self.rows, self.taxonomy, [variant, variant])
+
     def test_rejects_invalid_semantics(self):
         row = self.refinements[2]
         with self.assertRaises(ValueError):
@@ -136,6 +153,27 @@ class InventoryTest(unittest.TestCase):
             ("Haarwachs", "hygiene", "g"),
             ("Rasierhobel", "hygiene", "piece"),
             ("Interdental Brush", "hygiene", "pack"),
+        ):
+            with self.subTest(name=name):
+                matches = [row for row in rows
+                           if name in row[1] or name in row[2]]
+                self.assertEqual(len(matches), 1)
+                self.assertEqual((matches[0][3], matches[0][4][0]),
+                                 (department, unit))
+
+    def test_garden_and_pet_variants_are_separate_concepts(self):
+        rows = json.loads(CANDIDATES.read_bytes())
+        for name, department, unit in (
+            ("Kakteenerde", "non_food", "l"),
+            ("Cucumber Seeds", "non_food", "pack"),
+            ("Gartensprüher", "non_food", "piece"),
+            ("Orchid Fertilizer", "non_food", "ml"),
+            ("Dry Cat Food", "pet", "kg"),
+            ("Wet Dog Food", "pet", "can"),
+            ("Guinea Pig Food", "pet", "kg"),
+            ("Katzentoilettenbeutel", "pet", "pack"),
+            ("Folgemilch", "baby", "g"),
+            ("Spucktuch", "baby", "piece"),
         ):
             with self.subTest(name=name):
                 matches = [row for row in rows
@@ -165,10 +203,14 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(payload, encode_vocabulary(rows))
         refs = [ref for row in rows for ref in row[0]]
         self.assertEqual(len(refs), len(set(refs)))
-        self.assertEqual((len(refinements), len(rows), len(refs)), (292, 1749, 1941))
-        self.assertEqual(len(set(refs) - set(original_refs)), 61)
+        authored = [ref for ref in refs if "#" in ref]
+        self.assertEqual(len(authored), 59)
+        taxonomy_ids = {f"shopify:{row[0]}" for row in json.loads(taxonomy)}
+        self.assertTrue(all(ref.split("#")[0] in taxonomy_ids for ref in authored))
+        self.assertEqual((len(refinements), len(rows), len(refs)), (424, 1829, 2025))
+        self.assertEqual(len(set(refs) - set(original_refs)), 141)
         omitted = set(original_refs) - set(refs)
-        self.assertEqual(len(omitted), 321)
+        self.assertEqual(len(omitted), 317)
         self.assertTrue(all(row[3] == "non_food" and all(ref.startswith("shopify:") for ref in row[0])
                             for row in candidates if omitted.intersection(row[0])))
         self.assertEqual(sum(row[3] == "non_food" for row in rows), 199)
