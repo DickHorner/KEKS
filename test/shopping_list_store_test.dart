@@ -247,6 +247,7 @@ void main() {
         ),
       );
       final listRow = {'uuid': 'old-list', 'title': 'Groceries', 'timestamp': 100};
+      final secondListRow = {'uuid': 'second-list', 'title': 'Pantry', 'timestamp': 110};
       final itemRow = {
         'list_uuid': 'old-list',
         'name': 'Rice',
@@ -258,13 +259,21 @@ void main() {
         'last_confirmed': 200,
         'timestamp': 300,
       };
+      final legacyOneRow = {
+        ...itemRow, 'name': 'Legacy one', 'status': 'visible', 'quantity': 1,
+        if (oldVersion >= 2) 'unit': '',
+      };
+      final secondRiceRow = {
+        ...itemRow, 'list_uuid': 'second-list', 'status': 'confirmed', 'quantity': 2,
+        if (oldVersion >= 2) 'unit': 'pack',
+        'locale': 'en', 'last_confirmed': 210, 'timestamp': 310,
+      };
       try {
         await db.insert('shopping_lists', listRow);
+        await db.insert('shopping_lists', secondListRow);
         await db.insert('shopping_items', itemRow);
-        await db.insert('shopping_items', {
-          ...itemRow, 'name': 'Legacy one', 'quantity': 1,
-          if (oldVersion >= 2) 'unit': '',
-        });
+        await db.insert('shopping_items', legacyOneRow);
+        await db.insert('shopping_items', secondRiceRow);
       } finally {
         await db.close();
       }
@@ -273,29 +282,46 @@ void main() {
       addTearDown(store.close);
       final oldUnit = oldVersion >= 2 ? 'g' : '';
       final oldDepartment = oldVersion >= 3 ? 'household' : null;
-      expect(await store.loadLists(), [(uuid: 'old-list', title: 'Groceries')]);
-      final legacyOne = (name: 'Legacy one', status: ShoppingItemStatus.hidden,
+      final lists = [
+        (uuid: 'old-list', title: 'Groceries'),
+        (uuid: 'second-list', title: 'Pantry'),
+      ];
+      final legacyOne = (name: 'Legacy one', status: ShoppingItemStatus.visible,
           quantity: 1, unit: '', department: oldDepartment);
+      final secondUnit = oldVersion >= 2 ? 'pack' : '';
+      final secondRice = (name: 'Rice', status: ShoppingItemStatus.confirmed,
+          quantity: 2, unit: secondUnit, department: oldDepartment);
+      expect(await store.loadLists(), lists);
       expect(await store.loadItems('old-list'), [
         (name: 'Rice', status: ShoppingItemStatus.hidden, quantity: 500, unit: oldUnit, department: oldDepartment),
         legacyOne,
       ]);
+      expect(await store.loadItems('second-list'), [secondRice]);
       final migrated = await databaseFactoryFfi.openDatabase(path);
       expect(await migrated.getVersion(), 4);
-      expect(await migrated.query('shopping_lists'), [listRow]);
+      expect(await migrated.query('shopping_lists', orderBy: 'rowid'), [
+        listRow,
+        secondListRow,
+      ]);
       expect(await migrated.query('shopping_items', orderBy: 'rowid'), [
         {...itemRow, 'unit': oldUnit, 'department': oldDepartment, 'quantity_set': 1},
-        {...itemRow, 'name': 'Legacy one', 'quantity': 1, 'unit': '',
-          'department': oldDepartment, 'quantity_set': 1},
+        {...legacyOneRow, 'unit': '', 'department': oldDepartment, 'quantity_set': 1},
+        {...secondRiceRow, 'unit': secondUnit, 'department': oldDepartment, 'quantity_set': 1},
       ]);
       expect(await store.addItem('old-list', 'Rice'), (
         name: 'Rice', status: ShoppingItemStatus.visible, quantity: 500, unit: oldUnit, department: oldDepartment,
       ));
-      await store.setQuantity('old-list', 'Rice', 750, 'g');
-      expect(await store.loadItems('old-list'), [
-        (name: 'Rice', status: ShoppingItemStatus.visible, quantity: 750, unit: 'g', department: oldDepartment),
+      await store.setQuantity('old-list', 'Rice', 750, 'g', department: 'other');
+      await store.close();
+
+      final reopened = LocalShoppingListStore(databaseFactoryFfi, path);
+      addTearDown(reopened.close);
+      expect(await reopened.loadLists(), lists);
+      expect(await reopened.loadItems('old-list'), [
+        (name: 'Rice', status: ShoppingItemStatus.visible, quantity: 750, unit: 'g', department: 'other'),
         legacyOne,
       ]);
+      expect(await reopened.loadItems('second-list'), [secondRice]);
     });
   }
 }
