@@ -1,0 +1,56 @@
+# Geteilte Testliste im Firebase-Emulator
+
+Der erste Schritt in #21 verbindet FlutterFire mit einem lokalen Demo-Projekt.
+Die App verwendet für private Listen weiterhin den SQLite-Einstieg in
+`lib/main.dart`. Das Emulator-Experiment startet über
+`integration_test/shared_list_emulator_test.dart`. Es liest oder kopiert keine
+lokalen Einkaufslisten und verwendet keine Produktionskonfiguration.
+
+Das Experiment speichert eine Testliste mit Eigentümer-ID und getrennten
+Mitgliedschaftsdokumenten. Der Eintrag verwendet die vorhandenen Statusnamen
+sowie eine positive oder fehlende Menge. Ein Client ändert gezielt ein Feld,
+damit eine gleichzeitige Änderung an einem anderen Feld erhalten bleibt.
+Die Regeln beschränken Lesen und Ändern auf den Eigentümer und bestehende
+Mitglieder. Nur der Eigentümer vergibt und entzieht Mitgliedschaften.
+Direkte Feld-Updates, Sichtbarkeit und Mitgliedschaft werden auf dem Server
+geprüft. Ein bereits lokal gespeicherter Snapshot kann offline sichtbar bleiben,
+bis der Client wieder Verbindung hat.
+
+## Ausführen
+
+Voraussetzungen sind die Flutter-Version aus der bestehenden CI, Java 21,
+Node.js und für den Flutter-Test ein Android-Emulator. Die folgenden Befehle
+laufen im Repository-Stamm. Das Projekt `demo-keks` und die loopback-Ports sind
+für die Testumgebung fest vorgegeben.
+
+```sh
+npx --yes firebase-tools@15.38.1 emulators:exec \
+  --project demo-keks --config firebase/firebase.json --only auth,firestore \
+  'python3 -B tools/check_shared_list_rules.py'
+```
+
+Der Python-Test verwendet anonyme Auth-Identitäten für Eigentümer,
+Mitbearbeiter und Außenstehende. Er prüft die Sicherheitsregeln auch bei
+direktem Zugriff und kontrolliert den Eintrag nach Entzug des Zugriffs.
+
+```sh
+flutter pub get --enforce-lockfile
+npx --yes firebase-tools@15.38.1 emulators:exec \
+  --project demo-keks --config firebase/firebase.json --only auth,firestore \
+  'flutter test --no-pub -d emulator-5554 integration_test/shared_list_emulator_test.dart'
+```
+
+Der Android-Test verwendet zwei benannte Firebase-Apps und zwei getrennte
+Authentifizierungen in einem Testprozess. Er prüft Live-Updates, eine
+ausstehende Änderung ohne Netzwerk, zusammengeführte Felder nach
+Wiederverbindung und die Ablehnung eines während der Trennung erfassten
+Schreibversuchs nach Entzug des Zugriffs. Der Test ersetzt keinen Durchlauf
+mit Prozessneustart oder zwei physischen Geräten.
+
+Mit einem per ADB verbundenen Android-Gerät kann der Test über
+`adb reverse tcp:9099 tcp:9099` und `adb reverse tcp:8080 tcp:8080`
+auf die lokalen Emulatoren zugreifen. Dann die Geräte-ID anpassen und
+`--dart-define=KEKS_FIREBASE_HOST=127.0.0.1` zum Flutter-Befehl hinzufügen.
+
+Die Testregeln gelten für `testLists`. Für Freigabelinks, die Übernahme
+bestehender Listen und eine Produktionsanbindung sind eigene Schritte nötig.

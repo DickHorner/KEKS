@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /testLists/{listId} {
+      function isOwner() {
+        return request.auth != null &&
+          get(/databases/$(database)/documents/testLists/$(listId)).data.owner == request.auth.uid;
+      }
+
+      function isMember() {
+        return request.auth != null &&
+          exists(/databases/$(database)/documents/testLists/$(listId)/members/$(request.auth.uid));
+      }
+
+      allow create: if request.auth != null &&
+        request.resource.data.keys().hasOnly(['owner']) &&
+        request.resource.data.owner == request.auth.uid;
+      allow get: if isOwner() || isMember();
+
+      match /members/{uid} {
+        allow create: if isOwner() && request.resource.data.keys().size() == 0;
+        allow delete: if isOwner();
+      }
+
+      match /items/{itemId} {
+        function validItem() {
+          return request.resource.data.keys().hasOnly(['quantity', 'status']) &&
+            (request.resource.data.quantity == null ||
+              (request.resource.data.quantity is int && request.resource.data.quantity > 0)) &&
+            request.resource.data.status in ['visible', 'confirmed', 'hidden'];
+        }
+
+        allow create: if isOwner() && validItem();
+        allow get: if isOwner() || isMember();
+        allow update: if (isOwner() || isMember()) && validItem();
+      }
+    }
+  }
+}

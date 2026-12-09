@@ -5,3 +5,7 @@ build/
 *.iml
 android/local.properties
 android/.gradle/
+
+# Local Firebase emulator logs
+firebase-debug.log
+firestore-debug.log
