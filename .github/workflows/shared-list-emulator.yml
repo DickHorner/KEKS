@@ -34,11 +34,13 @@ jobs:
             sudo setfacl -m "u:$USER:rw" /dev/kvm
           fi
           image="system-images;android-30;default;x86_64"
-          sdkmanager --install "$image"
-          avdmanager create avd --name keks-test --package "$image" <<< no
-          emulator -avd keks-test -no-window -no-audio -no-snapshot -no-boot-anim -no-metrics -gpu swiftshader_indirect &
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$tools/sdkmanager" --install emulator "$image"
+          "$tools/avdmanager" create avd --name keks-test --package "$image" <<< no
+          "$ANDROID_HOME/emulator/emulator" -avd keks-test -no-window -no-audio -no-snapshot -no-boot-anim -no-metrics -gpu swiftshader_indirect &
           emulator_pid=$!
           trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
           timeout 180 bash -c 'adb -s emulator-5554 wait-for-device; until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
           npx --yes firebase-tools@15.38.1 emulators:exec \
             --project demo-keks --config firebase/firebase.json --only auth,firestore \
