@@ -18,3 +18,7 @@ dev_dependencies:
   sqflite_common_ffi: ^2.4.7
 flutter:
   uses-material-design: true
+  assets:
+    - catalog/shopping-candidates.json
+    - catalog/shopify/LICENSE
+    - catalog/ingredient-atlas/LICENSE-DATA.md

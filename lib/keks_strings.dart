@@ -18,6 +18,7 @@ class KeksStrings {
   String get create => _de ? 'Erstellen' : 'Create';
   String get save => _de ? 'Speichern' : 'Save';
   String get quantity => _de ? 'Menge' : 'Quantity';
+  String get quantityOptional => _de ? 'Menge (optional)' : 'Quantity (optional)';
   String get unit => _de ? 'Einheit (optional)' : 'Unit (optional)';
   String get positiveQuantity => _de
       ? 'Gib eine positive ganze Zahl ein.'
@@ -31,6 +32,56 @@ class KeksStrings {
   String get allDone => _de ? 'Alles eingekauft.' : 'All items checked off.';
   String get previousPurchases =>
       _de ? 'Schon einmal gekauft' : 'Previously purchased';
+  String get catalogSuggestions => _de ? 'Vorschläge' : 'Suggestions';
+  String get catalogUnavailable => _de
+      ? 'Katalog nicht verfügbar – freie Eingabe möglich.'
+      : 'Catalog unavailable – free text is still available.';
+
+  String get departmentLabel => _de ? 'Warengruppe' : 'Department';
+
+  String department(String id) => switch (id) {
+    'produce' => _de ? 'Obst und Gemüse' : 'Produce',
+    'bakery' => _de ? 'Backwaren' : 'Bakery',
+    'grains' => _de ? 'Reis, Nudeln und Getreide' : 'Rice, pasta and grains',
+    'baking' => _de ? 'Backzutaten' : 'Baking',
+    'breakfast' => _de ? 'Frühstück und Aufstriche' : 'Breakfast and spreads',
+    'preserved' => _de ? 'Konserven' : 'Preserved food',
+    'seasoning' => _de ? 'Gewürze und Saucen' : 'Seasoning and sauces',
+    'coffee_tea' => _de ? 'Kaffee und Tee' : 'Coffee and tea',
+    'snacks' => _de ? 'Snacks und Süßwaren' : 'Snacks and sweets',
+    'household' => _de ? 'Haushalt' : 'Household',
+    'hygiene' => _de ? 'Drogerie und Pflege' : 'Personal care',
+    'baby' => _de ? 'Baby' : 'Baby',
+    'pet' => _de ? 'Tierbedarf' : 'Pet supplies',
+    'meat_fish' => _de ? 'Fleisch und Fisch' : 'Meat and fish',
+    'deli' => _de ? 'Wurst und Feinkost' : 'Deli',
+    'dairy' => _de ? 'Milchprodukte und Eier' : 'Dairy and eggs',
+    'frozen' => _de ? 'Tiefkühlkost' : 'Frozen',
+    'drinks' => _de ? 'Getränke' : 'Drinks',
+    'non_food' => _de ? 'Sonstige Waren' : 'General merchandise',
+    _ => _de ? 'Andere' : 'Other',
+  };
+
+  String purchaseUnit(String id) => switch (id) {
+    'piece' => _de ? 'Stück' : 'piece',
+    'pack' => _de ? 'Packung' : 'pack',
+    'bottle' => _de ? 'Flasche' : 'bottle',
+    'roll' => _de ? 'Rolle' : 'roll',
+    'pair' => _de ? 'Paar' : 'pair',
+    'sheet' => _de ? 'Blatt' : 'sheet',
+    'tube' => _de ? 'Tube' : 'tube',
+    'jar' => _de ? 'Glas' : 'jar',
+    'can' => _de ? 'Dose' : 'can',
+    'bar' => _de ? 'Tafel' : 'bar',
+    'bag' => _de ? 'Beutel' : 'bag',
+    'cup' => _de ? 'Becher' : 'cup',
+    'sachet' => _de ? 'Päckchen' : 'sachet',
+    'bunch' => _de ? 'Bund' : 'bunch',
+    'pot' => _de ? 'Topf' : 'pot',
+    'cube' => _de ? 'Würfel' : 'cube',
+    _ => id,
+  };
+
   String get clear => _de ? 'Entfernen' : 'Clear';
   String get clearCompleted =>
       _de ? 'Erledigte Artikel entfernen' : 'Clear completed items';

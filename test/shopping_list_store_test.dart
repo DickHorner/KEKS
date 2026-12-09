@@ -42,7 +42,7 @@ void main() {
     expect(otherList.title, 'Hardware');
     expect(await reopened.loadItems(otherList.uuid), [screws]);
     expect(await reopened.loadItems(id), [
-      (name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 2, unit: 'l'),
+      (name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 2, unit: 'l', department: null),
       bread,
     ]);
 
@@ -52,7 +52,7 @@ void main() {
     )).single, listBefore);
     await reopened.clearConfirmed(id);
     expect(await reopened.loadItems(id), [
-      (name: 'Milk', status: ShoppingItemStatus.hidden, quantity: 2, unit: 'l'),
+      (name: 'Milk', status: ShoppingItemStatus.hidden, quantity: 2, unit: 'l', department: null),
       bread,
     ]);
     await reopened.close();
@@ -60,23 +60,67 @@ void main() {
     final withHistory = LocalShoppingListStore(databaseFactoryFfi, path);
     addTearDown(withHistory.close);
     expect(await withHistory.loadItems(id), [
-      (name: 'Milk', status: ShoppingItemStatus.hidden, quantity: 2, unit: 'l'),
+      (name: 'Milk', status: ShoppingItemStatus.hidden, quantity: 2, unit: 'l', department: null),
       bread,
     ]);
     expect(await withHistory.loadItems(otherList.uuid), [screws]);
     final historyDb = await databaseFactoryFfi.openDatabase(path);
     final restored = await withHistory.addItem(id, 'Milk');
     expect(restored, (
-      name: 'Milk', status: ShoppingItemStatus.visible, quantity: 2, unit: 'l',
+      name: 'Milk', status: ShoppingItemStatus.visible, quantity: 2, unit: 'l', department: null,
     ));
     final reactivated = (await historyDb.query(
       'shopping_items', where: 'name = ?', whereArgs: ['Milk'],
     )).single;
     expect(reactivated['last_confirmed'], confirmed['last_confirmed']);
     expect(await withHistory.loadItems(id), [
-      (name: 'Milk', status: ShoppingItemStatus.visible, quantity: 2, unit: 'l'),
+      (name: 'Milk', status: ShoppingItemStatus.visible, quantity: 2, unit: 'l', department: null),
       bread,
     ]);
+  });
+
+  test('Persists department corrections through cleanup and reopen', () async {
+    final directory = await Directory.systemTemp.createTemp('keks_department_');
+    addTearDown(() => directory.delete(recursive: true));
+    final path = directory.uri.resolve('keks.db').toFilePath();
+    final first = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(first.close);
+    final id = (await first.loadLists()).single.uuid;
+    final other = (await first.createList('Other')).uuid;
+    await first.addItem(id, 'Zange', department: 'non_food');
+    await first.addItem(other, 'Zange', department: 'non_food');
+    await first.setQuantity(id, 'Zange', 2, 'piece', department: 'household');
+    await first.setStatus(id, 'Zange', ShoppingItemStatus.confirmed);
+    await first.clearConfirmed(id);
+    await first.close();
+
+    final reopened = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(reopened.close);
+    final restored = await reopened.addItem(id, 'Zange', department: 'non_food');
+    expect(restored, (name: 'Zange', status: ShoppingItemStatus.visible,
+        quantity: 2, unit: 'piece', department: 'household'));
+    expect((await reopened.loadItems(other)).single.department, 'non_food');
+    await expectLater(reopened.addItem(id, 'Unknown', department: 'bad'), throwsArgumentError);
+    await reopened.setQuantity(id, 'Zange', 3, 'pack');
+    final corrected = (name: 'Zange', status: ShoppingItemStatus.visible,
+        quantity: 3, unit: 'pack', department: 'household');
+    expect((await reopened.loadItems(id)).single, corrected);
+    await expectLater(
+      reopened.setQuantity(id, 'Zange', 4, 'g', department: 'bad'),
+      throwsArgumentError,
+    );
+    expect((await reopened.loadItems(id)).single, corrected);
+    await reopened.setQuantity(id, 'Zange', 3, 'pack', department: 'other');
+    expect((await reopened.loadItems(id)).single.department, 'other');
+    expect(await reopened.addItem(id, 'Zange'), (
+      name: 'Zange', status: ShoppingItemStatus.visible,
+      quantity: 3, unit: 'pack', department: 'other',
+    ));
+    final unknown = await reopened.addItem(id, 'Unlisted item');
+    expect(unknown.department, isNull);
+    await reopened.setQuantity(id, unknown.name, 2, 'piece');
+    expect((await reopened.loadItems(id)).last.department, isNull);
+    expect((await reopened.loadItems(other)).single.department, 'non_food');
   });
 
   test('Rejects blank items and missing names; duplicate add is idempotent', () async {
@@ -112,7 +156,7 @@ void main() {
     await store.setQuantity(first.uuid, 'Milk', 3, 'pack');
     await store.setStatus(first.uuid, 'Milk', ShoppingItemStatus.confirmed);
     expect(await store.loadItems(first.uuid), [
-      (name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 3, unit: 'pack'),
+      (name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 3, unit: 'pack', department: null),
     ]);
     expect(await store.loadItems(second.uuid), [milk]);
 
@@ -120,7 +164,7 @@ void main() {
     await store.clearConfirmed(first.uuid);
     await store.clearConfirmed(first.uuid);
     expect(await store.loadItems(first.uuid), [
-      (name: 'Milk', status: ShoppingItemStatus.hidden, quantity: 3, unit: 'pack'),
+      (name: 'Milk', status: ShoppingItemStatus.hidden, quantity: 3, unit: 'pack', department: null),
       bread,
     ]);
     expect(await store.loadItems(second.uuid), [milk]);
@@ -137,72 +181,147 @@ void main() {
     expect(await store.loadItems(second.uuid), [milk]);
   });
 
-  test('Migrates a version 1 database without losing list or item data', () async {
-    final directory = await Directory.systemTemp.createTemp('keks_migration_');
+  test('Keeps unspecified and explicit integer quantities across reopen', () async {
+    final directory = await Directory.systemTemp.createTemp('keks_amount_');
     addTearDown(() => directory.delete(recursive: true));
     final path = directory.uri.resolve('keks.db').toFilePath();
-    final db = await databaseFactoryFfi.openDatabase(
-      path,
-      options: OpenDatabaseOptions(
-        version: 1,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-        onCreate: (db, version) async {
-          await db.execute('''
-          CREATE TABLE shopping_lists (
-            uuid TEXT NOT NULL PRIMARY KEY,
-            title TEXT NOT NULL,
-            timestamp INTEGER NOT NULL
-          )
-          ''');
-          await db.execute('''
-          CREATE TABLE shopping_items (
-            list_uuid TEXT NOT NULL REFERENCES shopping_lists(uuid)
-              ON DELETE CASCADE,
-            name TEXT NOT NULL CHECK(length(trim(name)) > 0),
-            status TEXT NOT NULL CHECK(status IN ('visible', 'confirmed', 'hidden')),
-            quantity INTEGER NOT NULL DEFAULT 1 CHECK(quantity > 0),
-            locale TEXT,
-            last_confirmed INTEGER,
-            timestamp INTEGER NOT NULL,
-            PRIMARY KEY (list_uuid, name)
-          )
-          ''');
-        },
-      ),
-    );
-    final listRow = {'uuid': 'old-list', 'title': 'Groceries', 'timestamp': 100};
-    final itemRow = {
-      'list_uuid': 'old-list',
-      'name': 'Rice',
-      'status': 'hidden',
-      'quantity': 500,
-      'locale': 'de',
-      'last_confirmed': 200,
-      'timestamp': 300,
-    };
-    try {
-      await db.insert('shopping_lists', listRow);
-      await db.insert('shopping_items', itemRow);
-    } finally {
-      await db.close();
-    }
+    final first = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(first.close);
+    final id = (await first.loadLists()).single.uuid;
+    final unspecified = await first.addItem(id, 'Milk');
+    expect(unspecified.quantity, isNull);
+    expect(unspecified.unit, isEmpty);
+    await first.setQuantity(id, 'Milk', null, 'l');
+    await first.addItem(id, 'Apple');
+    await first.setQuantity(id, 'Apple', 1, '');
+    await first.setStatus(id, 'Milk', ShoppingItemStatus.confirmed);
+    await first.clearConfirmed(id);
+    await first.close();
 
-    final store = LocalShoppingListStore(databaseFactoryFfi, path);
-    addTearDown(store.close);
-    expect(await store.loadLists(), [(uuid: 'old-list', title: 'Groceries')]);
-    expect(await store.loadItems('old-list'), [
-      (name: 'Rice', status: ShoppingItemStatus.hidden, quantity: 500, unit: ''),
-    ]);
-    final migrated = await databaseFactoryFfi.openDatabase(path);
-    expect(await migrated.getVersion(), 2);
-    expect(await migrated.query('shopping_lists'), [listRow]);
-    expect(await migrated.query('shopping_items'), [{...itemRow, 'unit': ''}]);
-    expect(await store.addItem('old-list', 'Rice'), (
-      name: 'Rice', status: ShoppingItemStatus.visible, quantity: 500, unit: '',
+    final reopened = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(reopened.close);
+    expect(await reopened.addItem(id, 'Milk'), (
+      name: 'Milk', status: ShoppingItemStatus.visible,
+      quantity: null, unit: 'l', department: null,
     ));
-    await store.setQuantity('old-list', 'Rice', 750, 'g');
-    expect(await store.loadItems('old-list'), [
-      (name: 'Rice', status: ShoppingItemStatus.visible, quantity: 750, unit: 'g'),
-    ]);
+    expect((await reopened.loadItems(id)).last.quantity, 1);
+    await reopened.setQuantity(id, 'Apple', null, '');
+    expect((await reopened.loadItems(id)).last.quantity, isNull);
+    expect((await reopened.loadItems(id)).last.unit, isEmpty);
   });
+
+  for (final oldVersion in [1, 2, 3]) {
+    test('Migrates a version $oldVersion database without losing list or item data', () async {
+      final directory = await Directory.systemTemp.createTemp('keks_migration_');
+      addTearDown(() => directory.delete(recursive: true));
+      final path = directory.uri.resolve('keks.db').toFilePath();
+      final db = await databaseFactoryFfi.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: oldVersion,
+          onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+          onCreate: (db, version) async {
+            await db.execute('''
+            CREATE TABLE shopping_lists (
+              uuid TEXT NOT NULL PRIMARY KEY,
+              title TEXT NOT NULL,
+              timestamp INTEGER NOT NULL
+            )
+            ''');
+            await db.execute('''
+            CREATE TABLE shopping_items (
+              list_uuid TEXT NOT NULL REFERENCES shopping_lists(uuid)
+                ON DELETE CASCADE,
+              name TEXT NOT NULL CHECK(length(trim(name)) > 0),
+              status TEXT NOT NULL CHECK(status IN ('visible', 'confirmed', 'hidden')),
+              quantity INTEGER NOT NULL DEFAULT 1 CHECK(quantity > 0),
+              ${oldVersion >= 2 ? "unit TEXT NOT NULL DEFAULT ''," : ''}
+              ${oldVersion >= 3 ? 'department TEXT,' : ''}
+              locale TEXT,
+              last_confirmed INTEGER,
+              timestamp INTEGER NOT NULL,
+              PRIMARY KEY (list_uuid, name)
+            )
+            ''');
+          },
+        ),
+      );
+      final listRow = {'uuid': 'old-list', 'title': 'Groceries', 'timestamp': 100};
+      final secondListRow = {'uuid': 'second-list', 'title': 'Pantry', 'timestamp': 110};
+      final itemRow = {
+        'list_uuid': 'old-list',
+        'name': 'Rice',
+        'status': 'hidden',
+        'quantity': 500,
+        if (oldVersion >= 2) 'unit': 'g',
+        if (oldVersion >= 3) 'department': 'household',
+        'locale': 'de',
+        'last_confirmed': 200,
+        'timestamp': 300,
+      };
+      final legacyOneRow = {
+        ...itemRow, 'name': 'Legacy one', 'status': 'visible', 'quantity': 1,
+        if (oldVersion >= 2) 'unit': '',
+      };
+      final secondRiceRow = {
+        ...itemRow, 'list_uuid': 'second-list', 'status': 'confirmed', 'quantity': 2,
+        if (oldVersion >= 2) 'unit': 'pack',
+        'locale': 'en', 'last_confirmed': 210, 'timestamp': 310,
+      };
+      try {
+        await db.insert('shopping_lists', listRow);
+        await db.insert('shopping_lists', secondListRow);
+        await db.insert('shopping_items', itemRow);
+        await db.insert('shopping_items', legacyOneRow);
+        await db.insert('shopping_items', secondRiceRow);
+      } finally {
+        await db.close();
+      }
+
+      final store = LocalShoppingListStore(databaseFactoryFfi, path);
+      addTearDown(store.close);
+      final oldUnit = oldVersion >= 2 ? 'g' : '';
+      final oldDepartment = oldVersion >= 3 ? 'household' : null;
+      final lists = [
+        (uuid: 'old-list', title: 'Groceries'),
+        (uuid: 'second-list', title: 'Pantry'),
+      ];
+      final legacyOne = (name: 'Legacy one', status: ShoppingItemStatus.visible,
+          quantity: 1, unit: '', department: oldDepartment);
+      final secondUnit = oldVersion >= 2 ? 'pack' : '';
+      final secondRice = (name: 'Rice', status: ShoppingItemStatus.confirmed,
+          quantity: 2, unit: secondUnit, department: oldDepartment);
+      expect(await store.loadLists(), lists);
+      expect(await store.loadItems('old-list'), [
+        (name: 'Rice', status: ShoppingItemStatus.hidden, quantity: 500, unit: oldUnit, department: oldDepartment),
+        legacyOne,
+      ]);
+      expect(await store.loadItems('second-list'), [secondRice]);
+      final migrated = await databaseFactoryFfi.openDatabase(path);
+      expect(await migrated.getVersion(), 4);
+      expect(await migrated.query('shopping_lists', orderBy: 'rowid'), [
+        listRow,
+        secondListRow,
+      ]);
+      expect(await migrated.query('shopping_items', orderBy: 'rowid'), [
+        {...itemRow, 'unit': oldUnit, 'department': oldDepartment, 'quantity_set': 1},
+        {...legacyOneRow, 'unit': '', 'department': oldDepartment, 'quantity_set': 1},
+        {...secondRiceRow, 'unit': secondUnit, 'department': oldDepartment, 'quantity_set': 1},
+      ]);
+      expect(await store.addItem('old-list', 'Rice'), (
+        name: 'Rice', status: ShoppingItemStatus.visible, quantity: 500, unit: oldUnit, department: oldDepartment,
+      ));
+      await store.setQuantity('old-list', 'Rice', 750, 'g', department: 'other');
+      await store.close();
+
+      final reopened = LocalShoppingListStore(databaseFactoryFfi, path);
+      addTearDown(reopened.close);
+      expect(await reopened.loadLists(), lists);
+      expect(await reopened.loadItems('old-list'), [
+        (name: 'Rice', status: ShoppingItemStatus.visible, quantity: 750, unit: 'g', department: 'other'),
+        legacyOne,
+      ]);
+      expect(await reopened.loadItems('second-list'), [secondRice]);
+    });
+  }
 }

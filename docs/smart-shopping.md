@@ -220,14 +220,16 @@ second copy of the user's unit. Keep free-text units.
 
 A unit suggestion is not a guessed quantity. For a name-only entry, retain
 quick add and show a useful unit hint in the amount editor; do not silently
-turn 'Reis' into an order for 1 g. Preselect the likely unit when entering
-an amount; display the actual quantity only when specified. When a numeric
+turn 'Reis' into an order for 1 g. Offer the likely unit first as a selectable
+text button in the editor; display the actual quantity only when specified. When a numeric
 amount is provided without a unit (e.g. 'Milch 2'), the likely purchase
 unit can be applied directly; an explicit unit always wins. Never require
 a modal selection to confirm a good default. Parsing numeric quick input
-is a separate small testable step; avoid guessing with ambiguous names. Existing
-quantity=1/unit='' can continue to represent a plain entry without an
-explicit amount. Explicit user input and previously saved amounts win.
+is a separate small testable step; avoid guessing with ambiguous names.
+SQLite v4 stores an explicit quantity-presence marker so that a
+new plain entry and an actual quantity of one remain distinguishable.
+Legacy values are retained rather than guessing which were user-entered.
+Explicit user input and previously saved amounts win.
 Do not infer prices, pack sizes, quantities, units from locale, or medical
 dosage. Whole amounts follow PR #11; decimal amounts (0.5 l / 1.5 kg) are
 a follow-up decision with validation and migration tests.

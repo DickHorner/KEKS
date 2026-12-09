@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'keks_strings.dart';
+import 'shopping_catalog.dart';
 import 'shopping_list_store.dart';
 
 void main() {
@@ -45,6 +46,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   List<ShoppingList> _lists = [];
   String? _listId;
   List<ShoppingItem>? _items;
+  ShoppingCatalog? _catalog;
   bool _loadFailed = false;
   bool _saving = false;
 
@@ -61,6 +63,12 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
 
   Future<void> _loadItems() async {
     try {
+      ShoppingCatalog? catalog;
+      try {
+        catalog = _catalog ?? await ShoppingCatalog.load();
+      } catch (error) {
+        debugPrint('Could not load shopping catalog: $error');
+      }
       final lists = await widget.store.loadLists();
       final listId = lists.first.uuid;
       final items = await widget.store.loadItems(listId);
@@ -70,6 +78,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         _lists = lists;
         _listId = listId;
         _items = items;
+        _catalog = catalog;
       });
     } catch (_) {
       if (!mounted) return;
@@ -161,12 +170,12 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     }
   }
 
-  Future<void> _addItem(String name) async {
+  Future<void> _addItem(String name, {String? department}) async {
     if (_saving || name.trim().isEmpty) return;
     final input = _controller.text;
     setState(() => _saving = true);
     try {
-      final item = await widget.store.addItem(_listId!, name);
+      final item = await widget.store.addItem(_listId!, name, department: department);
       if (!mounted) return;
       setState(() {
         final index = _items!.indexWhere((entry) => entry.name == item.name);
@@ -204,6 +213,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
           status: status,
           quantity: item.quantity,
           unit: item.unit,
+          department: item.department,
         );
       });
     } catch (_) {
@@ -217,43 +227,80 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     }
   }
 
+  String _departmentOf(ShoppingItem item) => item.department ??
+      _catalog?.lookup(item.name)?.department ?? 'other';
+
   Future<void> _editQuantity(ShoppingItem item) async {
     if (_saving) return;
     _inputFocus.unfocus();
     final strings = KeksStrings.of(context);
     final formKey = GlobalKey<FormState>();
+    final unitField = GlobalKey<FormFieldState<String>>();
     var quantity = item.quantity;
     var unit = item.unit;
-    final amount = await showDialog<({int quantity, String unit})>(
+    var department = item.department;
+    final amount = await showDialog<({int? quantity, String unit, String? department})>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(item.name),
         scrollable: true,
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                initialValue: quantity.toString(),
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: strings.quantity),
-                validator: (value) {
-                  final number = int.tryParse(value ?? '', radix: 10);
-                  return number == null || number <= 0
-                      ? strings.positiveQuantity
-                      : null;
-                },
-                onSaved: (value) => quantity = int.parse(value!, radix: 10),
+        content: StatefulBuilder(
+          builder: (context, setDialogState) {
+            final hints = _catalog?.unitHints(item.name, department) ?? [];
+            return Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    initialValue: quantity?.toString() ?? '',
+                    autofocus: true,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(labelText: strings.quantityOptional),
+                    validator: (value) {
+                      final input = (value ?? '').trim();
+                      if (input.isEmpty) return null;
+                      final number = int.tryParse(input, radix: 10);
+                      return number == null || number <= 0
+                          ? strings.positiveQuantity
+                          : null;
+                    },
+                    onSaved: (value) => quantity = int.tryParse((value ?? '').trim(), radix: 10),
+                  ),
+                  TextFormField(
+                    key: unitField,
+                    initialValue: unit,
+                    decoration: InputDecoration(labelText: strings.unit),
+                    onSaved: (value) => unit = (value ?? '').trim(),
+                  ),
+                  if (hints.isNotEmpty)
+                    Wrap(
+                      spacing: 4,
+                      children: [
+                        for (final hint in hints)
+                          TextButton(
+                            key: ValueKey('unit:$hint'),
+                            onPressed: () => unitField.currentState!.didChange(
+                              strings.purchaseUnit(hint),
+                            ),
+                            child: Text(strings.purchaseUnit(hint)),
+                          ),
+                      ],
+                    ),
+                  DropdownButtonFormField<String>(
+                    initialValue: department ?? _departmentOf(item),
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: strings.departmentLabel),
+                    items: [
+                      for (final id in ShoppingCatalog.departments)
+                        DropdownMenuItem(value: id, child: Text(strings.department(id))),
+                    ],
+                    onChanged: (value) => setDialogState(() => department = value),
+                  ),
+                ],
               ),
-              TextFormField(
-                initialValue: unit,
-                decoration: InputDecoration(labelText: strings.unit),
-                onSaved: (value) => unit = (value ?? '').trim(),
-              ),
-            ],
-          ),
+            );
+          },
         ),
         actions: [
           TextButton(
@@ -265,7 +312,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
               final form = formKey.currentState!;
               if (!form.validate()) return;
               form.save();
-              Navigator.of(dialogContext).pop((quantity: quantity, unit: unit));
+              Navigator.of(dialogContext).pop((
+                quantity: quantity, unit: unit, department: department,
+              ));
             },
             child: Text(strings.save),
           ),
@@ -278,6 +327,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     try {
       await widget.store.setQuantity(
         _listId!, item.name, amount.quantity, amount.unit,
+        department: amount.department,
       );
       if (!mounted) return;
       setState(() {
@@ -286,6 +336,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
           status: item.status,
           quantity: amount.quantity,
           unit: amount.unit,
+          department: amount.department,
         );
       });
     } catch (_) {
@@ -314,6 +365,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                 status: ShoppingItemStatus.hidden,
                 quantity: item.quantity,
                 unit: item.unit,
+                department: item.department,
               )
             else
               item,
@@ -348,9 +400,15 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     return list.title;
   }
 
+  String _amountText(ShoppingItem item) => [
+    ?item.quantity?.toString(),
+    if (item.unit.isNotEmpty) item.unit,
+  ].join(' ');
+
   Widget _itemRow(BuildContext context, ShoppingItem item, KeksStrings strings) {
     final theme = Theme.of(context);
     final checked = item.status == ShoppingItemStatus.confirmed;
+    final amount = _amountText(item);
     return Column(
       children: [
         Row(
@@ -382,7 +440,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 112),
                   child: Text(
-                    '${item.quantity} ${item.unit}'.trim(),
+                    amount.isEmpty ? strings.quantity : amount,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -408,17 +466,32 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     final completed = items
         ?.where((item) => item.status == ShoppingItemStatus.confirmed)
         .toList() ?? <ShoppingItem>[];
-    final query = _controller.text.trim().toLowerCase();
+    final query = ShoppingCatalog.normalizeName(_controller.text);
     final suggestions = items == null || (!_inputFocus.hasFocus && query.isEmpty)
         ? <ShoppingItem>[]
         : (items
             .where((item) =>
                 item.status == ShoppingItemStatus.hidden &&
-                item.name.toLowerCase().startsWith(query))
+                ShoppingCatalog.normalizeName(item.name).startsWith(query))
             .toList()
           ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())))
             .take(5)
             .toList();
+
+    final catalogSuggestions = _catalog?.suggest(
+      _controller.text,
+      Localizations.localeOf(context).languageCode,
+      limit: 5 - suggestions.length,
+      excludedNames: {
+        for (final item in items ?? <ShoppingItem>[])
+          ShoppingCatalog.normalizeName(item.name),
+      },
+    ) ?? <CatalogSuggestion>[];
+
+    final groups = <String, List<ShoppingItem>>{};
+    for (final item in pending) {
+      (groups[_departmentOf(item)] ??= []).add(item);
+    }
 
     Widget sectionTitle(String title) => Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
@@ -510,10 +583,51 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                                 ),
                                 title: Text(item.name),
                                 trailing: Text(
-                                  '${item.quantity} ${item.unit}'.trim(),
+                                  _amountText(item),
                                   style: theme.textTheme.bodyMedium,
                                 ),
                                 onTap: _saving ? null : () => _addItem(item.name),
+                              );
+                            },
+                          ),
+                        ],
+                        if (_catalog == null)
+                          SliverToBoxAdapter(
+                            child: sectionTitle(strings.catalogUnavailable),
+                          ),
+                        if (catalogSuggestions.isNotEmpty) ...[
+                          SliverToBoxAdapter(
+                            child: sectionTitle(strings.catalogSuggestions),
+                          ),
+                          SliverList.builder(
+                            itemCount: catalogSuggestions.length,
+                            itemBuilder: (context, index) {
+                              final suggestion = catalogSuggestions[index];
+                              final product = suggestion.product;
+                              final ambiguous = _catalog!.lookup(suggestion.name) == null;
+                              return ListTile(
+                                key: ValueKey('catalog:${product.id}'),
+                                dense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                ),
+                                title: Text(suggestion.name),
+                                subtitle: Text(strings.department(product.department)),
+                                trailing: ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 112),
+                                  child: Text(
+                                    ambiguous
+                                        ? _catalog!.unitHints(suggestion.name, product.department)
+                                            .map(strings.purchaseUnit).join(' / ')
+                                        : strings.purchaseUnit(product.units.first),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                onTap: _saving ? null : () => _addItem(
+                                  suggestion.name,
+                                  department: ambiguous ? product.department : null,
+                                ),
                               );
                             },
                           ),
@@ -542,11 +656,17 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                               ),
                             ),
                           ),
-                        SliverList.builder(
-                          itemCount: pending.length,
-                          itemBuilder: (context, index) =>
-                              _itemRow(context, pending[index], strings),
-                        ),
+                        for (final department in ShoppingCatalog.departments)
+                          if (groups.containsKey(department)) ...[
+                            SliverToBoxAdapter(
+                              child: sectionTitle(strings.department(department)),
+                            ),
+                            SliverList.builder(
+                              itemCount: groups[department]!.length,
+                              itemBuilder: (context, index) =>
+                                  _itemRow(context, groups[department]![index], strings),
+                            ),
+                          ],
                         if (completed.isNotEmpty) ...[
                           SliverToBoxAdapter(
                             child: Padding(
