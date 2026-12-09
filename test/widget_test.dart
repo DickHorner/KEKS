@@ -40,6 +40,7 @@ class TestStore implements ShoppingListStore {
       quantity: index == -1 ? null : items[index].quantity,
       unit: index == -1 ? '' : items[index].unit,
       department: index == -1 ? department : items[index].department,
+      note: index == -1 ? '' : items[index].note,
     );
     if (index == -1) {
       items.add(item);
@@ -60,7 +61,7 @@ class TestStore implements ShoppingListStore {
     final index = items.indexWhere((entry) => entry.name == name);
     final item = items[index];
     items[index] = (
-      name: name, status: status, quantity: item.quantity, unit: item.unit, department: item.department,
+      name: name, status: status, quantity: item.quantity, unit: item.unit, department: item.department, note: item.note,
     );
   }
 
@@ -71,12 +72,14 @@ class TestStore implements ShoppingListStore {
     int? quantity,
     String unit, {
     String? department,
+    String? note,
   }) async {
     if (failWrites) throw StateError('Write failed');
     final items = itemsByList[listId]!;
     final index = items.indexWhere((entry) => entry.name == name);
     items[index] = (
       name: name, status: items[index].status, quantity: quantity, unit: unit.trim(), department: department ?? items[index].department,
+      note: note?.trim() ?? items[index].note,
     );
   }
 
@@ -91,7 +94,7 @@ class TestStore implements ShoppingListStore {
           name: item.name,
           status: ShoppingItemStatus.hidden,
           quantity: item.quantity,
-          unit: item.unit, department: item.department,
+          unit: item.unit, department: item.department, note: item.note,
         );
       }
     }
@@ -151,7 +154,7 @@ void main() {
     expect(find.widgetWithText(CheckboxListTile, 'Milch'), findsOneWidget);
     expect(store.items.last.unit, isEmpty);
     expect(store.items.last.quantity, isNull);
-    await tester.tap(find.byTooltip('Menge für Milch ändern'));
+    await tester.tap(find.byTooltip('Details für Milch ändern'));
     await tester.pumpAndSettle();
     final fields = find.byType(TextFormField);
     final quantityInput = find.descendant(
@@ -191,7 +194,7 @@ void main() {
     expect(store.items.single.unit, isEmpty);
     expect(find.widgetWithText(CheckboxListTile, 'Zange'), findsOneWidget);
     expect(find.text('Haushalt'), findsOneWidget);
-    await tester.tap(find.byTooltip('Menge für Zange ändern'));
+    await tester.tap(find.byTooltip('Details für Zange ändern'));
     await tester.pumpAndSettle();
     final department = find.byType(DropdownButtonFormField<String>);
     expect(department, findsOneWidget);
@@ -215,10 +218,10 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     store.items.addAll([
-      (name: 'Unlisted item', status: ShoppingItemStatus.visible, quantity: 1, unit: '', department: null),
-      (name: 'Milk', status: ShoppingItemStatus.visible, quantity: 2, unit: 'l', department: null),
-      (name: 'Apple', status: ShoppingItemStatus.visible, quantity: 1, unit: '', department: 'produce'),
-      (name: 'Bread', status: ShoppingItemStatus.confirmed, quantity: 1, unit: '', department: null),
+      (name: 'Unlisted item', status: ShoppingItemStatus.visible, quantity: 1, unit: '', department: null, note: ''),
+      (name: 'Milk', status: ShoppingItemStatus.visible, quantity: 2, unit: 'l', department: null, note: ''),
+      (name: 'Apple', status: ShoppingItemStatus.visible, quantity: 1, unit: '', department: 'produce', note: ''),
+      (name: 'Bread', status: ShoppingItemStatus.confirmed, quantity: 1, unit: '', department: null, note: ''),
     ]);
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
@@ -243,7 +246,7 @@ void main() {
   });
 
   testWidgets('Loads saved items with their checked state', (tester) async {
-    store.items.add((name: 'Bread', status: ShoppingItemStatus.confirmed, quantity: 1, unit: '', department: null));
+    store.items.add((name: 'Bread', status: ShoppingItemStatus.confirmed, quantity: 1, unit: '', department: null, note: ''));
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
     expect(find.text('Bread'), findsOneWidget);
@@ -254,7 +257,7 @@ void main() {
   });
 
   testWidgets('Adding an existing name reactivates it without duplication', (tester) async {
-    store.items.add((name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 1, unit: '', department: null));
+    store.items.add((name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 1, unit: '', department: null, note: ''));
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), ' Milk ');
@@ -289,7 +292,7 @@ void main() {
   });
 
   testWidgets('Creates and switches between independent lists', (tester) async {
-    store.items.add((name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 1, unit: '', department: null));
+    store.items.add((name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 1, unit: '', department: null, note: ''));
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
     expect(find.text('Milk'), findsOneWidget);
@@ -360,12 +363,12 @@ void main() {
 
   testWidgets('Clears completed items and restores a history suggestion', (tester) async {
     store.items.addAll([
-      (name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 1, unit: '', department: null),
-      (name: 'Bread', status: ShoppingItemStatus.visible, quantity: 1, unit: '', department: null),
+      (name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 1, unit: '', department: null, note: ''),
+      (name: 'Bread', status: ShoppingItemStatus.visible, quantity: 1, unit: '', department: null, note: ''),
     ]);
     final other = await store.createList('Hardware');
     store.itemsByList[other.uuid]!.add(
-      (name: 'Mineral water', status: ShoppingItemStatus.hidden, quantity: 1, unit: '', department: null),
+      (name: 'Mineral water', status: ShoppingItemStatus.hidden, quantity: 1, unit: '', department: null, note: ''),
     );
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
@@ -388,7 +391,7 @@ void main() {
   });
 
   testWidgets('Failed cleanup retains checked items', (tester) async {
-    store.items.add((name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 1, unit: '', department: null));
+    store.items.add((name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 1, unit: '', department: null, note: ''));
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
     store.failWrites = true;
@@ -405,11 +408,11 @@ void main() {
 
   testWidgets('Edits amount without changing item identity or checked state', (tester) async {
     store.items.add((
-      name: 'Rice', status: ShoppingItemStatus.confirmed, quantity: 1, unit: '', department: null,
+      name: 'Rice', status: ShoppingItemStatus.confirmed, quantity: 1, unit: '', department: null, note: '',
     ));
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Edit quantity for Rice'));
+    await tester.tap(find.byTooltip('Edit details for Rice'));
     await tester.pumpAndSettle();
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), '0');
@@ -424,7 +427,7 @@ void main() {
 
     expect(find.text('500 g'), findsOneWidget);
     expect(store.items.single, (
-      name: 'Rice', status: ShoppingItemStatus.confirmed, quantity: 500, unit: 'g', department: null,
+      name: 'Rice', status: ShoppingItemStatus.confirmed, quantity: 500, unit: 'g', department: null, note: '',
     ));
     expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isTrue);
     await tester.tap(find.byTooltip('Clear completed items'));
@@ -445,10 +448,10 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(store.items.single.quantity, isNull);
-    expect(find.widgetWithText(TextButton, 'Quantity'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Details'), findsOneWidget);
     expect(find.text('1'), findsNothing);
 
-    final edit = find.byTooltip('Edit quantity for Unknown item');
+    final edit = find.byTooltip('Edit details for Unknown item');
     await tester.tap(edit);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, '1');
@@ -472,16 +475,16 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(store.items.single.quantity, isNull);
-    expect(find.widgetWithText(TextButton, 'Quantity'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Details'), findsOneWidget);
   });
 
   testWidgets('Failed quantity write retains previous amount', (tester) async {
     store.items.add((
-      name: 'Milk', status: ShoppingItemStatus.visible, quantity: 2, unit: 'l', department: null,
+      name: 'Milk', status: ShoppingItemStatus.visible, quantity: 2, unit: 'l', department: null, note: '',
     ));
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Edit quantity for Milk'));
+    await tester.tap(find.byTooltip('Edit details for Milk'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), '3');
     await tester.pump();
@@ -490,12 +493,12 @@ void main() {
     store.failWrites = true;
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('Could not save quantity. Try again.'), findsOneWidget);
+    expect(find.text('Could not save item details. Try again.'), findsOneWidget);
     expect(find.text('2 l'), findsOneWidget);
     expect(store.items.single.quantity, 2);
     expect(store.items.single.unit, 'l');
     store.failWrites = false;
-    await tester.tap(find.byTooltip('Edit quantity for Milk'));
+    await tester.tap(find.byTooltip('Edit details for Milk'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, '3');
     await tester.pump();
@@ -506,6 +509,73 @@ void main() {
     expect(store.items.single.quantity, 3);
     expect(store.items.single.unit, 'ml');
     expect(find.text('3 ml'), findsOneWidget);
+  });
+
+  testWidgets('Offers Eier by the pack and pluralizes legacy purchase units',
+      (tester) async {
+    binding.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
+    store.items.add((
+      name: 'Dosentomaten', status: ShoppingItemStatus.visible,
+      quantity: 10, unit: 'Dose', department: 'preserved', note: '',
+    ));
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    expect(find.text('10 Dosen'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Ei');
+    await tester.pumpAndSettle();
+    final suggestion = find.byKey(const ValueKey('catalog:atlas:egg'));
+    expect(find.descendant(of: suggestion, matching: find.text('Eier')), findsOneWidget);
+    expect(find.descendant(of: suggestion, matching: find.text('Packung')), findsOneWidget);
+    await tester.tap(suggestion);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(CheckboxListTile, 'Eier'), findsOneWidget);
+    expect(store.items.last.quantity, isNull);
+    await tester.tap(find.byTooltip('Details für Eier ändern'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '2');
+    final pack = find.byKey(const ValueKey('unit:pack'));
+    await tester.ensureVisible(pack);
+    await tester.tap(pack);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 Packungen'), findsOneWidget);
+    expect(store.items.last.quantity, 2);
+    expect(store.items.last.unit, 'Packung');
+  });
+
+  testWidgets('Saves an item note and displays it in history', (tester) async {
+    store.items.add((
+      name: 'Canned Tomatoes', status: ShoppingItemStatus.visible,
+      quantity: 10, unit: 'can', department: 'preserved', note: '',
+    ));
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    expect(find.text('10 cans'), findsOneWidget);
+    await tester.tap(find.byTooltip('Edit details for Canned Tomatoes'));
+    await tester.pumpAndSettle();
+    final note = find.byKey(const ValueKey('item-note'));
+    await tester.ensureVisible(note);
+    await tester.enterText(note, 'Finely chopped, with basil');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Finely chopped, with basil'), findsOneWidget);
+    expect(store.items.single.note, 'Finely chopped, with basil');
+    expect(store.items.single.quantity, 10);
+    await tester.tap(find.widgetWithText(CheckboxListTile, 'Canned Tomatoes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Clear completed items'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Can');
+    await tester.pumpAndSettle();
+    final history = find.byKey(const ValueKey('history:Canned Tomatoes'));
+    expect(find.descendant(of: history,
+        matching: find.text('Finely chopped, with basil')), findsOneWidget);
+    await tester.tap(history);
+    await tester.pumpAndSettle();
+    expect(store.items.single.note, 'Finely chopped, with basil');
+    expect(find.text('10 cans'), findsOneWidget);
   });
 
   testWidgets('Displays German UI and dialogs for the German system locale', (tester) async {
@@ -534,7 +604,7 @@ void main() {
     expect(find.text('Offen · 1'), findsOneWidget);
     expect(find.widgetWithText(CheckboxListTile, 'Milch'), findsOneWidget);
     expect(store.items.single.name, 'Milch');
-    await tester.tap(find.byTooltip('Menge für Milch ändern'));
+    await tester.tap(find.byTooltip('Details für Milch ändern'));
     await tester.pumpAndSettle();
     expect(find.text('Menge (optional)'), findsOneWidget);
     expect(find.text('Einheit (optional)'), findsOneWidget);
@@ -557,8 +627,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     store.items.addAll([
-      (name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 2, unit: 'l', department: null),
-      (name: 'Bread', status: ShoppingItemStatus.visible, quantity: 1, unit: '', department: null),
+      (name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 2, unit: 'l', department: null, note: ''),
+      (name: 'Bread', status: ShoppingItemStatus.visible, quantity: 1, unit: '', department: null, note: ''),
     ]);
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
@@ -580,7 +650,7 @@ void main() {
 
   testWidgets('Offers text-only history on focus without requiring typing', (tester) async {
     store.items.add((
-      name: 'Milk', status: ShoppingItemStatus.hidden, quantity: 2, unit: 'l', department: null,
+      name: 'Milk', status: ShoppingItemStatus.hidden, quantity: 2, unit: 'l', department: null, note: '',
     ));
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
@@ -620,6 +690,7 @@ void main() {
       quantity: 2,
       unit: 'l',
       department: 'dairy',
+      note: '',
     ));
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();

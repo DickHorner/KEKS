@@ -104,6 +104,13 @@ New items have no quantity until explicitly entered; choosing a unit or
 category alone does not invent one. Blank quantity clears the amount, and
 user-selected or free-text units remain independent. This is a KEKS decision.
 
+Schema v5 adds optional free-text item notes with an empty default. A
+note describes a variant or preference for the existing list entry. It
+does not participate in the list/name identity, category inference or unit
+selection. Editing other fields, checking off, cleanup and reactivation
+preserve the note. Separate catalog products can still coexist as distinct
+rows. This is a KEKS decision.
+
 The current local store exposes only the operations needed by the first
 screen and the item status model. The same small repository contract
 lets widget tests run without native SQLite scheduling; persistence tests

@@ -172,6 +172,25 @@ void main() {
     expect(catalog.lookup('Kaffeefilter')?.department, 'coffee_tea');
   });
 
+  test('Keeps canned tomato variants distinct with the can unit', () async {
+    final catalog = await ShoppingCatalog.load();
+    final names = [
+      'Dosentomaten',
+      'Ganze Tomaten (Dose)',
+      'Cherrytomaten (Dose)',
+      'Fein stückige Tomaten (Dose)',
+      'Passierte Tomaten (Dose)',
+    ];
+    final ids = <String>{};
+    for (final name in names) {
+      final item = catalog.lookup(name);
+      expect(item?.department, 'preserved', reason: name);
+      expect(item?.units.first, 'can', reason: name);
+      expect(ids.add(item!.id), isTrue, reason: name);
+    }
+    expect(catalog.lookup('Passierte Tomaten')?.units.first, 'pack');
+  });
+
   test('Reports the separate department sample through runtime lookup',
       () async {
     final catalog = await ShoppingCatalog.load();

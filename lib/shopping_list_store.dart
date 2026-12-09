@@ -13,6 +13,7 @@ typedef ShoppingItem = ({
   int? quantity,
   String unit,
   String? department,
+  String note,
 });
 
 abstract interface class ShoppingListStore {
@@ -21,7 +22,14 @@ abstract interface class ShoppingListStore {
   Future<List<ShoppingItem>> loadItems(String listId);
   Future<ShoppingItem> addItem(String listId, String name, {String? department});
   Future<void> setStatus(String listId, String name, ShoppingItemStatus status);
-  Future<void> setQuantity(String listId, String name, int? quantity, String unit, {String? department});
+  Future<void> setQuantity(
+    String listId,
+    String name,
+    int? quantity,
+    String unit, {
+    String? department,
+    String? note,
+  });
   Future<void> clearConfirmed(String listId);
 }
 
@@ -34,7 +42,7 @@ class LocalShoppingListStore implements ShoppingListStore {
   late final Future<Database> _database = _factory.openDatabase(
     _path,
     options: OpenDatabaseOptions(
-      version: 4,
+      version: 5,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await db.execute('''
@@ -54,6 +62,7 @@ class LocalShoppingListStore implements ShoppingListStore {
             quantity_set INTEGER NOT NULL DEFAULT 1 CHECK(quantity_set IN (0, 1)),
             unit TEXT NOT NULL DEFAULT '',
             department TEXT,
+            note TEXT NOT NULL DEFAULT '',
             locale TEXT,
             last_confirmed INTEGER,
             timestamp INTEGER NOT NULL,
@@ -78,6 +87,9 @@ class LocalShoppingListStore implements ShoppingListStore {
         if (oldVersion < 4) {
           await db.execute('''ALTER TABLE shopping_items ADD COLUMN
             quantity_set INTEGER NOT NULL DEFAULT 1 CHECK(quantity_set IN (0, 1))''');
+        }
+        if (oldVersion < 5) {
+          await db.execute("ALTER TABLE shopping_items ADD COLUMN note TEXT NOT NULL DEFAULT ''");
         }
       },
     ),
@@ -116,7 +128,7 @@ class LocalShoppingListStore implements ShoppingListStore {
     final db = await _database;
     final rows = await db.query(
       'shopping_items',
-      columns: ['name', 'status', 'quantity', 'quantity_set', 'unit', 'department'],
+      columns: ['name', 'status', 'quantity', 'quantity_set', 'unit', 'department', 'note'],
       where: 'list_uuid = ?',
       whereArgs: [listId],
       orderBy: 'rowid',
@@ -129,6 +141,7 @@ class LocalShoppingListStore implements ShoppingListStore {
           quantity: row['quantity_set'] == 1 ? row['quantity'] as int : null,
           unit: row['unit'] as String,
           department: row['department'] as String?,
+          note: row['note'] as String,
         ),
     ];
   }
@@ -160,7 +173,7 @@ class LocalShoppingListStore implements ShoppingListStore {
       );
       final rows = await txn.query(
         'shopping_items',
-        columns: ['quantity', 'quantity_set', 'unit', 'department'],
+        columns: ['quantity', 'quantity_set', 'unit', 'department', 'note'],
         where: 'list_uuid = ? AND name = ?',
         whereArgs: [listId, name],
       );
@@ -172,6 +185,7 @@ class LocalShoppingListStore implements ShoppingListStore {
       quantity: row['quantity_set'] == 1 ? row['quantity'] as int : null,
       unit: row['unit'] as String,
       department: row['department'] as String?,
+      note: row['note'] as String,
     );
   }
 
@@ -203,6 +217,7 @@ class LocalShoppingListStore implements ShoppingListStore {
     int? quantity,
     String unit, {
     String? department,
+    String? note,
   }) async {
     if (department != null && !ShoppingCatalog.departments.contains(department)) {
       throw ArgumentError.value(department, 'department', 'Unknown department');
@@ -218,6 +233,7 @@ class LocalShoppingListStore implements ShoppingListStore {
         'quantity_set': quantity == null ? 0 : 1,
         'unit': unit.trim(),
         'department': ?department,
+        if (note != null) 'note': note.trim(),
         'timestamp': DateTime.now().millisecondsSinceEpoch,
       },
       where: 'list_uuid = ? AND name = ?',

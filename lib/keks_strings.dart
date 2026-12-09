@@ -17,8 +17,9 @@ class KeksStrings {
   String get cancel => _de ? 'Abbrechen' : 'Cancel';
   String get create => _de ? 'Erstellen' : 'Create';
   String get save => _de ? 'Speichern' : 'Save';
-  String get quantity => _de ? 'Menge' : 'Quantity';
+  String get details => 'Details';
   String get quantityOptional => _de ? 'Menge (optional)' : 'Quantity (optional)';
+  String get note => _de ? 'Variante oder Bemerkung (optional)' : 'Variant or note (optional)';
   String get unit => _de ? 'Einheit (optional)' : 'Unit (optional)';
   String get positiveQuantity => _de
       ? 'Gib eine positive ganze Zahl ein.'
@@ -62,25 +63,54 @@ class KeksStrings {
     _ => _de ? 'Andere' : 'Other',
   };
 
-  String purchaseUnit(String id) => switch (id) {
-    'piece' => _de ? 'Stück' : 'piece',
-    'pack' => _de ? 'Packung' : 'pack',
-    'bottle' => _de ? 'Flasche' : 'bottle',
-    'roll' => _de ? 'Rolle' : 'roll',
-    'pair' => _de ? 'Paar' : 'pair',
-    'sheet' => _de ? 'Blatt' : 'sheet',
-    'tube' => _de ? 'Tube' : 'tube',
-    'jar' => _de ? 'Glas' : 'jar',
-    'can' => _de ? 'Dose' : 'can',
-    'bar' => _de ? 'Tafel' : 'bar',
-    'bag' => _de ? 'Beutel' : 'bag',
-    'cup' => _de ? 'Becher' : 'cup',
-    'sachet' => _de ? 'Päckchen' : 'sachet',
-    'bunch' => _de ? 'Bund' : 'bunch',
-    'pot' => _de ? 'Topf' : 'pot',
-    'cube' => _de ? 'Würfel' : 'cube',
-    _ => id,
+  static const _units = <String, (String, String, String, String)>{
+    'piece': ('Stück', 'Stück', 'piece', 'pieces'),
+    'pack': ('Packung', 'Packungen', 'pack', 'packs'),
+    'bottle': ('Flasche', 'Flaschen', 'bottle', 'bottles'),
+    'roll': ('Rolle', 'Rollen', 'roll', 'rolls'),
+    'pair': ('Paar', 'Paar', 'pair', 'pairs'),
+    'sheet': ('Blatt', 'Blatt', 'sheet', 'sheets'),
+    'tube': ('Tube', 'Tuben', 'tube', 'tubes'),
+    'jar': ('Glas', 'Gläser', 'jar', 'jars'),
+    'can': ('Dose', 'Dosen', 'can', 'cans'),
+    'bar': ('Tafel', 'Tafeln', 'bar', 'bars'),
+    'bag': ('Beutel', 'Beutel', 'bag', 'bags'),
+    'cup': ('Becher', 'Becher', 'cup', 'cups'),
+    'sachet': ('Päckchen', 'Päckchen', 'sachet', 'sachets'),
+    'bunch': ('Bund', 'Bund', 'bunch', 'bunches'),
+    'pot': ('Topf', 'Töpfe', 'pot', 'pots'),
+    'cube': ('Würfel', 'Würfel', 'cube', 'cubes'),
   };
+
+  String purchaseUnit(String id, {int? quantity}) {
+    final forms = _units[id];
+    if (forms == null) return id;
+    final plural = quantity != null && quantity != 1;
+    return switch ((_de, plural)) {
+      (true, false) => forms.$1,
+      (true, true) => forms.$2,
+      (false, false) => forms.$3,
+      (false, true) => forms.$4,
+    };
+  }
+
+  /// Older lists store the label that was visible when a unit was selected.
+  /// Only known unit names are inflected. Custom units and symbols are literal.
+  String amountUnit(String unit, int? quantity) {
+    if (quantity == null) return unit;
+    final key = unit.toLowerCase();
+    for (final entry in _units.entries) {
+      final (de, dePlural, en, enPlural) = entry.value;
+      if (key == entry.key ||
+          key == de.toLowerCase() ||
+          key == dePlural.toLowerCase() ||
+          key == en ||
+          key == enPlural) {
+        return purchaseUnit(entry.key, quantity: quantity);
+      }
+    }
+    return unit;
+  }
 
   String get clear => _de ? 'Entfernen' : 'Clear';
   String get clearCompleted =>
@@ -96,9 +126,9 @@ class KeksStrings {
   String get saveFailed => _de
       ? 'Artikel konnte nicht gespeichert werden. Versuche es erneut.'
       : 'Could not save item. Try again.';
-  String get quantityFailed => _de
-      ? 'Menge konnte nicht gespeichert werden. Versuche es erneut.'
-      : 'Could not save quantity. Try again.';
+  String get detailsFailed => _de
+      ? 'Details konnten nicht gespeichert werden. Versuche es erneut.'
+      : 'Could not save item details. Try again.';
   String get clearFailed => _de
       ? 'Erledigte Artikel konnten nicht entfernt werden. Versuche es erneut.'
       : 'Could not clear completed items. Try again.';
@@ -106,6 +136,6 @@ class KeksStrings {
   String openCount(int count) => _de ? 'Offen · $count' : 'To buy · $count';
   String completedCount(int count) =>
       _de ? 'Erledigt · $count' : 'Completed · $count';
-  String editQuantity(String name) =>
-      _de ? 'Menge für $name ändern' : 'Edit quantity for $name';
+  String editDetails(String name) =>
+      _de ? 'Details für $name ändern' : 'Edit details for $name';
 }
