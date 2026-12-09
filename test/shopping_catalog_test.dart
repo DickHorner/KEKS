@@ -93,6 +93,23 @@ void main() {
     expect(toner?.id, isNot(ink?.id));
   });
 
+  test('Offers grocery forms with different purchase units', () async {
+    final catalog = await ShoppingCatalog.load();
+    final dry = catalog.lookup('Weiße Bohnen');
+    final tinned = catalog.lookup('Tinned White Beans');
+    expect(dry?.department, 'grains');
+    expect(dry?.units.first, 'g');
+    expect(tinned?.department, 'preserved');
+    expect(tinned?.units.first, 'can');
+    expect(tinned?.id, isNot(dry?.id));
+
+    expect(catalog.suggest('dinkelmeh', 'de').first.name, 'Dinkelmehl');
+    expect(catalog.suggest('blueberry ja', 'en').first.name, 'Blueberry Jam');
+    expect(catalog.lookup('Kaffeekapseln')?.units.first, 'pack');
+    expect(catalog.lookup('Frozen Pizza Dough')?.department, 'frozen');
+    expect(catalog.lookup('Pizzateig')?.department, 'deli');
+  });
+
   test('Evaluates the frozen benchmark through runtime exact lookup', () async {
     final catalog = await ShoppingCatalog.load();
     final benchmark = jsonDecode(File('catalog/semantic-benchmark.json').readAsStringSync())

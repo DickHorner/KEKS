@@ -153,6 +153,23 @@ The inventory test checks retained IDs and exact refinement rows directly
 against source and selection data, while the benchmark fixture hash,
 collision checks and size budget remain fixed.
 
+## Grocery purchase forms (9 December 2026)
+
+The grocery pass reviews dry legumes and rice, flour, jam, tinned pulses,
+milk, water, coffee, snacks and the freezer aisle. Both pinned sources
+remain the only input. The Atlas selection now includes 499 records.
+The Shopify refinements add narrower purchase forms where the pinned
+parent is broad. For example, coffee capsules take packs while ground
+coffee takes grams, and fresh and frozen pizza dough remain distinct.
+Tinned pulses use cans or grams. Tomato paste keeps the tube first and
+offers packs, cans and jars for other formats. Changes add no quantities
+or new units. The frozen benchmark was kept separate and had no
+independent human reviewer. Results from preceding evaluations were known.
+
+Current inventory is 1908 rows, 2104 references (1984 raw source IDs and
+120 authored variants), 496 refinement rows and 202291 UTF-8 bytes.
+The exact-name ambiguities below remain unchanged.
+
 ## Remaining exact-name ambiguity
 
 German: Brezeln, Brotbeutel, Feuchttücher, Kamm, Kämme, Trimmer, Zange.

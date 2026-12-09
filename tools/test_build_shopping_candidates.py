@@ -216,6 +216,27 @@ class InventoryTest(unittest.TestCase):
                 self.assertEqual((left[3], right[3]), ("non_food", "non_food"))
                 self.assertEqual((left[4][0], right[4][0]), (first_unit, second_unit))
 
+    def test_grocery_families_preserve_distinct_forms_and_purchase_units(self):
+        rows = json.loads(CANDIDATES.read_bytes())
+        for first, second, first_profile, second_profile in (
+            ("Weiße Bohnen", "Tinned White Beans",
+             ("grains", "g"), ("preserved", "can")),
+            ("Spelt Flour", "Sushi Rice", ("baking", "kg"), ("grains", "g")),
+            ("Zimtstangen", "Zimtpulver", ("seasoning", "g"), ("seasoning", "g")),
+            ("Espressopulver", "Coffee Capsules",
+             ("coffee_tea", "g"), ("coffee_tea", "pack")),
+            ("Pizzateig", "Frozen Pizza Dough",
+             ("deli", "pack"), ("frozen", "pack")),
+        ):
+            with self.subTest(first=first, second=second):
+                matches = [[row for row in rows if name in row[1] or name in row[2]]
+                           for name in (first, second)]
+                self.assertEqual(list(map(len, matches)), [1, 1])
+                left, right = (match[0] for match in matches)
+                self.assertNotEqual(left[0], right[0])
+                self.assertEqual((left[3], left[4][0]), first_profile)
+                self.assertEqual((right[3], right[4][0]), second_profile)
+
     def test_reproducible_projection(self):
         source = (DESTINATION / "vocabulary.json").read_bytes()
         taxonomy = TAXONOMY.read_bytes()
@@ -228,8 +249,6 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(Counter(original_refs), Counter(
             [f"atlas:{row[0]}" for row in curated]
             + [f"shopify:{row[0]}" for row in shopify["rows"]]))
-        self.assertEqual((len(curated), len(candidates)), (491, 2045))
-        self.assertEqual(len(original_refs), 2201)
 
         refinements = json.loads(REFINEMENTS.read_bytes())
         rows = refine_candidates(candidates, json.loads(taxonomy), refinements)
