@@ -135,6 +135,21 @@ class RefinementTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             refine_candidates(self.rows, self.taxonomy, [variant, variant])
 
+    def test_authored_variants_do_not_implicitly_select_non_food_parent(self):
+        parent = self.rows[2]
+        taxonomy = [*self.taxonomy, ["ha-1", "Werkzeug", "Tool"]]
+        variants = [
+            [["shopify:ha-1#hand"], ["Handwerkzeug"], ["Hand Tool"],
+             "non_food", ["piece"]],
+            [["shopify:ha-1#power"], ["Elektrowerkzeug"], ["Power Tool"],
+             "non_food", ["piece"]],
+        ]
+        retained = [self.rows[0], self.rows[1], self.rows[3]]
+        self.assertEqual(refine_candidates(self.rows, taxonomy, variants),
+                         [*retained, *variants])
+        self.assertEqual(refine_candidates(self.rows, taxonomy, [parent, *variants]),
+                         [*retained, parent, *variants])
+
     def test_rejects_invalid_semantics(self):
         row = self.refinements[2]
         with self.assertRaises(ValueError):
@@ -213,7 +228,12 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(len(omitted), 317)
         self.assertTrue(all(row[3] == "non_food" and all(ref.startswith("shopify:") for ref in row[0])
                             for row in candidates if omitted.intersection(row[0])))
-        self.assertEqual(sum(row[3] == "non_food" for row in rows), 199)
+        self.assertEqual(
+            Counter(row[3] for row in rows if row[3] in {"non_food", "baby", "pet"}),
+            {"non_food": 246, "baby": 111, "pet": 135})
+        self.assertEqual(
+            Counter(row[3] for row in rows if any("#" in ref for ref in row[0])),
+            {"non_food": 35, "baby": 7, "pet": 17})
         self.assertEqual(len({row[3] for row in rows}), 19)
         self.assertLessEqual(len(payload), 1024 * 1024)
         collisions = label_collisions(rows)
