@@ -46,6 +46,19 @@ void main() {
         containsAll(['household', 'non_food']));
   });
 
+  test('Offers literal comb choices for personal and pet care', () async {
+    final catalog = await ShoppingCatalog.load();
+    for (final name in ['Kamm', 'Kämme', 'Comb', 'Combs']) {
+      expect(catalog.lookup(name), isNull);
+      final choices = catalog.suggest(name, 'de');
+      expect(choices.where((choice) => choice.name == name)
+          .map((choice) => choice.product.department),
+          unorderedEquals(['hygiene', 'pet']));
+    }
+    expect(catalog.lookup('Fellkamm')?.department, 'pet');
+    expect(catalog.lookup('Haarkamm')?.department, 'hygiene');
+  });
+
   test('Evaluates the frozen benchmark through runtime exact lookup', () async {
     final catalog = await ShoppingCatalog.load();
     final benchmark = jsonDecode(File('catalog/semantic-benchmark.json').readAsStringSync())

@@ -125,6 +125,25 @@ class RefinementTest(unittest.TestCase):
 
 
 class InventoryTest(unittest.TestCase):
+    def test_everyday_cleaning_and_personal_care_families(self):
+        rows = json.loads(CANDIDATES.read_bytes())
+        for name, department, unit in (
+            ("Fliesenreiniger", "household", "ml"),
+            ("Wäschenetz", "household", "piece"),
+            ("Mop Refill", "household", "piece"),
+            ("Duster Refill", "household", "pack"),
+            ("Bath Bombs", "hygiene", "piece"),
+            ("Haarwachs", "hygiene", "g"),
+            ("Rasierhobel", "hygiene", "piece"),
+            ("Interdental Brush", "hygiene", "pack"),
+        ):
+            with self.subTest(name=name):
+                matches = [row for row in rows
+                           if name in row[1] or name in row[2]]
+                self.assertEqual(len(matches), 1)
+                self.assertEqual((matches[0][3], matches[0][4][0]),
+                                 (department, unit))
+
     def test_reproducible_projection(self):
         source = (DESTINATION / "vocabulary.json").read_bytes()
         taxonomy = TAXONOMY.read_bytes()
@@ -146,8 +165,8 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(payload, encode_vocabulary(rows))
         refs = [ref for row in rows for ref in row[0]]
         self.assertEqual(len(refs), len(set(refs)))
-        self.assertEqual((len(refinements), len(rows), len(refs)), (223, 1748, 1918))
-        self.assertEqual(len(set(refs) - set(original_refs)), 38)
+        self.assertEqual((len(refinements), len(rows), len(refs)), (292, 1749, 1941))
+        self.assertEqual(len(set(refs) - set(original_refs)), 61)
         omitted = set(original_refs) - set(refs)
         self.assertEqual(len(omitted), 321)
         self.assertTrue(all(row[3] == "non_food" and all(ref.startswith("shopify:") for ref in row[0])
@@ -157,8 +176,8 @@ class InventoryTest(unittest.TestCase):
         self.assertLessEqual(len(payload), 1024 * 1024)
         collisions = label_collisions(rows)
         self.assertEqual(collisions, {
-            "de": ["brezeln", "brotbeutel", "feuchttücher", "trimmer", "zange"],
-            "en": ["celery", "pretzels", "trimmers"],
+            "de": ["brezeln","brotbeutel","feuchttücher","kamm","kämme","trimmer","zange"],
+            "en": ["celery","comb","combs","pretzels","trimmers"],
         })
         print(f"\nCombined candidates: {len(rows)} rows; {len(payload)} bytes; "
               f"unresolved labels: {collisions}")

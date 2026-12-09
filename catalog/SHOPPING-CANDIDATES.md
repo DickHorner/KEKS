@@ -86,10 +86,29 @@ The initial consolidation still has 491 Atlas rows, 1,710 Shopify rows,
 with different ordered unit profiles. The curated Atlas name table has
 747 German and 715 English names including aliases.
 
+## Cleaning and personal-care source-family pass (9 December 2026)
+
+A second curated pass covers the pinned household cleaning and laundry
+families, selected food-wrap/paper consumables, bath, oral-care, hair,
+skin-care and shaving families. It adds everyday singular/plural forms,
+regional names and missing useful source headings, and combines reviewed
+equivalent Atlas/Shopify rows. Source IDs remain attached; no raw
+multilingual alias dump or benchmark-derived dictionary entries. Examples:
+Wischmopp/Mop and replacement heads, Fliesenreiniger/Tile Cleaner,
+Schaumbad/Bubble Bath, Haarwachs/Hair Wax and Rasierhobel/Safety Razor.
+Profiles distinguish packs, pieces, tubes and volumes; unit alternatives
+remain suggestions, not amounts. Generic detergent remains multi-unit.
+The inventory above records the previous refinement pass; the new
+projection has 1749 rows, 1941 unique source references,
+292 refinement rows and 177599 UTF-8 bytes.
+The original non-food selection is unchanged. Personal and pet combs
+share their literal generic aliases; both departments remain selectable.
+No independent human review.
+
 ## Remaining exact-name ambiguity
 
-German: Brezeln, Brotbeutel, Feuchttücher, Trimmer, Zange.
-English: celery, pretzels, trimmers.
+German: Brezeln, Brotbeutel, Feuchttücher, Kamm, Kämme, Trimmer, Zange.
+English: celery, comb, combs, pretzels, trimmers.
 
 These are deliberately retained ambiguities, not benchmark misses.
 Qualified names remain selectable. Exact lookup must abstain on a
