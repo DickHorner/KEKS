@@ -187,6 +187,26 @@ The published taxonomy projections and the two license notices are
 unchanged. Previous findings from the frozen benchmark were known. The
 evaluation is not blinded and no independent human review has taken place.
 
+## Acrylic coatings, art supplies and wood adhesives (9 December 2026)
+
+The pinned Shopify hardware paint family supports a litre-first profile
+for acrylic coatings, with ml available for smaller packs. Art and craft
+acrylics and acrylic ink have their own source-linked ml-first profiles.
+Acrylic sealant continues to suggest tubes. For examples of the retail
+forms, see [acrylic coating](https://www.caparol.de/produkte/bautenschutz/betoninstandsetzung-schutz/oberflaechenschutz-anstriche/disbocret-530-1k-acryl-betonanstrich)
+and [artists' acrylic](https://www.schmincke.de/produkte/acryl/akademie-acryl-color).
+The unqualified catalog name Acrylic Paint uses the hardware profile and
+offers ml and tube as alternatives.
+
+Wood glue retains bottle as the first choice and offers both grams and
+millilitres. [Ponal](https://www.ponal.de/products/central-pdp.html/ponal-classic/SAP_0201FTP14EI1/variation/1680332.html)
+lists grams and kilograms, while [Titebond](https://www.titebond.com/product/glues/d4d28015-603f-4dfc-a7d9-f684acc71207)
+lists fluid-size bottles and jugs. The two examples do not establish which
+unit dominates the market. These pages inform the profiles only. The
+pinned catalog sources, licenses and frozen benchmark remain unchanged.
+
+This projection has 1943 rows and occupies 208951 UTF-8 bytes.
+
 ## Remaining exact-name ambiguity
 
 German: Brezeln, Brotbeutel, Feuchttücher, Kamm, Kämme, Trimmer, Zange.

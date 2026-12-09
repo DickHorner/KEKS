@@ -110,6 +110,20 @@ void main() {
     expect(toner?.id, isNot(ink?.id));
   });
 
+  test('Separates hardware coatings from art supplies and sealant', () async {
+    final catalog = await ShoppingCatalog.load();
+    final coating = catalog.lookup('Acryl-Anstrichfarbe');
+    final art = catalog.lookup('Craft Acrylic Paint');
+    expect(coating?.department, 'non_food');
+    expect(coating?.units.first, 'l');
+    expect(art?.units.first, 'ml');
+    expect(art?.id, isNot(coating?.id));
+    expect(catalog.lookup('Acrylic Sealant')?.units.first, 'tube');
+    expect(catalog.suggest('acryltin', 'de').first.name, 'Acryltinte');
+    expect(catalog.lookup('Woodworking Glue')?.units,
+        ['bottle', 'g', 'ml']);
+  });
+
   test('Offers grocery forms with different purchase units', () async {
     final catalog = await ShoppingCatalog.load();
     final dry = catalog.lookup('Weiße Bohnen');

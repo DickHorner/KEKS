@@ -1822,10 +1822,10 @@
 [["shopify:ha-6-14-8#spring"],["Federring","Federringe"],["Spring Washer","Spring Washers","Split Lock Washer","Split Lock Washers"],"non_food",["pack","piece"]],
 [["shopify:ha-6-14-2-2"],["Stauchkopfnagel","Stauchkopfnägel"],["Brad Nail","Brad Nails"],"non_food",["pack","piece"]],
 [["shopify:ha-6-14-6-4"],["Schraubhaken","Schrauböse","Schraubösen"],["Screw Hook","Screw Hooks","Screw Eye","Screw Eyes"],"non_food",["piece","pack"]],
-[["shopify:ha-1-2#wood-glue"],["Holzleim","Holzkleber"],["Wood Glue","Wood Adhesive"],"non_food",["bottle","ml","g"]],
+[["shopify:ha-1-2#wood-glue"],["Holzleim","Holzkleber","Leim für Holz"],["Wood Glue","Wood Adhesive","Woodworking Glue"],"non_food",["bottle","g","ml"]],
 [["shopify:ha-1-2#contact"],["Kontaktkleber","Kontaktklebstoff"],["Contact Adhesive","Contact Cement"],"non_food",["tube","ml","bottle"]],
 [["shopify:ha-1-2#epoxy"],["Epoxidkleber","Epoxidharzkleber"],["Epoxy Adhesive","Epoxy Glue"],"non_food",["tube","g","pack"]],
-[["shopify:ha-1-6-1#acrylic"],["Acrylfarbe","Acrylfarben"],["Acrylic Paint","Acrylic Paints"],"non_food",["ml","tube","l"]],
+[["shopify:ha-1-6-1#acrylic"],["Acrylfarbe","Acrylfarben","Acryl-Anstrichfarbe"],["Acrylic Paint","Acrylic Paints","Acrylic Coating Paint"],"non_food",["l","ml","tube"]],
 [["shopify:ha-1-6-1#emulsion"],["Dispersionsfarbe","Dispersionsfarben"],["Emulsion Paint","Latex Wall Paint"],"non_food",["l","ml"]],
 [["shopify:ha-1-6-1#spray"],["Sprühfarbe","Sprühlack","Lackspray"],["Spray Paint","Aerosol Paint"],"non_food",["can","ml"]],
 [["shopify:ha-1-8#silicone"],["Silikon-Dichtmasse","Silikondichtmasse","Sanitärsilikon","Fugensilikon"],["Silicone Sealant","Silicone Caulk","Sanitary Silicone"],"non_food",["tube","ml"]],
@@ -1937,5 +1937,9 @@
 [["shopify:hb-3-2-1-2#bath-oil"],["Badeöl","Badeöle","Ölbad"],["Bath Oil","Bath Oils"],"hygiene",["ml","bottle"]],
 [["shopify:hb-3-12-17-1"],["Elektrische Zahnbürste","Elektrische Zahnbürsten"],["Electric Toothbrush","Electric Toothbrushes"],"hygiene",["piece","pack"]],
 [["shopify:hb-3-12-17-2"],["Handzahnbürste","Handzahnbürsten"],["Manual Toothbrush","Manual Toothbrushes"],"hygiene",["piece","pack"]],
-[["shopify:hb-3-12-16-6"],["Zahnbürstenetui","Zahnbürsten-Reiseetui","Zahnbürsten-Reiseetuis"],["Toothbrush Travel Case","Toothbrush Travel Cases"],"hygiene",["piece","pack"]]
+[["shopify:hb-3-12-16-6"],["Zahnbürstenetui","Zahnbürsten-Reiseetui","Zahnbürsten-Reiseetuis"],["Toothbrush Travel Case","Toothbrush Travel Cases"],"hygiene",["piece","pack"]],
+[["shopify:ae-2-1-2-3-1#acrylic"],["Künstleracrylfarbe","Künstler-Acrylfarbe","Bastelacrylfarbe","Acrylfarbe zum Malen"],["Artist Acrylic Paint","Craft Acrylic Paint","Artists Acrylic Paint"],"non_food",["ml","tube","bottle","l"]],
+[["shopify:ae-2-1-2-3-3-1"],["Acryltinte","Acryltinten"],["Acrylic Ink","Acrylic Inks"],"non_food",["ml","bottle"]],
+[["shopify:ha-1-6-1#acrylic-facade"],["Acryl-Fassadenfarbe","Acrylfassadenfarbe"],["Acrylic Exterior Paint","Acrylic Facade Paint"],"non_food",["l","ml"]],
+[["shopify:ha-1-6-5#acrylic-varnish"],["Acryllack","Acryllacke"],["Acrylic Varnish","Acrylic Varnishes"],"non_food",["l","ml"]]
 ]
