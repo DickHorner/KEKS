@@ -1,10 +1,12 @@
 # Alpha releases and Obtainium
 
-The existing Flutter workflow publishes an ARM64 GitHub prerelease after
-all tests, analysis, debug build, optimized build and size checks pass
-on main. Pull requests cannot publish. The alpha job is disabled until
-a public certificate fingerprint is configured. No extra Flutter build
-or runtime dependency is needed: Android SDK apksigner replaces the
+The Flutter workflow runs all tests, analysis, debug build, optimized
+build and size checks on pull requests and main pushes. These automatic
+runs produce test artifacts only, never GitHub releases. An ARM64 alpha
+prerelease requires a maintainer-triggered workflow_dispatch on main with
+nonempty user-facing release notes. The alpha job also requires the public
+certificate fingerprint and a successful build in the same run.
+No extra Flutter build or runtime dependency is needed: Android SDK apksigner replaces the
 temporary debug signature of the optimized APK and verifies the result,
 including package ID, architecture, version and certificate.
 
@@ -49,10 +51,27 @@ in Settings > Secrets and variables > Actions. The key must have alias
 keks. No personal access token is stored for the workflow; the publishing
 job uses its scoped GITHUB_TOKEN.
 
-After setup and merge of this workflow, select Actions > Flutter >
-Run workflow, branch main, to publish the first alpha without making
-another commit, if one has not already been published. Later successful
-main pushes publish automatically.
+## Publish a user-facing alpha
+
+When a tested change (including a meaningful reliability or security fix)
+is ready for users, open Actions > Flutter > Run workflow and choose
+branch main. Enter a concise description of the user-visible changes
+since the last published alpha in the `release_notes` field, then run
+the workflow. The same run builds, tests, signs and publishes the APK
+with those notes and the source commit. An empty field runs CI only;
+whitespace-only notes are rejected before signing. Neither a merge nor
+a successful automatic build publishes an update. Do not publish an
+alpha solely for CI, documentation or emulator-only development.
+
+CLI equivalent (from an authenticated maintainer account):
+
+~~~sh
+gh workflow run flutter.yml --repo DickHorner/KEKS --ref main \
+  -f 'release_notes=<describe the actual changes since the last alpha>'
+~~~
+
+Replace the placeholder with actual release notes. No manual signing,
+tag creation or Obtainium configuration change is needed.
 
 ## Install / update
 
@@ -105,7 +124,8 @@ build, commit and phone model in [issue #23](https://github.com/DickHorner/KEKS/
 The pubspec semantic version is the base. The existing Flutter
 workflow's monotonically increasing run number N is both the Android
 versionCode and the alpha suffix (e.g. 0.1.0-alpha.31). Release tags are
-v<versionName>. Reruns keep the same number. Do not reset the workflow
+v<versionName>. CI-only runs consume numbers, so gaps between published
+alpha suffixes are expected and safe. Reruns keep the same number. Do not reset the workflow
 numbering or change this scheme without maintaining increasing
 versionCodes. The serialized publishing job skips older commits and
 already superseded alpha numbers. Prereleases are not marked as latest
@@ -113,7 +133,8 @@ stable. Published releases are never overwritten by the workflow.
 If a failed release upload leaves a draft, inspect it and remove only
 the incomplete draft before retrying; do not replace published APKs.
 
-Only the trusted main job receives signing secrets and write permission.
+Only the explicitly requested alpha job on main receives signing secrets
+and write permission.
 The ordinary CI artifacts remain debug-signed test builds and must not
 be used as update sources. The PR signing smoke test uses a newly
 generated disposable key, never the private release key. Production
