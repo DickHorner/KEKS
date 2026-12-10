@@ -1,4 +1,4 @@
-"""Check the last selected list after Android kills the app process."""
+"""Check the last selected list across Android launch paths."""
 
 import re
 import subprocess
@@ -43,15 +43,61 @@ def tap(label):
     adb("shell", "input", "tap", str(x), str(y))
 
 
-def cold_launch():
-    adb("shell", "am", "force-stop", PACKAGE)
-    result = adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
+def launch():
+    result = adb(
+        "shell", "am", "start", "-W", "-a", "android.intent.action.MAIN",
+        "-c", "android.intent.category.LAUNCHER", "-f", "0x10200000",
+        "-n", f"{PACKAGE}/.MainActivity",
+    )
     if "Status: ok" not in result:
         raise AssertionError(result)
 
 
+def wait_for(description, condition):
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if condition():
+            return
+        time.sleep(0.25)
+    raise AssertionError(description)
+
+
+def app_in_foreground():
+    activities = adb("shell", "dumpsys", "activity", "activities")
+    return any(
+        PACKAGE in line for line in activities.splitlines()
+        if "mResumedActivity:" in line or "topResumedActivity=" in line
+    )
+
+
+def app_in_recents():
+    tasks = adb("shell", "dumpsys", "activity", "recents")
+    return any(PACKAGE in line for line in tasks.splitlines() if "Recent #" in line)
+
+
+def leave_with_back():
+    wait_for("K.E.K.S. was not in the foreground before Back", app_in_foreground)
+    for _ in range(3):
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        if not app_in_foreground():
+            return
+    wait_for("Back did not leave K.E.K.S.", lambda: not app_in_foreground())
+
+
+def swipe_from_recents():
+    if not app_in_recents():
+        raise AssertionError("K.E.K.S. was missing from Recents before the swipe")
+    adb("shell", "input", "keyevent", "KEYCODE_APP_SWITCH")
+    wait_for("Overview did not leave K.E.K.S.", lambda: not app_in_foreground())
+    adb("shell", "uiautomator", "dump", DUMP)
+    width, height = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
+    x = str(width // 2)
+    adb("shell", "input", "swipe", x, str(height // 2), x, str(height // 8), "300")
+    wait_for("Swipe did not remove K.E.K.S. from Recents", lambda: not app_in_recents())
+
+
 def main():
-    cold_launch()
+    launch()
     find(DEFAULT_LIST)
     tap("New list")
     find("List name")
@@ -63,8 +109,21 @@ def main():
     tap(OTHER_LIST)
     find(OTHER_LIST)
 
+    for action, description in (
+        (leave_with_back, "Back to launcher"),
+        (swipe_from_recents, "Removed from Recents"),
+    ):
+        before = adb("shell", "pidof", PACKAGE).strip()
+        print(f"Checking {description} (process {before})", flush=True)
+        action()
+        launch()
+        find(OTHER_LIST)
+        after = adb("shell", "pidof", PACKAGE).strip()
+        print(f"{description}: restored {OTHER_LIST} (process {after})", flush=True)
+
     for restart in range(1, 4):
-        cold_launch()
+        adb("shell", "am", "force-stop", PACKAGE)
+        launch()
         find(OTHER_LIST)
         print(f"Android cold launch {restart}: restored {OTHER_LIST}", flush=True)
 
