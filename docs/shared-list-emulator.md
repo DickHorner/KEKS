@@ -110,6 +110,28 @@ Artikelimplementierung. Die REST-Regeltests versuchen direkten Fremdzugriff,
 ungültige Artikel und unerlaubte Namensänderungen.
 
 Dies ist noch kein gemeinsam bedienbarer Bildschirm: Einbindung in die
-normale Listenauswahl, dauerhafte lokale Verweise, Rückmeldung über
-ausstehende/abgelehnte Änderungen und Prozessneustart folgen separat.
-Die private SQLite-Datei und die reguläre Release-App sind unverändert.
+normale Listenauswahl, Rückmeldung über ausstehende/abgelehnte Änderungen
+und Prozessneustart folgen separat.
+
+## Dauerhafte lokale Listenreferenzen (Schema v7)
+
+Die lokale Datenbank erhält eine separate Tabelle `shopping_shared_lists`
+mit eindeutiger lokaler Listen-ID, eindeutiger Firestore-Listen-ID und der
+Firebase-Identität, unter der die Freigabe bestätigt wurde. Die bestehenden
+Listen-, Artikel-, Auswahl- und Einkaufshistorientabellen bleiben unverändert.
+Eine Eigentümerliste behält ihre UUID und die ursprünglichen lokalen Daten;
+ein Beitritt legt genau einen Listenheader ohne Artikelkopie an. Wiederholte
+Registrierung liefert dieselbe lokale ID, eine andere Identität wird
+abgewiesen. Die Auswahl lässt sich ohne Laden archivierter Artikel speichern.
+Ein aktiver lokaler Einkauf verhindert die Registrierung als Eigentümerliste.
+
+Der nächste Integrationsschritt ruft diese Operationen erst nach erfolgreicher
+Serverfreigabe bzw. Beitritt auf und leitet verknüpfte IDs ausschließlich zu
+Firestore. Die Methoden sind bis dahin nur in Persistenztests verwendet.
+Insbesondere ist die Originalkopie noch nicht aus der lokalen Schreibroute
+ausgeschlossen. Die Registrierung ersetzt keine serverseitige Autorisierung.
+Der Umgang mit einem Fehlschlag zwischen Serverfreigabe und lokaler Bindung
+muss bei der Anbindung der Oberfläche explizit geprüft werden.
+
+Die reguläre App verwendet keine Firebase-Verbindung. V7 legt lediglich die
+leere Referenztabelle an; vorhandene Daten bleiben erhalten.

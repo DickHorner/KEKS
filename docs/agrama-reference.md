@@ -122,8 +122,19 @@ quantity or details. Editing sends only fields changed from the editor's
 original snapshot; the last server-accepted write wins for the same field.
 Removing an item uses hidden; a concurrent detail edit does not unhide it.
 The Firestore cache is the shared item store, not a second SQLite copy.
-These are KEKS decisions, not observed Agrama sync semantics. The prototype
-still needs durable list references, UI integration and restart verification.
+These are KEKS decisions, not observed Agrama sync semantics.
+
+Schema v7 adds a separate `shopping_shared_lists` mapping from the existing
+local list UUID to the unique Firestore list ID and the authorizing account UID.
+It adds no shared item replica. An owner keeps the local list and all historical
+rows; a guest registers a list header once, without local item rows. The
+existing selection slot can point to either. The registration operation
+rejects an active local shopping trip and different-account reuse. This is
+metadata groundwork only: until the combined backend and UI are connected,
+registration is exercised in tests, not in the demo or release app.
+The sharing backend must never fall back to the original local rows for a
+registered list if authentication or server access fails. Restart and
+cross-system failure recovery still need verification.
 
 ## Open questions
 
