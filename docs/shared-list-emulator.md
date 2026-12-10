@@ -42,7 +42,8 @@ npx --yes firebase-tools@15.38.1 emulators:exec \
 
 Der Android-Test initialisiert die Standard-App für FlutterFire und verwendet
 zwei benannte Firebase-Apps mit getrennten Authentifizierungen im Testprozess.
-Nach dem Test werden die beiden benannten Apps gelöscht. Der Test prüft Live-Updates, eine
+Die benannten Apps bleiben bis zum Ende der Testsuite gültig und werden
+anschließend gelöscht. Der Test prüft Live-Updates, eine
 ausstehende Änderung ohne Netzwerk, zusammengeführte Felder nach
 Wiederverbindung und die Ablehnung eines während der Trennung erfassten
 Schreibversuchs nach Entzug des Zugriffs. Der Test ersetzt keinen Durchlauf
