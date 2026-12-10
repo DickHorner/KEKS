@@ -10,6 +10,7 @@ import 'shared_list_invites.dart';
 
 const _timeout = Duration(seconds: 15);
 const _server = GetOptions(source: Source.server);
+final _clients = <FirebaseApp>[];
 
 Future<({String uid, FirebaseFirestore firestore})> _connect(
   String name,
@@ -25,7 +26,7 @@ Future<({String uid, FirebaseFirestore firestore})> _connect(
     name: name,
     options: emulatorOptions,
   );
-  addTearDown(app.delete);
+  _clients.add(app);
   final auth = FirebaseAuth.instanceFor(app: app);
   await auth.useAuthEmulator(emulatorHost, 9099, automaticHostMapping: false);
   final firestore = FirebaseFirestore.instanceFor(app: app);
@@ -49,11 +50,20 @@ Matcher get _permissionDenied => throwsA(
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
+  // Named clients share the native Auth emulator configuration. Keep them
+  // alive until the suite finishes; deleting one between cases can leave
+  // the Android SDK referring to a deleted FirebaseApp.
+  tearDownAll(() async {
+    for (final app in _clients.reversed) {
+      await app.delete();
+    }
+  });
+
   testWidgets('Two clients exchange independent edits and enforce revocation', (
     tester,
   ) async {
     // Firestore needs the default app to resolve its platform singleton.
-    // Only the two named test clients are deleted during teardown.
+    // Named test clients are deleted after all cases have finished.
     await Firebase.initializeApp(options: emulatorOptions);
     final owner = await _connect('owner');
     final participant = await _connect('participant');
