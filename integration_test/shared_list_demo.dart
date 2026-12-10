@@ -41,8 +41,9 @@ void main() {
       ),
       onGenerateRoute: (settings) {
         final link = settings.name;
-        if (link == null || SharedListInvites.tokenFrom(link) == null)
+        if (link == null || SharedListInvites.tokenFrom(link) == null) {
           return null;
+        }
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) =>
@@ -271,8 +272,9 @@ class _ScannerPageState extends State<_ScannerPage> {
           if (_found || !mounted) return;
           for (final barcode in capture.barcodes) {
             final code = barcode.rawValue;
-            if (code == null || SharedListInvites.tokenFrom(code) == null)
+            if (code == null || SharedListInvites.tokenFrom(code) == null) {
               continue;
+            }
             _found = true;
             Navigator.pop(context, code);
             break;

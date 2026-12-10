@@ -140,17 +140,6 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
           ),
         ),
         actions: [
-          if (widget.openSharing != null)
-            IconButton(
-              icon: const Icon(Icons.share),
-              tooltip: strings.listSharing,
-              onPressed: _saving || items == null
-                  ? null
-                  : () => widget.openSharing!(
-                      context,
-                      _lists.singleWhere((list) => list.uuid == _listId),
-                    ),
-            ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: Text(strings.cancel),
@@ -614,6 +603,17 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                 ),
               ),
         actions: [
+          if (widget.openSharing != null)
+            IconButton(
+              icon: const Icon(Icons.share),
+              tooltip: strings.listSharing,
+              onPressed: _saving || items == null
+                  ? null
+                  : () => widget.openSharing!(
+                      context,
+                      _lists.singleWhere((list) => list.uuid == _listId),
+                    ),
+            ),
           if (useIconActions)
             IconButton(
               onPressed: createList,

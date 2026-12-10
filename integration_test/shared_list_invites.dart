@@ -70,8 +70,9 @@ class SharedListInvites {
 
   Future<({String title, List<ShoppingItem> items})> join(String input) async {
     final token = tokenFrom(input);
-    if (token == null)
+    if (token == null) {
       throw const FormatException('Invalid K.E.K.S. invitation');
+    }
     final inviteRef = firestore.collection('testInvites').doc(token);
     final listId = await firestore.runTransaction((txn) async {
       final invite = (await txn.get(inviteRef)).data();
