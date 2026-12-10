@@ -10,7 +10,7 @@
   <a href="#contributing">Contributing</a>
 </p>
 
-> **Early development:** K.E.K.S. is currently a project in early development. Experimental alpha builds are distributed through [GitHub Releases](https://github.com/DickHorner/KEKS/releases) once signing is configured. The features below describe what we are building, not what has already shipped.
+> **Early development:** K.E.K.S. is currently a project in early development. Experimental alpha builds are distributed through [GitHub Releases](https://github.com/DickHorner/KEKS/releases). The features below describe what we are building, not what has already shipped.
 
 ## The idea
 
