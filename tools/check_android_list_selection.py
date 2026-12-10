@@ -100,7 +100,7 @@ def main():
     launch()
     find(DEFAULT_LIST)
     tap("New list")
-    find("List name")
+    find("Create")  # The list-name field already has autofocus.
     adb("shell", "input", "text", OTHER_LIST)
     tap("Create")
     tap(OTHER_LIST)
