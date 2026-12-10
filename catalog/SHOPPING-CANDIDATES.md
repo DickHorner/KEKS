@@ -47,7 +47,7 @@ Refinements use the same row shape as the generated candidates. Every
 raw source reference must exist in the consolidated rows or pinned taxonomy.
 An authored variant uses `shopify:<pinned-id>#<stable-ascii-slug>` as its
 single reference. The base ID must occur in the pinned taxonomy; the
-suffix and localized names describe a KEKS-authored narrower concept,
+suffix and localized names describe a K.E.K.S.-authored narrower concept,
 not a new Shopify record or a source-provided translation. Multiple
 variants may share a parent, but their IDs must be unique. They cannot
 replace or split the original consolidated source row. No runtime schema

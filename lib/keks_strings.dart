@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'shopping_catalog.dart';
+import 'shopping_list_store.dart';
+
 /// App-specific text. Material widgets use their upstream locale delegates.
 class KeksStrings {
   const KeksStrings._(this._de);
@@ -8,6 +11,42 @@ class KeksStrings {
 
   static KeksStrings of(BuildContext context) =>
       KeksStrings._(Localizations.localeOf(context).languageCode == 'de');
+
+  String get startTrip => _de ? 'Jetzt einkaufen' : 'Start shopping';
+  String get chooseTripList => _de ? 'Welche Liste möchtest Du einkaufen?' : 'Which list are you shopping for?';
+  String get tripHistory => _de ? 'Einkaufshistorie' : 'Shopping trips';
+  String get noTrips => _de ? 'Noch keine abgeschlossenen Einkäufe.' : 'No completed trips yet.';
+  String get noTripEntries => _de ? 'Keine Artikel bearbeitet.' : 'No items processed.';
+  String get tripDone => _de ? 'Für diesen Einkauf ist alles bearbeitet.' : 'You’ve worked through this trip.';
+  String get finishTrip => _de ? 'Einkauf abschließen' : 'Finish shopping';
+  String get finishEarly => _de ? 'Offene Artikel bleiben auf der Einkaufsliste.' : 'Remaining items stay on your shopping list.';
+  String get undo => _de ? 'Rückgängig' : 'Undo';
+  String get tripSaveFailed => _de ? 'Änderung nicht gespeichert.' : 'Change could not be saved.';
+
+  String outcome(ShoppingOutcome outcome) => switch (outcome) {
+    ShoppingOutcome.bought => _de ? 'Gekauft' : 'Bought',
+    ShoppingOutcome.notFound => _de ? 'Nicht gefunden' : 'Not found',
+    ShoppingOutcome.soldOut => _de ? 'Ausverkauft' : 'Sold out',
+  };
+
+  String tripDate(BuildContext context, DateTime date) {
+    final material = MaterialLocalizations.of(context);
+    return '${material.formatShortDate(date)} · ${material.formatTimeOfDay(
+      TimeOfDay.fromDateTime(date),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    )}';
+  }
+
+  String itemName(ShoppingItem item, ShoppingCatalog? catalog) {
+    final plural = germanItemPlural(item.unit, item.quantity);
+    if (plural == null) return item.name;
+    return catalog?.germanName(item.name, plural: plural) ?? item.name;
+  }
+
+  String amountText(ShoppingItem item) => [
+    ?item.quantity?.toString(),
+    if (item.unit.isNotEmpty) amountUnit(item.unit, item.quantity),
+  ].join(' ');
 
   String get shoppingList => _de ? 'Einkaufsliste' : 'Shopping list';
   String get newList => _de ? 'Neue Liste' : 'New list';

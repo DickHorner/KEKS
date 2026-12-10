@@ -10,6 +10,86 @@ class TestStore implements ShoppingListStore {
   bool failWrites = false;
   String? failLoadFor;
 
+  String? selection;
+  final trips = <({String listId, ShoppingTrip trip, List<TripEntry> entries})>[];
+
+  @override
+  Future<String?> selectedListId() async => selection;
+
+  @override
+  Future<List<ShoppingItem>> selectList(String listId) async {
+    final items = await loadItems(listId);
+    if (failWrites) throw StateError('Write failed');
+    selection = listId;
+    return items;
+  }
+
+  ActiveTrip _tripView(int id) {
+    final trip = trips[id];
+    return (
+      trip: trip.trip,
+      pending: itemsByList[trip.listId]!.where((item) =>
+        item.status == ShoppingItemStatus.visible &&
+        trip.entries.every((entry) => entry.item.name != item.name),
+      ).toList(),
+      canUndo: trip.entries.isNotEmpty,
+    );
+  }
+
+  @override
+  Future<ActiveTrip> startTrip(String listId) async {
+    final active = trips.where((trip) =>
+      trip.listId == listId && trip.trip.finishedAt == null).singleOrNull;
+    final id = active?.trip.id ?? trips.length;
+    if (active == null) {
+      trips.add((listId: listId, trip: (id: id, startedAt: DateTime(2026, 12, 3), finishedAt: null), entries: []));
+    }
+    selection = listId;
+    return _tripView(id);
+  }
+
+  @override
+  Future<ActiveTrip> recordOutcome(int tripId, String name, ShoppingOutcome outcome) async {
+    if (failWrites) throw StateError('Write failed');
+    final trip = trips[tripId];
+    final item = itemsByList[trip.listId]!.singleWhere((item) => item.name == name);
+    if (outcome == ShoppingOutcome.bought) {
+      await setStatus(trip.listId, name, ShoppingItemStatus.confirmed);
+    }
+    trip.entries.add((item: item, outcome: outcome));
+    return _tripView(tripId);
+  }
+
+  @override
+  Future<ActiveTrip> undoOutcome(int tripId) async {
+    final trip = trips[tripId];
+    final entry = trip.entries.last;
+    if (entry.outcome == ShoppingOutcome.bought) {
+      await setStatus(trip.listId, entry.item.name, ShoppingItemStatus.visible);
+    }
+    trip.entries.removeLast();
+    return _tripView(tripId);
+  }
+
+  @override
+  Future<void> finishTrip(int tripId) async {
+    if (failWrites) throw StateError('Write failed');
+    final trip = trips[tripId];
+    trips[tripId] = (listId: trip.listId,
+      trip: (id: tripId, startedAt: trip.trip.startedAt, finishedAt: DateTime(2026, 12, 3, 10)),
+      entries: trip.entries,
+    );
+  }
+
+  @override
+  Future<List<ShoppingTrip>> tripHistory(String listId) async => [
+    for (final trip in trips)
+      if (trip.listId == listId && trip.trip.finishedAt != null) trip.trip,
+  ];
+
+  @override
+  Future<List<TripEntry>> tripEntries(int tripId) async => List.of(trips[tripId].entries);
+
   @override
   Future<List<ShoppingList>> loadLists() async => List.of(lists);
 
@@ -19,6 +99,7 @@ class TestStore implements ShoppingListStore {
     final list = (uuid: 'list-${lists.length}', title: title.trim());
     lists.add(list);
     itemsByList[list.uuid] = [];
+    selection = list.uuid;
     return list;
   }
 
@@ -291,6 +372,30 @@ void main() {
     expect(find.byType(CheckboxListTile), findsNothing);
   });
 
+  testWidgets('Keeps shopping actions reachable on a narrow display with large text', (tester) async {
+    tester.view.physicalSize = const Size(240, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.binding.platformDispatcher.localesTestValue = const [Locale('de')];
+    tester.binding.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    addTearDown(tester.binding.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(DropdownButton<String>).hitTestable(), findsOneWidget);
+    expect(find.byTooltip('Neue Liste').hitTestable(), findsOneWidget);
+    expect(find.byTooltip('Hinzufügen').hitTestable(), findsOneWidget);
+    final menu = find.byType(PopupMenuButton<bool>);
+    expect(menu.hitTestable(), findsOneWidget);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    expect(find.text('Jetzt einkaufen').hitTestable(), findsOneWidget);
+    expect(find.text('Einkaufshistorie').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('Creates and switches between independent lists', (tester) async {
     store.items.add((name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 1, unit: '', department: null, note: ''));
     await tester.pumpWidget(KeksApp(store: store));
@@ -332,8 +437,82 @@ void main() {
     expect(store.itemsByList[store.lists.last.uuid]!.single.name, 'Screws');
   });
 
+  testWidgets('Restores the last selected list and falls back for a missing ID', (tester) async {
+    final other = await store.createList('Hardware');
+    store.selection = 'removed';
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    expect(find.text('Shopping list'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hardware').last);
+    await tester.pumpAndSettle();
+    expect(store.selection, other.uuid);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    expect(find.text('Hardware'), findsOneWidget);
+  });
+
+  testWidgets('Shops from the menu, retries a write and opens dated outcomes', (tester) async {
+    store.items.addAll([
+      (name: 'Milk', status: ShoppingItemStatus.visible, quantity: 2, unit: 'bottle', department: 'dairy', note: 'Whole'),
+      (name: 'Rice', status: ShoppingItemStatus.visible, quantity: null, unit: '', department: 'produce', note: ''),
+    ]);
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+
+    Future<void> menu(String name) async {
+      await tester.tap(find.byType(PopupMenuButton<bool>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+    }
+
+    Finder action(String name, String outcome) => find.descendant(
+      of: find.byKey(ValueKey(name)), matching: find.byTooltip(outcome),
+    );
+
+    await menu('Start shopping');
+    await tester.tap(find.widgetWithText(ListTile, 'Shopping list'));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Rice')).dy, lessThan(tester.getTopLeft(find.text('Milk')).dy));
+    expect(find.text('2 bottles · Whole'), findsOneWidget);
+
+    store.failWrites = true;
+    await tester.tap(action('Rice', 'Not found'));
+    await tester.pumpAndSettle();
+    expect(find.text('Change could not be saved.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('Rice')), findsOneWidget);
+    store.failWrites = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('Rice')), findsNothing);
+
+    await tester.tap(action('Milk', 'Bought'));
+    await tester.pumpAndSettle();
+    expect(find.text('You’ve worked through this trip.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('Milk')), findsOneWidget);
+    await tester.tap(action('Milk', 'Sold out'));
+    await tester.pumpAndSettle();
+    expect(find.text('You’ve worked through this trip.'), findsOneWidget);
+    await tester.tap(find.text('Finish shopping'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(CheckboxListTile, 'Milk'), findsOneWidget);
+
+    await menu('Shopping trips');
+    await tester.tap(find.byType(ListTile));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'Sold out'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Not found'), findsOneWidget);
+  });
+
   testWidgets('Failed list switch keeps current items and write target', (tester) async {
     final other = await store.createList('Hardware');
+    store.selection = null;
     store.failLoadFor = other.uuid;
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
@@ -367,6 +546,7 @@ void main() {
       (name: 'Bread', status: ShoppingItemStatus.visible, quantity: 1, unit: '', department: null, note: ''),
     ]);
     final other = await store.createList('Hardware');
+    store.selection = null;
     store.itemsByList[other.uuid]!.add(
       (name: 'Mineral water', status: ShoppingItemStatus.hidden, quantity: 1, unit: '', department: null, note: ''),
     );

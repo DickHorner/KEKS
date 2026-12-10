@@ -6,7 +6,7 @@ These are **development candidates, not a finished runtime catalog**.
 
 The pinned bilingual Shopify projection and MIT notice remain unchanged.
 [shopping-families.json](shopping-families.json) is independently authored
-KEKS mapping data: 309 selected taxonomy subtree rules and 21 ordered
+K.E.K.S. mapping data: 309 selected taxonomy subtree rules and 21 ordered
 purchase-unit profiles. The most specific matching ancestor determines
 department and profile. Explicit subtree exclusions win. Broad compound
 headings, generic accessories and prescription labels are filtered;

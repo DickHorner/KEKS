@@ -1,6 +1,6 @@
 # Shopify source vocabulary
 
-This is a development-time reference, **not the finished KEKS shopping
+This is a development-time reference, **not the finished K.E.K.S. shopping
 catalog**. It is not registered as a Flutter asset in this slice.
 
 Source: [Shopify Standard Product Taxonomy v2026-11](https://github.com/Shopify/product-taxonomy/tree/0b9ed7a4bdd4325aa7761c54ca25955fa70fc9db),

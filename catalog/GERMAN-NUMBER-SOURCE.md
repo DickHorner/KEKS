@@ -8,7 +8,7 @@ The generated forms retain the upstream [CC BY-SA 4.0 license](GERMAN-NUMBER-LIC
 Each dictionary entry can be traced to its lemma on German Wiktionary,
 which links the entry history and author attribution.
 
-KEKS extracts singular and plural forms and applies them to existing catalog
+K.E.K.S. extracts singular and plural forms and applies them to existing catalog
 aliases. The generator processes the entire catalog and skips ambiguous
 forms, shopping-specific mass nouns and labels whose modifiers it cannot
 safely inflect. The source text is the fallback. No remote lookup or new
