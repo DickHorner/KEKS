@@ -34,8 +34,9 @@ scaffold and lockfile did not change, and uploads a debug APK on success.
 Flutter manages ignored local build files, including its Gradle wrapper
 bootstrap files. Do not regenerate the project in routine CI.
 The generated template uses debug signing for test artifacts. The separate
-main-only alpha job re-signs the optimized ARM64 APK using a persistent key;
-see [alpha release setup](alpha-releases.md). Stable production distribution
+manually requested, main-only alpha job re-signs the optimized ARM64 APK
+using a persistent key and publishes it with user-facing release notes;
+see [alpha release setup](alpha-releases.md). Automatic CI runs do not publish. Stable production distribution
 is not configured.
 
 The app uses the standalone material_ui package.

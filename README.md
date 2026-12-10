@@ -57,7 +57,7 @@ K.E.K.S. is being developed in small, testable steps.
 - [ ] Implement invitation links and shared-list management.
 - [ ] Prepare a first installable release.
 
-CI builds debug and optimized ARM64 APKs. See [the build instructions](docs/bootstrap.md) and [alpha release / Obtainium setup](docs/alpha-releases.md). No stable release is available yet.
+CI builds debug and optimized ARM64 test APKs. User-facing alpha releases are published only by an explicit maintainer workflow run on main with release notes. See [the build instructions](docs/bootstrap.md) and [alpha release / Obtainium setup](docs/alpha-releases.md). No stable release is available yet.
 
 ## Under the hood
 

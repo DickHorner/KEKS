@@ -2,6 +2,12 @@ name: Flutter
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_notes:
+        description: 'Publish an alpha with these release notes (empty = CI only)'
+        required: false
+        type: string
+        default: ''
   push:
     branches: [main]
 permissions:
@@ -110,7 +116,7 @@ jobs:
           if-no-files-found: error
   alpha:
     needs: android
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.KEKS_ALPHA_CERT_SHA256 != ''
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.release_notes != '' && vars.KEKS_ALPHA_CERT_SHA256 != ''
     runs-on: ubuntu-latest
     concurrency:
       group: keks-alpha-publication
@@ -123,8 +129,13 @@ jobs:
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
         shell: bash
         run: |
+          if [[ ! "$RELEASE_NOTES" =~ [^[:space:]] ]]; then
+            echo "Release notes must describe a user-relevant change."
+            exit 1
+          fi
           if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
             echo "Skipping an obsolete main commit."
             exit 0
@@ -170,6 +181,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.android.outputs.alpha_version }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
         shell: bash
         run: |
           if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
@@ -184,4 +196,4 @@ jobs:
           gh release create "v$VERSION" "$RUNNER_TEMP/keks-alpha/keks-arm64.apk" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "KEKS $VERSION" --prerelease --latest=false \
-            --notes "Automated ARM64 alpha build from commit $GITHUB_SHA. Early development; not a stable release."
+            --notes "$RELEASE_NOTES"$'\n\n'"ARM64 alpha build from commit $GITHUB_SHA. Early development; not a stable release."
