@@ -520,6 +520,10 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     final strings = KeksStrings.of(context);
     final theme = Theme.of(context);
     final items = _items;
+    final useIconActions =
+        MediaQuery.sizeOf(context).width <
+        20 * MediaQuery.textScalerOf(context).scale(14);
+    final createList = _saving || items == null ? null : _createList;
     final pending = items
         ?.where((item) => item.status == ShoppingItemStatus.visible)
         .toList() ?? <ShoppingItem>[];
@@ -527,6 +531,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         ?.where((item) => item.status == ShoppingItemStatus.confirmed)
         .toList() ?? <ShoppingItem>[];
     final query = ShoppingCatalog.normalizeName(_controller.text);
+    final addItem = _saving || query.isEmpty
+        ? null
+        : () => _addItem(_controller.text);
     final suggestions = items == null || (!_inputFocus.hasFocus && query.isEmpty)
         ? <ShoppingItem>[]
         : (items
@@ -592,10 +599,14 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                 ),
               ),
         actions: [
-          TextButton(
-            onPressed: _saving || items == null ? null : _createList,
-            child: Text(strings.newList),
-          ),
+          if (useIconActions)
+            IconButton(
+              onPressed: createList,
+              tooltip: strings.newList,
+              icon: const Icon(Icons.playlist_add),
+            )
+          else
+            TextButton(onPressed: createList, child: Text(strings.newList)),
           PopupMenuButton<bool>(
             enabled: !_saving && items != null,
             onSelected: (start) {
@@ -814,16 +825,21 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(64, 48),
-                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                          if (useIconActions)
+                            IconButton.filled(
+                              onPressed: addItem,
+                              tooltip: strings.add,
+                              icon: const Icon(Icons.add),
+                            )
+                          else
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(64, 48),
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                              ),
+                              onPressed: addItem,
+                              child: Text(strings.add),
                             ),
-                            onPressed: _saving || query.isEmpty
-                                ? null
-                                : () => _addItem(_controller.text),
-                            child: Text(strings.add),
-                          ),
                         ],
                       ),
                     ),

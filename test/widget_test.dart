@@ -372,6 +372,30 @@ void main() {
     expect(find.byType(CheckboxListTile), findsNothing);
   });
 
+  testWidgets('Keeps shopping actions reachable on a narrow display with large text', (tester) async {
+    tester.view.physicalSize = const Size(240, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.binding.platformDispatcher.localesTestValue = const [Locale('de')];
+    tester.binding.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    addTearDown(tester.binding.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(DropdownButton<String>).hitTestable(), findsOneWidget);
+    expect(find.byTooltip('Neue Liste').hitTestable(), findsOneWidget);
+    expect(find.byTooltip('Hinzufügen').hitTestable(), findsOneWidget);
+    final menu = find.byType(PopupMenuButton<bool>);
+    expect(menu.hitTestable(), findsOneWidget);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    expect(find.text('Jetzt einkaufen').hitTestable(), findsOneWidget);
+    expect(find.text('Einkaufshistorie').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('Creates and switches between independent lists', (tester) async {
     store.items.add((name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 1, unit: '', department: null, note: ''));
     await tester.pumpWidget(KeksApp(store: store));
