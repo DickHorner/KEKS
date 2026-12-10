@@ -6,6 +6,11 @@ import 'shopping_catalog.dart';
 enum ShoppingItemStatus { visible, confirmed, hidden }
 
 typedef ShoppingList = ({String uuid, String title});
+typedef SharedListReference = ({
+  String localId,
+  String remoteId,
+  String accountUid,
+});
 
 typedef ShoppingItem = ({
   String name,
@@ -62,7 +67,7 @@ class LocalShoppingListStore implements ShoppingListStore {
   late final Future<Database> _database = _factory.openDatabase(
     _path,
     options: OpenDatabaseOptions(
-      version: 6,
+      version: 7,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await db.execute('''
@@ -90,6 +95,7 @@ class LocalShoppingListStore implements ShoppingListStore {
           )
         ''');
         await _createTripTables(db);
+        await _createSharedListTable(db);
         await db.insert('shopping_lists', {
           'uuid': Uuid().v4(),
           'title': 'Shopping list',
@@ -113,9 +119,19 @@ class LocalShoppingListStore implements ShoppingListStore {
           await db.execute("ALTER TABLE shopping_items ADD COLUMN note TEXT NOT NULL DEFAULT ''");
         }
         if (oldVersion < 6) await _createTripTables(db);
+        if (oldVersion < 7) await _createSharedListTable(db);
       },
     ),
   );
+
+  static Future<void> _createSharedListTable(Database db) => db.execute('''
+    CREATE TABLE shopping_shared_lists (
+      list_uuid TEXT NOT NULL PRIMARY KEY REFERENCES shopping_lists(uuid)
+        ON DELETE CASCADE,
+      remote_id TEXT NOT NULL UNIQUE CHECK(length(trim(remote_id)) > 0),
+      account_uid TEXT NOT NULL CHECK(length(trim(account_uid)) > 0)
+    )
+  ''');
 
   static Future<void> _createTripTables(Database db) async {
     await db.execute("""
@@ -190,6 +206,92 @@ class LocalShoppingListStore implements ShoppingListStore {
       for (final row in rows)
         (uuid: row['uuid'] as String, title: row['title'] as String),
     ];
+  }
+
+  Future<List<SharedListReference>> loadSharedListReferences() async {
+    final db = await _database;
+    final rows = await db.query('shopping_shared_lists');
+    return [
+      for (final row in rows)
+        (
+          localId: row['list_uuid'] as String,
+          remoteId: row['remote_id'] as String,
+          accountUid: row['account_uid'] as String,
+        ),
+    ];
+  }
+
+  /// Register an already server-confirmed share or join. Only the identity
+  /// mapping is persisted; Firestore supplies the shared article snapshots.
+  /// The calling sharing backend must route this ID exclusively to Firestore.
+  Future<ShoppingList> rememberSharedList({
+    required String remoteId,
+    required String accountUid,
+    required String title,
+    String? localId,
+  }) async {
+    title = title.trim();
+    if (remoteId.trim().isEmpty || remoteId.contains('/') ||
+        accountUid.trim().isEmpty || accountUid.contains('/') ||
+        title.isEmpty ||
+        (localId != null && remoteId != '${accountUid}_$localId')) {
+      throw ArgumentError('Invalid shared list identity');
+    }
+    final db = await _database;
+    return db.transaction((txn) async {
+      final refs = await txn.query('shopping_shared_lists',
+        where: 'remote_id = ?', whereArgs: [remoteId]);
+      final existing = refs.singleOrNull;
+      if (existing != null) {
+        if (existing['account_uid'] != accountUid ||
+            (localId != null && existing['list_uuid'] != localId)) {
+          throw StateError('Shared list belongs to a different identity');
+        }
+        final rows = await txn.query('shopping_lists',
+          where: 'uuid = ?', whereArgs: [existing['list_uuid']]);
+        final row = rows.single;
+        return (uuid: row['uuid'] as String, title: row['title'] as String);
+      }
+
+      final id = localId ?? const Uuid().v4();
+      if (localId != null) {
+        final attached = await txn.query('shopping_shared_lists',
+          columns: ['list_uuid'], where: 'list_uuid = ?', whereArgs: [id]);
+        if (attached.isNotEmpty) throw StateError('Shopping list already shared');
+        final rows = await txn.query('shopping_lists',
+          where: 'uuid = ?', whereArgs: [id]);
+        if (rows.isEmpty) throw StateError('Shopping list not found');
+        final active = await txn.query('shopping_trips', columns: ['id'],
+          where: 'list_uuid = ? AND finished_at IS NULL', whereArgs: [id],
+          limit: 1);
+        if (active.isNotEmpty) throw StateError('Finish the active trip before sharing');
+        // Keep the original local title, rows and trip history intact.
+        title = rows.single['title'] as String;
+      } else {
+        await txn.insert('shopping_lists', {
+          'uuid': id,
+          'title': title,
+          'timestamp': DateTime.now().millisecondsSinceEpoch,
+        });
+      }
+      await txn.insert('shopping_shared_lists', {
+        'list_uuid': id,
+        'remote_id': remoteId,
+        'account_uid': accountUid,
+      });
+      return (uuid: id, title: title);
+    });
+  }
+
+  /// Persist selection without consulting the archived local item rows.
+  Future<void> selectSharedList(String listId) async {
+    final db = await _database;
+    await db.transaction((txn) async {
+      final refs = await txn.query('shopping_shared_lists',
+        columns: ['list_uuid'], where: 'list_uuid = ?', whereArgs: [listId]);
+      if (refs.isEmpty) throw StateError('Shared list not found');
+      await _saveSelection(txn, listId);
+    });
   }
 
   @override

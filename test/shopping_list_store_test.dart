@@ -79,6 +79,122 @@ void main() {
     ]);
   });
 
+  test('Migrates v6 and remembers shared identities without copying items', () async {
+    final directory = await Directory.systemTemp.createTemp('keks_sharing_');
+    addTearDown(() => directory.delete(recursive: true));
+    final path = directory.uri.resolve('keks.db').toFilePath();
+    final first = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(first.close);
+    final owner = (await first.loadLists()).single;
+    await first.addItem(owner.uuid, 'Milk');
+    await first.setQuantity(owner.uuid, 'Milk', 2, 'l', note: 'Original');
+    final privateList = await first.createList('Private');
+    final privateItem = await first.addItem(privateList.uuid, 'Bread');
+    final trip = await first.startTrip(owner.uuid);
+    await first.recordOutcome(trip.trip.id, 'Milk', ShoppingOutcome.bought);
+    await first.finishTrip(trip.trip.id);
+    await first.selectList(privateList.uuid);
+    final originalItems = await first.loadItems(owner.uuid);
+    final originalTrips = await first.tripHistory(owner.uuid);
+    final originalEntries = await first.tripEntries(trip.trip.id);
+    await first.close();
+
+    // v7 adds only the reference table. Recreate the exact v6 schema and
+    // verify the migration leaves all prior tables and data unchanged.
+    final legacy = await databaseFactoryFfi.openDatabase(path);
+    await legacy.execute('DROP TABLE shopping_shared_lists');
+    await legacy.setVersion(6);
+    final tables = [
+      'shopping_lists', 'shopping_items', 'shopping_selection',
+      'shopping_trips', 'shopping_trip_entries',
+    ];
+    final before = {for (final table in tables) table: await legacy.query(table)};
+    await legacy.close();
+
+    final store = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(store.close);
+    expect(await store.loadSharedListReferences(), isEmpty);
+    final migrated = await databaseFactoryFfi.openDatabase(path);
+    expect(await migrated.getVersion(), 7);
+    for (final table in tables) {
+      expect(await migrated.query(table), before[table], reason: table);
+    }
+    final remoteId = 'owner_${owner.uuid}';
+    final ref = await store.rememberSharedList(
+      localId: owner.uuid, remoteId: remoteId, accountUid: 'owner',
+      title: 'Do not replace local title',
+    );
+    expect(ref, owner);
+    expect(await store.rememberSharedList(
+      localId: owner.uuid, remoteId: remoteId, accountUid: 'owner',
+      title: owner.title,
+    ), owner);
+    final guest = await store.rememberSharedList(
+      remoteId: 'other_123', accountUid: 'owner', title: ' Shared ',
+    );
+    expect(guest.title, 'Shared');
+    expect(await store.rememberSharedList(
+      remoteId: 'other_123', accountUid: 'owner', title: 'Shared',
+    ), guest);
+    await expectLater(store.rememberSharedList(
+      remoteId: 'other_123', accountUid: 'wrong', title: 'Shared',
+    ), throwsStateError);
+    await expectLater(store.rememberSharedList(
+      localId: privateList.uuid, remoteId: remoteId, accountUid: 'owner',
+      title: privateList.title,
+    ), throwsArgumentError);
+    await expectLater(store.rememberSharedList(
+      localId: owner.uuid, remoteId: 'other_account_${owner.uuid}',
+      accountUid: 'other_account', title: owner.title,
+    ), throwsStateError);
+    await expectLater(store.rememberSharedList(
+      localId: 'missing', remoteId: 'owner_missing',
+      accountUid: 'owner', title: 'Missing',
+    ), throwsStateError);
+    await expectLater(store.selectSharedList(privateList.uuid), throwsStateError);
+    expect(await store.selectedListId(), privateList.uuid);
+    await store.selectSharedList(guest.uuid);
+    expect(await store.loadLists(), [owner, privateList, guest]);
+    expect(await store.loadItems(guest.uuid), isEmpty);
+    expect(await store.loadItems(owner.uuid), originalItems);
+    expect(await store.tripHistory(owner.uuid), originalTrips);
+    expect(await store.tripEntries(trip.trip.id), originalEntries);
+    expect(await store.loadItems(privateList.uuid), [privateItem]);
+    await store.close();
+
+    final reopened = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(reopened.close);
+    expect(await reopened.selectedListId(), guest.uuid);
+    expect(await reopened.loadLists(), [owner, privateList, guest]);
+    expect(await reopened.loadSharedListReferences(), unorderedEquals([
+      (localId: owner.uuid, remoteId: remoteId, accountUid: 'owner'),
+      (localId: guest.uuid, remoteId: 'other_123', accountUid: 'owner'),
+    ]));
+    expect(await reopened.loadItems(owner.uuid), originalItems);
+    expect(await reopened.loadItems(privateList.uuid), [privateItem]);
+    expect(await reopened.loadItems(guest.uuid), isEmpty);
+  });
+
+  test('Rejects an owned-list binding while a local trip is active', () async {
+    final store = LocalShoppingListStore(databaseFactoryFfi, inMemoryDatabasePath);
+    addTearDown(store.close);
+    final list = (await store.loadLists()).single;
+    final item = await store.addItem(list.uuid, 'Eggs');
+    final active = await store.startTrip(list.uuid);
+    await expectLater(store.rememberSharedList(
+      remoteId: 'owner_${list.uuid}', accountUid: 'owner',
+      localId: list.uuid, title: list.title,
+    ), throwsStateError);
+    expect(await store.loadSharedListReferences(), isEmpty);
+    expect(await store.loadLists(), [list]);
+    expect(await store.loadItems(list.uuid), [item]);
+    await store.finishTrip(active.trip.id);
+    expect(await store.rememberSharedList(
+      remoteId: 'owner_${list.uuid}', accountUid: 'owner',
+      localId: list.uuid, title: list.title,
+    ), list);
+  });
+
   test('Persists department corrections through cleanup and reopen', () async {
     final directory = await Directory.systemTemp.createTemp('keks_department_');
     addTearDown(() => directory.delete(recursive: true));
@@ -304,7 +420,8 @@ void main() {
       ]);
       expect(await store.loadItems('second-list'), [secondRice]);
       final migrated = await databaseFactoryFfi.openDatabase(path);
-      expect(await migrated.getVersion(), 6);
+      expect(await migrated.getVersion(), 7);
+      expect(await store.loadSharedListReferences(), isEmpty);
       expect(await migrated.query('shopping_lists', orderBy: 'rowid'), [
         listRow,
         secondListRow,
