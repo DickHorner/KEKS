@@ -87,13 +87,18 @@ def leave_with_back():
 def swipe_from_recents():
     if not app_in_recents():
         raise AssertionError("K.E.K.S. was missing from Recents before the swipe")
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    wait_for("Home did not leave K.E.K.S.", lambda: not app_in_foreground())
     adb("shell", "input", "keyevent", "KEYCODE_APP_SWITCH")
-    wait_for("Overview did not leave K.E.K.S.", lambda: not app_in_foreground())
     adb("shell", "uiautomator", "dump", DUMP)
     width, height = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
     x = str(width // 2)
     adb("shell", "input", "swipe", x, str(height // 2), x, str(height // 8), "300")
-    wait_for("Swipe did not remove K.E.K.S. from Recents", lambda: not app_in_recents())
+    try:
+        wait_for("Swipe did not remove K.E.K.S. from Recents", lambda: not app_in_recents())
+    except AssertionError:
+        print(adb("shell", "cat", DUMP), flush=True)
+        raise
 
 
 def main():
@@ -109,6 +114,12 @@ def main():
     tap(OTHER_LIST)
     find(OTHER_LIST)
 
+    for restart in range(1, 4):
+        adb("shell", "am", "force-stop", PACKAGE)
+        launch()
+        find(OTHER_LIST)
+        print(f"Android cold launch {restart}: restored {OTHER_LIST}", flush=True)
+
     for action, description in (
         (leave_with_back, "Back to launcher"),
         (swipe_from_recents, "Removed from Recents"),
@@ -120,12 +131,6 @@ def main():
         find(OTHER_LIST)
         after = adb("shell", "pidof", PACKAGE).strip()
         print(f"{description}: restored {OTHER_LIST} (process {after})", flush=True)
-
-    for restart in range(1, 4):
-        adb("shell", "am", "force-stop", PACKAGE)
-        launch()
-        find(OTHER_LIST)
-        print(f"Android cold launch {restart}: restored {OTHER_LIST}", flush=True)
 
 
 if __name__ == "__main__":
