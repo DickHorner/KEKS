@@ -53,5 +53,36 @@ Mit einem per ADB verbundenen Android-Gerät kann der Test über
 auf die lokalen Emulatoren zugreifen. Dann die Geräte-ID anpassen und
 `--dart-define=KEKS_FIREBASE_HOST=127.0.0.1` zum Flutter-Befehl hinzufügen.
 
-Die Testregeln gelten für `testLists`. Für Freigabelinks, die Übernahme
-bestehender Listen und eine Produktionsanbindung sind eigene Schritte nötig.
+Die Testregeln gelten für `testLists` und `testInvites`. Eine dauerhafte Übernahme
+bestehender Listen in die geteilte Bearbeitung und die Produktionsanbindung folgen separat.
+
+## Teilen und Beitreten im Debug-Build
+
+Die Entscheidung für K.E.K.S. ist eine zufällige Einmal-Einladung. Wer den
+Link kennt, kann ihn mit einer anonymen Firebase-Testidentität einlösen.
+Einladung und Mitgliedschaft werden in einer Transaktion verknüpft. Fremde
+Konten können Einladungen nicht auflisten oder sich direkt als Mitglieder
+eintragen. Der Eigentümer kann eine Einladung serverseitig löschen. Eine
+verbrauchte Einladung gewährt nach dem Entfernen der Mitgliedschaft keinen
+erneuten Zugriff.
+
+Das Demo verwendet eine eigene SQLite-Datei. Beim ersten Teilen werden die
+sichtbaren und abgehakten Artikel der ausgewählten Liste einschließlich
+Menge, Einheit, Bemerkung und Warengruppe exportiert. Die lokale Kaufhistorie
+bleibt lokal. Weitere Einladungen verwenden die bereits geteilte Liste.
+Der Beitritt zeigt den Inhalt schreibgeschützt an. Die Produktionseinrichtung,
+Android App Links und das Bearbeiten in der geteilten Ansicht folgen separat.
+
+```sh
+npx --yes firebase-tools@15.38.1 emulators:start \
+  --project demo-keks --config firebase/firebase.json --only auth,firestore
+flutter run --debug -d emulator-5554 -t integration_test/shared_list_demo.dart
+```
+
+Über das Teilen-Symbol im Kopf der App lässt sich die ausgewählte Liste im
+Debug-Demo freigeben. Der QR-Code und der kopierbare Link enthalten dieselbe
+Einladung. Auf dem zweiten Testgerät kann man sie einfügen oder über „Code
+scannen“ öffnen. Zum Scannen ist der Kamerazugriff erforderlich. Der Scanner
+`mobile_scanner` (BSD-3-Clause) und der QR-Renderer `pretty_qr_code` (MIT)
+sind Entwicklungsabhängigkeiten. Die Kamera wird erst in der Scanner-Ansicht
+gestartet.

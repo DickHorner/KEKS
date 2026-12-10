@@ -57,3 +57,4 @@ jobs:
           npx --yes firebase-tools@15.38.1 emulators:exec \
             --project demo-keks --config firebase/firebase.json --only auth,firestore \
             'python3 -B tools/check_shared_list_rules.py && flutter test --no-pub -d emulator-5554 integration_test/shared_list_emulator_test.dart'
+      - run: flutter build apk --debug --no-pub -t integration_test/shared_list_demo.dart
