@@ -1,0 +1,20 @@
+// Flutter's included Gradle build uses the Plugin Portal by default. Resolve
+// its Kotlin artifacts from Sonatype's other canonical Central endpoint first.
+def flutterRoot = System.getenv('FLUTTER_ROOT')
+if (flutterRoot) {
+    def flutterGradle = new File(flutterRoot, 'packages/flutter_tools/gradle').canonicalFile
+    gradle.settingsEvaluated { settings ->
+        if (settings.settingsDir.canonicalFile == flutterGradle) {
+            settings.pluginManagement.repositories {
+                maven {
+                    name = 'SonatypeCentralForFlutterKotlin'
+                    url = uri('https://repo1.maven.org/maven2')
+                    content {
+                        includeGroupByRegex('org[.]jetbrains[.]kotlin(x)?([.].*)?')
+                    }
+                }
+                gradlePluginPortal()
+            }
+        }
+    }
+}
