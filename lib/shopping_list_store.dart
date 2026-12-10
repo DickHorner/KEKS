@@ -16,8 +16,22 @@ typedef ShoppingItem = ({
   String note,
 });
 
+enum ShoppingOutcome { bought, notFound, soldOut }
+
+typedef ShoppingTrip = ({int id, DateTime startedAt, DateTime? finishedAt});
+
+typedef TripEntry = ({ShoppingItem item, ShoppingOutcome outcome});
+
+typedef ActiveTrip = ({
+  ShoppingTrip trip,
+  List<ShoppingItem> pending,
+  bool canUndo,
+});
+
 abstract interface class ShoppingListStore {
   Future<List<ShoppingList>> loadLists();
+  Future<String?> selectedListId();
+  Future<List<ShoppingItem>> selectList(String listId);
   Future<ShoppingList> createList(String title);
   Future<List<ShoppingItem>> loadItems(String listId);
   Future<ShoppingItem> addItem(String listId, String name, {String? department});
@@ -31,6 +45,12 @@ abstract interface class ShoppingListStore {
     String? note,
   });
   Future<void> clearConfirmed(String listId);
+  Future<ActiveTrip> startTrip(String listId);
+  Future<ActiveTrip> recordOutcome(int tripId, String name, ShoppingOutcome outcome);
+  Future<ActiveTrip> undoOutcome(int tripId);
+  Future<void> finishTrip(int tripId);
+  Future<List<ShoppingTrip>> tripHistory(String listId);
+  Future<List<TripEntry>> tripEntries(int tripId);
 }
 
 class LocalShoppingListStore implements ShoppingListStore {
@@ -42,7 +62,7 @@ class LocalShoppingListStore implements ShoppingListStore {
   late final Future<Database> _database = _factory.openDatabase(
     _path,
     options: OpenDatabaseOptions(
-      version: 5,
+      version: 6,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await db.execute('''
@@ -69,6 +89,7 @@ class LocalShoppingListStore implements ShoppingListStore {
             PRIMARY KEY (list_uuid, name)
           )
         ''');
+        await _createTripTables(db);
         await db.insert('shopping_lists', {
           'uuid': Uuid().v4(),
           'title': 'Shopping list',
@@ -91,9 +112,71 @@ class LocalShoppingListStore implements ShoppingListStore {
         if (oldVersion < 5) {
           await db.execute("ALTER TABLE shopping_items ADD COLUMN note TEXT NOT NULL DEFAULT ''");
         }
+        if (oldVersion < 6) await _createTripTables(db);
       },
     ),
   );
+
+  static Future<void> _createTripTables(Database db) async {
+    await db.execute("""
+      CREATE TABLE shopping_selection (
+        slot INTEGER PRIMARY KEY CHECK(slot = 1),
+        list_uuid TEXT NOT NULL REFERENCES shopping_lists(uuid) ON DELETE CASCADE
+      )
+    """);
+    await db.execute("""
+      CREATE TABLE shopping_trips (
+        id INTEGER PRIMARY KEY,
+        list_uuid TEXT NOT NULL REFERENCES shopping_lists(uuid) ON DELETE CASCADE,
+        started_at INTEGER NOT NULL,
+        finished_at INTEGER
+      )
+    """);
+    await db.execute("""
+      CREATE UNIQUE INDEX shopping_trips_active_list ON shopping_trips(list_uuid)
+      WHERE finished_at IS NULL
+    """);
+    await db.execute("""
+      CREATE INDEX shopping_trips_history ON shopping_trips(list_uuid, finished_at)
+    """);
+    await db.execute("""
+      CREATE TABLE shopping_trip_entries (
+        id INTEGER PRIMARY KEY,
+        trip_id INTEGER NOT NULL REFERENCES shopping_trips(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        quantity INTEGER,
+        unit TEXT NOT NULL,
+        department TEXT,
+        note TEXT NOT NULL,
+        outcome TEXT NOT NULL CHECK(outcome IN ('bought', 'notFound', 'soldOut')),
+        decided_at INTEGER NOT NULL,
+        previous_confirmed INTEGER,
+        UNIQUE (trip_id, name)
+      )
+    """);
+  }
+
+  @override
+  Future<String?> selectedListId() async {
+    final db = await _database;
+    final rows = await db.query('shopping_selection', columns: ['list_uuid']);
+    return rows.singleOrNull?['list_uuid'] as String?;
+  }
+
+  Future<void> _saveSelection(Transaction txn, String listId) async {
+    await txn.insert('shopping_selection', {'slot': 1, 'list_uuid': listId},
+      conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  @override
+  Future<List<ShoppingItem>> selectList(String listId) async {
+    final db = await _database;
+    return db.transaction((txn) async {
+      final items = await _loadItems(txn, listId);
+      await _saveSelection(txn, listId);
+      return items;
+    });
+  }
 
   @override
   Future<List<ShoppingList>> loadLists() async {
@@ -115,17 +198,22 @@ class LocalShoppingListStore implements ShoppingListStore {
     if (title.isEmpty) throw ArgumentError.value(title, 'title', 'Empty title');
     final db = await _database;
     final list = (uuid: Uuid().v4(), title: title);
-    await db.insert('shopping_lists', {
-      'uuid': list.uuid,
-      'title': list.title,
-      'timestamp': DateTime.now().millisecondsSinceEpoch,
+    await db.transaction((txn) async {
+      await txn.insert('shopping_lists', {
+        'uuid': list.uuid,
+        'title': list.title,
+        'timestamp': DateTime.now().millisecondsSinceEpoch,
+      });
+      await _saveSelection(txn, list.uuid);
     });
     return list;
   }
 
   @override
-  Future<List<ShoppingItem>> loadItems(String listId) async {
-    final db = await _database;
+  Future<List<ShoppingItem>> loadItems(String listId) async =>
+      _loadItems(await _database, listId);
+
+  Future<List<ShoppingItem>> _loadItems(DatabaseExecutor db, String listId) async {
     final rows = await db.query(
       'shopping_items',
       columns: ['name', 'status', 'quantity', 'quantity_set', 'unit', 'department', 'note'],
@@ -133,18 +221,17 @@ class LocalShoppingListStore implements ShoppingListStore {
       whereArgs: [listId],
       orderBy: 'rowid',
     );
-    return [
-      for (final row in rows)
-        (
-          name: row['name'] as String,
-          status: ShoppingItemStatus.values.byName(row['status'] as String),
-          quantity: row['quantity_set'] == 1 ? row['quantity'] as int : null,
-          unit: row['unit'] as String,
-          department: row['department'] as String?,
-          note: row['note'] as String,
-        ),
-    ];
+    return rows.map(_item).toList();
   }
+
+  ShoppingItem _item(Map<String, Object?> row) => (
+    name: row['name'] as String,
+    status: ShoppingItemStatus.values.byName(row['status'] as String),
+    quantity: row['quantity_set'] == 1 ? row['quantity'] as int : null,
+    unit: row['unit'] as String,
+    department: row['department'] as String?,
+    note: row['note'] as String,
+  );
 
   @override
   Future<ShoppingItem> addItem(String listId, String name, {String? department}) async {
@@ -254,6 +341,150 @@ class LocalShoppingListStore implements ShoppingListStore {
       where: 'list_uuid = ? AND status = ?',
       whereArgs: [listId, ShoppingItemStatus.confirmed.name],
     );
+  }
+
+  ShoppingTrip _trip(Map<String, Object?> row) {
+    final finished = row['finished_at'] as int?;
+    return (
+      id: row['id'] as int,
+      startedAt: DateTime.fromMillisecondsSinceEpoch(row['started_at'] as int),
+      finishedAt: finished == null ? null : DateTime.fromMillisecondsSinceEpoch(finished),
+    );
+  }
+
+  Future<Map<String, Object?>> _activeTrip(Transaction txn, int tripId) async {
+    final rows = await txn.query('shopping_trips',
+      where: 'id = ? AND finished_at IS NULL', whereArgs: [tripId]);
+    return rows.singleOrNull ?? (throw StateError('Shopping trip is closed or missing'));
+  }
+
+  Future<ActiveTrip> _tripView(Transaction txn, int tripId) async {
+    final trip = await _activeTrip(txn, tripId);
+    final items = await txn.rawQuery("""
+      SELECT item.* FROM shopping_items item
+      WHERE item.list_uuid = ? AND item.status = ?
+        AND NOT EXISTS (
+          SELECT 1 FROM shopping_trip_entries entry
+          WHERE entry.trip_id = ? AND entry.name = item.name
+        )
+      ORDER BY item.rowid
+    """, [trip['list_uuid'], ShoppingItemStatus.visible.name, tripId]);
+    final entries = await txn.query('shopping_trip_entries', columns: ['name'],
+      where: 'trip_id = ?', whereArgs: [tripId], limit: 1);
+    return (trip: _trip(trip), pending: items.map(_item).toList(), canUndo: entries.isNotEmpty);
+  }
+
+  @override
+  Future<ActiveTrip> startTrip(String listId) async {
+    final db = await _database;
+    return db.transaction((txn) async {
+      final active = await txn.query('shopping_trips', columns: ['id'],
+        where: 'list_uuid = ? AND finished_at IS NULL', whereArgs: [listId]);
+      final id = active.singleOrNull?['id'] as int? ?? await txn.insert('shopping_trips', {
+        'list_uuid': listId,
+        'started_at': DateTime.now().millisecondsSinceEpoch,
+      });
+      await _saveSelection(txn, listId);
+      return _tripView(txn, id);
+    });
+  }
+
+  @override
+  Future<ActiveTrip> recordOutcome(int tripId, String name, ShoppingOutcome outcome) async {
+    final db = await _database;
+    return db.transaction((txn) async {
+      final trip = await _activeTrip(txn, tripId);
+      final listId = trip['list_uuid'];
+      final entries = await txn.query('shopping_trip_entries', columns: ['name'],
+        where: 'trip_id = ? AND name = ?', whereArgs: [tripId, name]);
+      if (entries.isNotEmpty) return _tripView(txn, tripId);
+      final rows = await txn.query('shopping_items',
+        where: 'list_uuid = ? AND name = ? AND status = ?',
+        whereArgs: [listId, name, ShoppingItemStatus.visible.name]);
+      final row = rows.singleOrNull ?? (throw StateError('Shopping item is no longer pending'));
+      final item = _item(row);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await txn.insert('shopping_trip_entries', {
+        'trip_id': tripId,
+        'name': name,
+        'quantity': item.quantity,
+        'unit': item.unit,
+        'department': item.department,
+        'note': item.note,
+        'outcome': outcome.name,
+        'decided_at': now,
+        'previous_confirmed': row['last_confirmed'],
+      });
+      if (outcome == ShoppingOutcome.bought) {
+        await txn.update('shopping_items', {
+          'status': ShoppingItemStatus.confirmed.name,
+          'last_confirmed': now,
+          'timestamp': now,
+        }, where: 'list_uuid = ? AND name = ?', whereArgs: [listId, name]);
+      }
+      return _tripView(txn, tripId);
+    });
+  }
+
+  @override
+  Future<ActiveTrip> undoOutcome(int tripId) async {
+    final db = await _database;
+    return db.transaction((txn) async {
+      final trip = await _activeTrip(txn, tripId);
+      final entries = await txn.query('shopping_trip_entries',
+        where: 'trip_id = ?', whereArgs: [tripId], orderBy: 'id DESC', limit: 1);
+      final entry = entries.singleOrNull;
+      if (entry == null) return _tripView(txn, tripId);
+      if (entry['outcome'] == ShoppingOutcome.bought.name) {
+        // A subsequent confirmation in the planner represents a new decision.
+        await txn.update('shopping_items', {
+          'status': ShoppingItemStatus.visible.name,
+          'last_confirmed': entry['previous_confirmed'],
+          'timestamp': DateTime.now().millisecondsSinceEpoch,
+        }, where: 'list_uuid = ? AND name = ? AND last_confirmed = ?',
+          whereArgs: [trip['list_uuid'], entry['name'], entry['decided_at']]);
+      }
+      await txn.delete('shopping_trip_entries', where: 'trip_id = ? AND name = ?',
+        whereArgs: [tripId, entry['name']]);
+      return _tripView(txn, tripId);
+    });
+  }
+
+  @override
+  Future<void> finishTrip(int tripId) async {
+    final db = await _database;
+    await db.update('shopping_trips', {'finished_at': DateTime.now().millisecondsSinceEpoch},
+      where: 'id = ? AND finished_at IS NULL', whereArgs: [tripId]);
+  }
+
+  @override
+  Future<List<ShoppingTrip>> tripHistory(String listId) async {
+    final db = await _database;
+    final rows = await db.query('shopping_trips',
+      where: 'list_uuid = ? AND finished_at IS NOT NULL', whereArgs: [listId],
+      orderBy: 'finished_at DESC, id DESC');
+    return rows.map(_trip).toList();
+  }
+
+  @override
+  Future<List<TripEntry>> tripEntries(int tripId) async {
+    final db = await _database;
+    final rows = await db.query('shopping_trip_entries',
+      where: 'trip_id = ?', whereArgs: [tripId], orderBy: 'id');
+    return [
+      for (final row in rows)
+        (
+          item: (
+            name: row['name'] as String,
+            status: ShoppingItemStatus.visible,
+            quantity: row['quantity'] as int?,
+            unit: row['unit'] as String,
+            department: row['department'] as String?,
+            note: row['note'] as String,
+          ),
+          outcome: ShoppingOutcome.values.byName(row['outcome'] as String),
+        ),
+    ];
   }
 
   Future<void> close() async {

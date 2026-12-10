@@ -11,7 +11,7 @@ department, and has a useful suggested unit. Shopping remains offline and
 registration-free. The same list can be arranged for different stores.
 The user can correct any suggestion and shop without configuration.
 The bundled catalog must be broadly populated before the first release.
-KEKS is a general shopping list, not a food or recipe app. Food, household,
+K.E.K.S. is a general shopping list, not a food or recipe app. Food, household,
 personal care, baby, pet, office/school supplies, basic DIY/garden supplies
 and everyday non-food purchases are first-class catalog coverage. A grocery,
 drugstore, hardware-store or mixed list uses the same item-entry workflow.
@@ -96,7 +96,7 @@ the full product database or add a runtime service for this feature.
   and use hierarchy to disambiguate duplicate labels. No full attribute
   schema, product SKUs, manufacturer names, SDK or runtime API.
   The source classifies goods; it does not supply preferred purchase units
-  or physical store layouts. Map the useful concepts onto KEKS departments
+  or physical store layouts. Map the useful concepts onto K.E.K.S. departments
   and independently curated unit profiles. Enrich common singular/plural
   forms, colloquial aliases and food/non-food gaps from appropriately
   licensed sources. A user can still decide on the actual product in store.
@@ -242,7 +242,7 @@ retailer planogram. Expand the actual catalog from reviewed data sources,
 not merely these examples. Units listed in order: first suggested, then useful
 alternatives. A single row may cover several independently matched names.
 Translate labels for English in the runtime catalog. Department IDs and
-relative order are KEKS proposals.
+relative order are K.E.K.S. proposals.
 
 | Department (ID) | Product names / examples | Suggested units |
 | --- | --- | --- |
@@ -339,7 +339,7 @@ Do not claim an optimal physical path from category order alone.
 ### Learning from actual shopping
 
 KitchenOwl proves the feasibility of learning precedence from purchase
-sequences. For KEKS, use category-level observations initially, not a
+sequences. For K.E.K.S., use category-level observations initially, not a
 dense item-by-item matrix. Record only the order of local, deliberate
 check-offs in a store-specific shopping session; ignore remote check-offs,
 bulk operations, undone checks, and repeated appearances of the same

@@ -68,6 +68,38 @@ would delete local shopping lists; do not uninstall if you need that
 data without first arranging a backup. Once installed from the signed
 alpha channel, future alphas with the same certificate update in place.
 
+## Local shopping trip data
+
+Schema v6 records the last successfully selected list by UUID and adds local
+shopping trips. A partial unique index allows one open trip per list. The
+shopping view displays that list's current pending items and excludes items with
+a recorded trip outcome. The outcome stores the item details at the time of the
+decision. Buying an item updates its planning status and records the outcome in
+one transaction. Undo removes the newest decision and restores its purchase
+status and previous confirmation when that confirmation still belongs to the
+trip. Completing a trip stamps it once and leaves unpurchased items pending.
+Existing purchased items keep their original history without retrospective trip
+dates. These are K.E.K.S. decisions.
+
+## Real-device acceptance for local shopping trips
+
+Use a previously installed signed alpha and update it in Obtainium. Record the
+build, commit and phone model in [issue #23](https://github.com/DickHorner/KEKS/issues/23).
+
+1. Confirm the drawer shows **K.E.K.S.** and its mascot. Check the listing in
+   Obtainium separately and record any difference after the normal update.
+2. Open a second list, close the app, and reopen it. The selected list, its
+   previous purchases and entered item details should survive. After a phone
+   restart, reopen the app and confirm the same selection.
+3. In airplane mode, open **Jetzt einkaufen**, choose a list, and mark items
+   **Gekauft**, **Nicht gefunden** and **Ausverkauft**. Undo the latest result
+   and confirm the restored row still has its amount and note.
+4. Force-stop and reopen the app while offline. Resume the same list and verify
+   the outcomes already recorded. Finish the trip and check its dated history.
+5. Start another trip on that list. Check that the unpurchased items are back,
+   the purchased ones stay checked in the planner, and the previous trip's
+   recorded outcomes remain intact.
+
 ## Versioning and publication
 
 The pubspec semantic version is the base. The existing Flutter
