@@ -210,7 +210,7 @@ void main() {
     expect((await reopened.loadItems(id)).last.unit, isEmpty);
   });
 
-  for (final oldVersion in [1, 2, 3, 4]) {
+  for (final oldVersion in [1, 2, 3, 4, 5]) {
     test('Migrates a version $oldVersion database without losing list or item data', () async {
       final directory = await Directory.systemTemp.createTemp('keks_migration_');
       addTearDown(() => directory.delete(recursive: true));
@@ -238,6 +238,7 @@ void main() {
               ${oldVersion >= 2 ? "unit TEXT NOT NULL DEFAULT ''," : ''}
               ${oldVersion >= 3 ? 'department TEXT,' : ''}
               ${oldVersion >= 4 ? 'quantity_set INTEGER NOT NULL DEFAULT 1 CHECK(quantity_set IN (0, 1)),' : ''}
+              ${oldVersion >= 5 ? "note TEXT NOT NULL DEFAULT ''," : ''}
               locale TEXT,
               last_confirmed INTEGER,
               timestamp INTEGER NOT NULL,
@@ -256,6 +257,7 @@ void main() {
         'quantity': 500,
         if (oldVersion >= 2) 'unit': 'g',
         if (oldVersion >= 3) 'department': 'household',
+        if (oldVersion >= 5) 'note': 'Legacy note',
         'locale': 'de',
         'last_confirmed': 200,
         'timestamp': 300,
@@ -283,34 +285,37 @@ void main() {
       addTearDown(store.close);
       final oldUnit = oldVersion >= 2 ? 'g' : '';
       final oldDepartment = oldVersion >= 3 ? 'household' : null;
+      final oldNote = oldVersion >= 5 ? 'Legacy note' : '';
       final lists = [
         (uuid: 'old-list', title: 'Groceries'),
         (uuid: 'second-list', title: 'Pantry'),
       ];
       final legacyOne = (name: 'Legacy one', status: ShoppingItemStatus.visible,
-          quantity: 1, unit: '', department: oldDepartment, note: '');
+          quantity: 1, unit: '', department: oldDepartment, note: oldNote);
       final secondUnit = oldVersion >= 2 ? 'pack' : '';
       final secondRice = (name: 'Rice', status: ShoppingItemStatus.confirmed,
-          quantity: 2, unit: secondUnit, department: oldDepartment, note: '');
+          quantity: 2, unit: secondUnit, department: oldDepartment, note: oldNote);
       expect(await store.loadLists(), lists);
+      expect(await store.selectedListId(), isNull);
+      expect(await store.tripHistory('old-list'), isEmpty);
       expect(await store.loadItems('old-list'), [
-        (name: 'Rice', status: ShoppingItemStatus.hidden, quantity: 500, unit: oldUnit, department: oldDepartment, note: ''),
+        (name: 'Rice', status: ShoppingItemStatus.hidden, quantity: 500, unit: oldUnit, department: oldDepartment, note: oldNote),
         legacyOne,
       ]);
       expect(await store.loadItems('second-list'), [secondRice]);
       final migrated = await databaseFactoryFfi.openDatabase(path);
-      expect(await migrated.getVersion(), 5);
+      expect(await migrated.getVersion(), 6);
       expect(await migrated.query('shopping_lists', orderBy: 'rowid'), [
         listRow,
         secondListRow,
       ]);
       expect(await migrated.query('shopping_items', orderBy: 'rowid'), [
-        {...itemRow, 'unit': oldUnit, 'department': oldDepartment, 'quantity_set': 1, 'note': ''},
-        {...legacyOneRow, 'unit': '', 'department': oldDepartment, 'quantity_set': 1, 'note': ''},
-        {...secondRiceRow, 'unit': secondUnit, 'department': oldDepartment, 'quantity_set': 1, 'note': ''},
+        {...itemRow, 'unit': oldUnit, 'department': oldDepartment, 'quantity_set': 1, 'note': oldNote},
+        {...legacyOneRow, 'unit': '', 'department': oldDepartment, 'quantity_set': 1, 'note': oldNote},
+        {...secondRiceRow, 'unit': secondUnit, 'department': oldDepartment, 'quantity_set': 1, 'note': oldNote},
       ]);
       expect(await store.addItem('old-list', 'Rice'), (
-        name: 'Rice', status: ShoppingItemStatus.visible, quantity: 500, unit: oldUnit, department: oldDepartment, note: '',
+        name: 'Rice', status: ShoppingItemStatus.visible, quantity: 500, unit: oldUnit, department: oldDepartment, note: oldNote,
       ));
       await store.setQuantity(
         'old-list', 'Rice', 625, 'g', department: 'other', note: '  For risotto  ',

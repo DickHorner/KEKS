@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart';
 import 'keks_strings.dart';
 import 'shopping_catalog.dart';
 import 'shopping_list_store.dart';
+import 'shopping_trip_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -70,7 +71,10 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         debugPrint('Could not load shopping catalog: $error');
       }
       final lists = await widget.store.loadLists();
-      final listId = lists.first.uuid;
+      final selection = await widget.store.selectedListId();
+      final listId = lists.any((list) => list.uuid == selection)
+          ? selection!
+          : lists.first.uuid;
       final items = await widget.store.loadItems(listId);
       if (!mounted) return;
       setState(() {
@@ -92,7 +96,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     final input = _controller.text;
     setState(() => _saving = true);
     try {
-      final items = await widget.store.loadItems(listId);
+      final items = await widget.store.selectList(listId);
       if (!mounted) return;
       setState(() {
         _listId = listId;
@@ -415,21 +419,55 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     return list.title;
   }
 
-  String _itemName(ShoppingItem item, KeksStrings strings) {
-    final plural = strings.germanItemPlural(item.unit, item.quantity);
-    if (plural == null) return item.name;
-    return _catalog?.germanName(item.name, plural: plural) ?? item.name;
+  Future<void> _openTrip() async {
+    _inputFocus.unfocus();
+    final strings = KeksStrings.of(context);
+    final list = await showModalBottomSheet<ShoppingList>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(title: Text(strings.chooseTripList)),
+            for (final list in _lists)
+              ListTile(
+                title: Text(_listTitle(list, strings)),
+                onTap: () => Navigator.pop(context, list),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || list == null) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (context) => ShoppingTripPage(
+        store: widget.store,
+        listId: list.uuid,
+        title: _listTitle(list, KeksStrings.of(context)),
+        catalog: _catalog,
+      ),
+    ));
+    if (!mounted) return;
+    setState(() => _items = null);
+    await _loadItems();
   }
 
-  String _amountText(ShoppingItem item, KeksStrings strings) => [
-    ?item.quantity?.toString(),
-    if (item.unit.isNotEmpty) strings.amountUnit(item.unit, item.quantity),
-  ].join(' ');
+  void _openTripHistory() {
+    _inputFocus.unfocus();
+    final list = _lists.singleWhere((list) => list.uuid == _listId);
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (context) => ShoppingTripHistoryPage(
+        store: widget.store,
+        listId: list.uuid,
+        catalog: _catalog,
+      ),
+    ));
+  }
 
   Widget _itemRow(BuildContext context, ShoppingItem item, KeksStrings strings) {
     final theme = Theme.of(context);
     final checked = item.status == ShoppingItemStatus.confirmed;
-    final amount = _amountText(item, strings);
+    final amount = strings.amountText(item);
     return Column(
       children: [
         Row(
@@ -437,7 +475,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
             Expanded(
               child: CheckboxListTile(
                 title: Text(
-                  _itemName(item, strings),
+                  strings.itemName(item, _catalog),
                   style: theme.textTheme.bodyLarge?.copyWith(
                     fontWeight: FontWeight.w500,
                     color: checked ? theme.colorScheme.onSurfaceVariant : null,
@@ -558,7 +596,20 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
             onPressed: _saving || items == null ? null : _createList,
             child: Text(strings.newList),
           ),
-          const SizedBox(width: 8),
+          PopupMenuButton<bool>(
+            enabled: !_saving && items != null,
+            onSelected: (start) {
+              if (start) {
+                _openTrip();
+              } else {
+                _openTripHistory();
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(value: true, child: Text(strings.startTrip)),
+              PopupMenuItem(value: false, child: Text(strings.tripHistory)),
+            ],
+          ),
         ],
       ),
       body: items == null
@@ -603,10 +654,10 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 20,
                                 ),
-                                title: Text(_itemName(item, strings)),
+                                title: Text(strings.itemName(item, _catalog)),
                                 subtitle: item.note.isEmpty ? null : Text(item.note),
                                 trailing: Text(
-                                  _amountText(item, strings),
+                                  strings.amountText(item),
                                   style: theme.textTheme.bodyMedium,
                                 ),
                                 onTap: _saving ? null : () => _addItem(item.name),

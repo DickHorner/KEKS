@@ -16,7 +16,7 @@ Catalog lookup, unit hints, merchandise groups and store ordering are not
 implemented by this UI slice. See [smart shopping design](smart-shopping.md).
 
 The [reference data model](agrama-reference.md) records the
-Agrama evidence and deliberate KEKS decisions. Firebase and sharing are not
+Agrama evidence and deliberate K.E.K.S. decisions. Firebase and sharing are not
 implemented.
 
 Use Flutter 3.50.1 and JDK 17. The Android scaffold and application dependency
