@@ -91,13 +91,19 @@ def swipe_from_recents():
     wait_for("Home did not leave K.E.K.S.", lambda: not app_in_foreground())
     adb("shell", "input", "keyevent", "KEYCODE_APP_SWITCH")
     adb("shell", "uiautomator", "dump", DUMP)
-    width, height = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
-    x = str(width // 2)
-    adb("shell", "input", "swipe", x, str(height // 2), x, str(height // 8), "300")
+    overview = adb("shell", "cat", DUMP)
+    tree = ET.fromstring(overview)
+    cards = [node for node in tree.iter("node") if node.get("resource-id", "").endswith(":id/snapshot")]
+    if len(cards) != 1:
+        raise AssertionError(f"Expected a single recent app card: {overview}")
+    left, top, right, bottom = map(int, re.findall(r"\d+", cards[0].attrib["bounds"]))
+    x = str((left + right) // 2)
+    start_y = str(top + 3 * (bottom - top) // 4)
+    adb("shell", "input", "swipe", x, start_y, x, "4", "150")
     try:
         wait_for("Swipe did not remove K.E.K.S. from Recents", lambda: not app_in_recents())
     except AssertionError:
-        print(adb("shell", "cat", DUMP), flush=True)
+        print(adb("shell", "dumpsys", "activity", "recents"), flush=True)
         raise
 
 
