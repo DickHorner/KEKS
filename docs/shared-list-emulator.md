@@ -40,8 +40,9 @@ npx --yes firebase-tools@15.38.1 emulators:exec \
   'flutter test --no-pub -d emulator-5554 integration_test/shared_list_emulator_test.dart'
 ```
 
-Der Android-Test verwendet eine Standard-App und eine benannte Firebase-App
-mit getrennten Authentifizierungen in einem Testprozess. Er prüft Live-Updates, eine
+Der Android-Test initialisiert die Standard-App für FlutterFire und verwendet
+zwei benannte Firebase-Apps mit getrennten Authentifizierungen im Testprozess.
+Nach dem Test werden die beiden benannten Apps gelöscht. Der Test prüft Live-Updates, eine
 ausstehende Änderung ohne Netzwerk, zusammengeführte Felder nach
 Wiederverbindung und die Ablehnung eines während der Trennung erfassten
 Schreibversuchs nach Entzug des Zugriffs. Der Test ersetzt keinen Durchlauf
