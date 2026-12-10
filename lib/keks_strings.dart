@@ -13,6 +13,7 @@ class KeksStrings {
       KeksStrings._(Localizations.localeOf(context).languageCode == 'de');
 
   String get startTrip => _de ? 'Jetzt einkaufen' : 'Start shopping';
+  String get listSharing => _de ? 'Liste teilen oder beitreten' : 'Share or join a list';
   String get chooseTripList => _de ? 'Welche Liste möchtest Du einkaufen?' : 'Which list are you shopping for?';
   String get tripHistory => _de ? 'Einkaufshistorie' : 'Shopping trips';
   String get noTrips => _de ? 'Noch keine abgeschlossenen Einkäufe.' : 'No completed trips yet.';

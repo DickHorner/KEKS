@@ -35,7 +35,8 @@ jobs:
           mkdir -p "$init_dir"
           cp .github/gradle/flutter-plugin-resolution.init.gradle "$init_dir/"
           flutter pub get --enforce-lockfile
-          flutter build apk --release --no-pub --target-platform=android-x64
+          # Regenerate the release registrant without debug-only plugins.
+          flutter build apk --release --target-platform=android-x64
       - name: Check selection after Android process restarts
         shell: bash
         run: |

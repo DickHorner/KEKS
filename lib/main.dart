@@ -12,9 +12,11 @@ void main() {
 }
 
 class KeksApp extends StatelessWidget {
-  const KeksApp({super.key, required this.store});
+  const KeksApp({super.key, required this.store, this.openSharing, this.onGenerateRoute});
 
   final ShoppingListStore store;
+  final void Function(BuildContext, ShoppingList)? openSharing;
+  final RouteFactory? onGenerateRoute;
 
   @override
   Widget build(BuildContext context) {
@@ -22,20 +24,22 @@ class KeksApp extends StatelessWidget {
       title: 'K.E.K.S.',
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('en'), Locale('de')],
+      onGenerateRoute: onGenerateRoute,
       theme: ThemeData(colorSchemeSeed: const Color(0xFF2D6A4F)),
       darkTheme: ThemeData(
         colorSchemeSeed: const Color(0xFF2D6A4F),
         brightness: Brightness.dark,
       ),
-      home: ShoppingListPage(store: store),
+      home: ShoppingListPage(store: store, openSharing: openSharing),
     );
   }
 }
 
 class ShoppingListPage extends StatefulWidget {
-  const ShoppingListPage({super.key, required this.store});
+  const ShoppingListPage({super.key, required this.store, this.openSharing});
 
   final ShoppingListStore store;
+  final void Function(BuildContext, ShoppingList)? openSharing;
 
   @override
   State<ShoppingListPage> createState() => _ShoppingListPageState();
@@ -599,6 +603,17 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                 ),
               ),
         actions: [
+          if (widget.openSharing != null)
+            IconButton(
+              icon: const Icon(Icons.share),
+              tooltip: strings.listSharing,
+              onPressed: _saving || items == null
+                  ? null
+                  : () => widget.openSharing!(
+                      context,
+                      _lists.singleWhere((list) => list.uuid == _listId),
+                    ),
+            ),
           if (useIconActions)
             IconButton(
               onPressed: createList,

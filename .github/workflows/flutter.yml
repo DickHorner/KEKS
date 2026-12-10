@@ -50,7 +50,8 @@ jobs:
           version="$base-alpha.$GITHUB_RUN_NUMBER"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/keks-debug.apk"
-          flutter build apk --release --no-pub --target-platform=android-arm64 --analyze-size \
+          # The release build must regenerate its registrant without debug-only plugins.
+          flutter build apk --release --target-platform=android-arm64 --analyze-size \
             --build-name="$version" --build-number="$GITHUB_RUN_NUMBER"
       - name: Compare APK contents
         run: |

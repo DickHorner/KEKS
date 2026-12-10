@@ -396,6 +396,22 @@ void main() {
     expect(find.text('Einkaufshistorie').hitTestable(), findsOneWidget);
   });
 
+  testWidgets('Passes the selected list to the sharing action', (tester) async {
+    final other = await store.createList('Hardware');
+    ShoppingList? shared;
+    await tester.pumpWidget(KeksApp(
+      store: store,
+      openSharing: (_, list) => shared = list,
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Share or join a list'));
+    expect(shared, other);
+
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Share or join a list'), findsNothing);
+  });
+
   testWidgets('Creates and switches between independent lists', (tester) async {
     store.items.add((name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 1, unit: '', department: null, note: ''));
     await tester.pumpWidget(KeksApp(store: store));

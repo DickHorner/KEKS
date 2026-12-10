@@ -1,0 +1,89 @@
+# Geteilte Testliste im Firebase-Emulator
+
+Der erste Schritt in #21 verbindet FlutterFire mit einem lokalen Demo-Projekt.
+Die App verwendet für private Listen weiterhin den SQLite-Einstieg in
+`lib/main.dart`. Das Emulator-Experiment startet über
+`integration_test/shared_list_emulator_test.dart`. Es liest oder kopiert keine
+lokalen Einkaufslisten und verwendet keine Produktionskonfiguration.
+
+Das Experiment speichert eine Testliste mit Eigentümer-ID und getrennten
+Mitgliedschaftsdokumenten. Der Eintrag verwendet die vorhandenen Statusnamen
+sowie eine positive oder fehlende Menge. Ein Client ändert gezielt ein Feld,
+damit eine gleichzeitige Änderung an einem anderen Feld erhalten bleibt.
+Die Regeln beschränken Lesen und Ändern auf den Eigentümer und bestehende
+Mitglieder. Nur der Eigentümer vergibt und entzieht Mitgliedschaften.
+Direkte Feld-Updates, Sichtbarkeit und Mitgliedschaft werden auf dem Server
+geprüft. Ein bereits lokal gespeicherter Snapshot kann offline sichtbar bleiben,
+bis der Client wieder Verbindung hat.
+
+## Ausführen
+
+Voraussetzungen sind die Flutter-Version aus der bestehenden CI, Java 21,
+Node.js und für den Flutter-Test ein Android-Emulator. Die folgenden Befehle
+laufen im Repository-Stamm. Das Projekt `demo-keks` und die loopback-Ports sind
+für die Testumgebung fest vorgegeben.
+
+```sh
+npx --yes firebase-tools@15.38.1 emulators:exec \
+  --project demo-keks --config firebase/firebase.json --only auth,firestore \
+  'python3 -B tools/check_shared_list_rules.py'
+```
+
+Der Python-Test verwendet anonyme Auth-Identitäten für Eigentümer,
+Mitbearbeiter und Außenstehende. Er prüft die Sicherheitsregeln auch bei
+direktem Zugriff und kontrolliert den Eintrag nach Entzug des Zugriffs.
+
+```sh
+flutter pub get --enforce-lockfile
+npx --yes firebase-tools@15.38.1 emulators:exec \
+  --project demo-keks --config firebase/firebase.json --only auth,firestore \
+  'flutter test --no-pub -d emulator-5554 integration_test/shared_list_emulator_test.dart'
+```
+
+Der Android-Test initialisiert die Standard-App für FlutterFire und verwendet
+zwei benannte Firebase-Apps mit getrennten Authentifizierungen im Testprozess.
+Die benannten Apps bleiben bis zum Ende der Testsuite gültig und werden
+anschließend gelöscht. Der Test prüft Live-Updates, eine
+ausstehende Änderung ohne Netzwerk, zusammengeführte Felder nach
+Wiederverbindung und die Ablehnung eines während der Trennung erfassten
+Schreibversuchs nach Entzug des Zugriffs. Der Test ersetzt keinen Durchlauf
+mit Prozessneustart oder zwei physischen Geräten.
+
+Mit einem per ADB verbundenen Android-Gerät kann der Test über
+`adb reverse tcp:9099 tcp:9099` und `adb reverse tcp:8080 tcp:8080`
+auf die lokalen Emulatoren zugreifen. Dann die Geräte-ID anpassen und
+`--dart-define=KEKS_FIREBASE_HOST=127.0.0.1` zum Flutter-Befehl hinzufügen.
+
+Die Testregeln gelten für `testLists` und `testInvites`. Eine dauerhafte Übernahme
+bestehender Listen in die geteilte Bearbeitung und die Produktionsanbindung folgen separat.
+
+## Teilen und Beitreten im Debug-Build
+
+Die Entscheidung für K.E.K.S. ist eine zufällige Einmal-Einladung. Wer den
+Link kennt, kann ihn mit einer anonymen Firebase-Testidentität einlösen.
+Einladung und Mitgliedschaft werden in einer Transaktion verknüpft. Fremde
+Konten können Einladungen nicht auflisten oder sich direkt als Mitglieder
+eintragen. Der Eigentümer kann eine Einladung serverseitig löschen. Eine
+verbrauchte Einladung gewährt nach dem Entfernen der Mitgliedschaft keinen
+erneuten Zugriff.
+
+Das Demo verwendet eine eigene SQLite-Datei. Beim ersten Teilen werden die
+sichtbaren und abgehakten Artikel der ausgewählten Liste einschließlich
+Menge, Einheit, Bemerkung und Warengruppe exportiert. Die lokale Kaufhistorie
+bleibt lokal. Weitere Einladungen verwenden die bereits geteilte Liste.
+Der Beitritt zeigt den Inhalt schreibgeschützt an. Die Produktionseinrichtung,
+Android App Links und das Bearbeiten in der geteilten Ansicht folgen separat.
+
+```sh
+npx --yes firebase-tools@15.38.1 emulators:start \
+  --project demo-keks --config firebase/firebase.json --only auth,firestore
+flutter run --debug -d emulator-5554 -t integration_test/shared_list_demo.dart
+```
+
+Über das Teilen-Symbol im Kopf der App lässt sich die ausgewählte Liste im
+Debug-Demo freigeben. Der QR-Code und der kopierbare Link enthalten dieselbe
+Einladung. Auf dem zweiten Testgerät kann man sie einfügen oder über „Code
+scannen“ öffnen. Zum Scannen ist der Kamerazugriff erforderlich. Der Scanner
+`mobile_scanner` (BSD-3-Clause) und der QR-Renderer `pretty_qr_code` (MIT)
+sind Entwicklungsabhängigkeiten. Die Kamera wird erst in der Scanner-Ansicht
+gestartet.

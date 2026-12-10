@@ -1,0 +1,90 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function listPath(listId) {
+      return /databases/$(database)/documents/testLists/$(listId);
+    }
+
+    function invitePath(token) {
+      return /databases/$(database)/documents/testInvites/$(token);
+    }
+
+    function validToken(token) {
+      return token is string && token.matches('[0-9a-f]{32}');
+    }
+
+    match /testInvites/{token} {
+      allow get: if request.auth != null &&
+        (resource.data.usedBy == null || request.auth.uid in
+          [resource.data.owner, resource.data.usedBy]);
+      allow create: if request.auth != null && validToken(token) &&
+        request.resource.data.keys().hasOnly(['listId', 'owner', 'usedBy']) &&
+        request.resource.data.listId is string &&
+        request.resource.data.owner == request.auth.uid &&
+        request.resource.data.usedBy == null &&
+        getAfter(listPath(request.resource.data.listId)).data.owner == request.auth.uid;
+      allow update: if request.auth != null && resource.data.usedBy == null &&
+        request.auth.uid != resource.data.owner &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy']) &&
+        request.resource.data.usedBy == request.auth.uid &&
+        !exists(/databases/$(database)/documents/testLists/$(resource.data.listId)/members/$(request.auth.uid)) &&
+        getAfter(/databases/$(database)/documents/testLists/$(resource.data.listId)/members/$(request.auth.uid)).data.invite == token;
+      allow delete: if request.auth != null && resource.data.owner == request.auth.uid;
+    }
+
+    match /testLists/{listId} {
+      function isOwner() {
+        return request.auth != null &&
+          get(/databases/$(database)/documents/testLists/$(listId)).data.owner == request.auth.uid;
+      }
+
+      function isMember() {
+        return request.auth != null &&
+          exists(/databases/$(database)/documents/testLists/$(listId)/members/$(request.auth.uid));
+      }
+
+      allow create: if request.auth != null &&
+        request.resource.data.keys().hasOnly(['owner', 'title']) &&
+        (request.resource.data.get('title', null) == null ||
+          (request.resource.data.title is string && request.resource.data.title.size() > 0)) &&
+        request.resource.data.owner == request.auth.uid;
+      allow get: if isOwner() || isMember() ||
+        (request.auth != null && !exists(listPath(listId)) &&
+          listId.matches(request.auth.uid + '_[0-9a-f-]{36}'));
+
+      match /members/{uid} {
+        function acceptsInvite() {
+          let token = request.resource.data.get('invite', null);
+          return request.auth != null && uid == request.auth.uid &&
+            request.resource.data.keys().hasOnly(['invite']) && validToken(token) &&
+            get(invitePath(token)).data.listId == listId &&
+            get(invitePath(token)).data.usedBy == null &&
+            getAfter(invitePath(token)).data.usedBy == uid;
+        }
+
+        allow get: if request.auth != null && request.auth.uid == uid;
+        allow create: if (isOwner() && request.resource.data.keys().size() == 0) ||
+          acceptsInvite();
+        allow delete: if isOwner();
+      }
+
+      match /items/{itemId} {
+        function validItem() {
+          let data = request.resource.data;
+          return data.keys().hasOnly(['quantity', 'status', 'name', 'unit', 'note', 'department']) &&
+            data.get('name', '') is string && data.get('unit', '') is string &&
+            data.get('note', '') is string &&
+            (data.get('department', null) == null || data.department is string) &&
+            (request.resource.data.quantity == null ||
+              (request.resource.data.quantity is int && request.resource.data.quantity > 0)) &&
+            request.resource.data.status in ['visible', 'confirmed', 'hidden'];
+        }
+
+        allow create: if request.auth != null &&
+          getAfter(listPath(listId)).data.owner == request.auth.uid && validItem();
+        allow get, list: if isOwner() || isMember();
+        allow update: if (isOwner() || isMember()) && validItem();
+      }
+    }
+  }
+}
