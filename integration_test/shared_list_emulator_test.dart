@@ -19,9 +19,9 @@ const _host = String.fromEnvironment(
 const _timeout = Duration(seconds: 15);
 const _server = GetOptions(source: Source.server);
 
-Future<({String uid, FirebaseFirestore firestore})> _connect(
-  String name,
-) async {
+Future<({String uid, FirebaseFirestore firestore})> _connect({
+  String? name,
+}) async {
   final app = await Firebase.initializeApp(name: name, options: _options);
   addTearDown(app.delete);
   final auth = FirebaseAuth.instanceFor(app: app);
@@ -49,8 +49,10 @@ void main() {
     if (_host != '10.0.2.2' && _host != '127.0.0.1') {
       throw ArgumentError.value(_host, 'KEKS_FIREBASE_HOST', 'Local host only');
     }
-    final owner = await _connect('owner');
-    final participant = await _connect('participant');
+    // FlutterFire resolves the Firestore platform singleton through the
+    // default app before binding an instance to a named app.
+    final owner = await _connect();
+    final participant = await _connect(name: 'participant');
     expect(participant.uid, isNot(owner.uid));
     final listPath = 'testLists/${const Uuid().v4()}';
     final list = owner.firestore.doc(listPath);
