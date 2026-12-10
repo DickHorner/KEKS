@@ -1,9 +1,9 @@
-import 'dart:convert';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:keks/shopping_list_store.dart';
 import 'package:uuid/uuid.dart';
+
+import 'shared_list_items.dart';
 
 const emulatorOptions = FirebaseOptions(
   apiKey: 'AIzaSy000000000000000000000000000000000',
@@ -52,15 +52,8 @@ class SharedListInvites {
       if (!existing.exists) {
         txn.set(listRef, {'owner': uid, 'title': list.title});
         for (final item in items) {
-          final id = base64Url.encode(utf8.encode(item.name));
-          txn.set(listRef.collection('items').doc(id), {
-            'name': item.name,
-            'status': item.status.name,
-            'quantity': item.quantity,
-            'unit': item.unit,
-            'note': item.note,
-            'department': item.department,
-          });
+          final id = SharedListItems.documentId(item.name);
+          txn.set(listRef.collection('items').doc(id), SharedListItems.fields(item));
         }
       }
       txn.set(invite, {'listId': listRef.id, 'owner': uid, 'usedBy': null});
@@ -68,7 +61,9 @@ class SharedListInvites {
     return 'keks://invite/$token';
   }
 
-  Future<({String title, List<ShoppingItem> items})> join(String input) async {
+  Future<({String listId, String title, List<ShoppingItem> items})> join(
+    String input,
+  ) async {
     final token = tokenFrom(input);
     if (token == null) {
       throw const FormatException('Invalid K.E.K.S. invitation');
@@ -91,20 +86,10 @@ class SharedListInvites {
     });
     final list = firestore.collection('testLists').doc(listId);
     final header = await list.get(_server);
-    final entries = await list.collection('items').get(_server);
     return (
+      listId: listId,
       title: header.data()!['title'] as String,
-      items: [
-        for (final entry in entries.docs)
-          (
-            name: entry['name'] as String,
-            status: ShoppingItemStatus.values.byName(entry['status'] as String),
-            quantity: entry['quantity'] as int?,
-            unit: entry['unit'] as String,
-            note: entry['note'] as String,
-            department: entry['department'] as String?,
-          ),
-      ],
+      items: await SharedListItems(firestore, listId).loadItems(options: _server),
     );
   }
 }

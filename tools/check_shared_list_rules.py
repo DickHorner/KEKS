@@ -60,8 +60,22 @@ def main():
     request(item, token=participant, expected=403)
     patch(membership, participant, {}, expected=403)
 
+    new_item = f"{shared_list}/items/flour"
+    name_only = {"name": {"stringValue": "Flour"},
+                 "status": {"stringValue": "visible"}}
+    patch(new_item, participant, name_only, expected=403)
     patch(membership, owner, {})
     request(item, token=participant)
+    patch(new_item, outsider, name_only, expected=403)
+    patch(new_item, participant, name_only)
+    if request(new_item, token=owner)["fields"] != name_only:
+        raise RuntimeError("Name-only item was not retained")
+    patch(f"{new_item}?updateMask.fieldPaths=name", participant,
+          {"name": {"stringValue": "Changed"}}, expected=403)
+    patch(f"{shared_list}/items/invalid", participant,
+          {**name_only, "quantity": {"integerValue": "0"}}, expected=403)
+    patch(f"{shared_list}/items/unnamed", participant,
+          {"status": {"stringValue": "visible"}}, expected=403)
     patch(quantity, owner, {"quantity": {"integerValue": "2"}})
     patch(status, participant, {"status": {"stringValue": "confirmed"}})
     patch(quantity, participant, {"quantity": {"integerValue": "0"}}, expected=403)
@@ -70,6 +84,7 @@ def main():
     request(membership, method="DELETE", token=participant, expected=403)
 
     request(membership, method="DELETE", token=owner)
+    patch(f"{shared_list}/items/revoked", participant, name_only, expected=403)
     request(item, token=participant, expected=403)
     patch(quantity, participant, {"quantity": {"integerValue": "3"}}, expected=403)
     expected_item = {"quantity": {"integerValue": "2"}, "status": {"stringValue": "confirmed"}}

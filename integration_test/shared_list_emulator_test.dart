@@ -7,6 +7,7 @@ import 'package:keks/shopping_list_store.dart';
 import 'package:uuid/uuid.dart';
 
 import 'shared_list_invites.dart';
+import 'shared_list_items.dart';
 
 const _timeout = Duration(seconds: 15);
 const _server = GetOptions(source: Source.server);
@@ -178,12 +179,110 @@ void main() {
     expect(joined.title, list.title);
     expect(joined.items, [item]);
     expect((await guestInvites.join(token).timeout(_timeout)).items, [item]);
+
+    final ownerItems = SharedListItems(owner.firestore, joined.listId);
+    final guestItems = SharedListItems(guest.firestore, joined.listId);
+    final outsiderItems = SharedListItems(outsider.firestore, joined.listId);
+    expect(joined.listId, '${owner.uid}_${list.uuid}');
+    await expectLater(
+      outsiderItems.addItem('Unauthorized').timeout(_timeout),
+      _permissionDenied,
+    );
+
+    final added = ownerItems.watch().firstWhere(
+      (view) => !view.fromCache && view.items.any((entry) => entry.name == 'Flour'),
+    ).timeout(_timeout);
+    await guestItems.addItem('  Flour  ').timeout(_timeout);
+    final initial = (await added).items.singleWhere((entry) => entry.name == 'Flour');
+    expect(initial, (
+      name: 'Flour', status: ShoppingItemStatus.visible, quantity: null,
+      unit: '', department: null, note: '',
+    ));
+    final edited = (
+      name: initial.name, status: initial.status, quantity: 2,
+      unit: 'kg', department: 'baking', note: 'Wholemeal',
+    );
+    await guestItems.updateItem(initial, edited).timeout(_timeout);
+    // The owner still has the old snapshot. Checking it must not overwrite
+    // any detail the guest has just changed.
+    final checked = (
+      name: initial.name, status: ShoppingItemStatus.confirmed,
+      quantity: initial.quantity, unit: initial.unit,
+      department: initial.department, note: initial.note,
+    );
+    await ownerItems.updateItem(initial, checked).timeout(_timeout);
+    expect(
+      (await guestItems.loadItems(options: _server).timeout(_timeout))
+          .singleWhere((entry) => entry.name == 'Flour'),
+      (
+        name: edited.name, status: ShoppingItemStatus.confirmed,
+        quantity: edited.quantity, unit: edited.unit,
+        department: edited.department, note: edited.note,
+      ),
+    );
+    await guestItems.addItem('Flour').timeout(_timeout);
+    final reopened = await ownerItems.loadItems(options: _server).timeout(_timeout);
+    expect(reopened, [item, edited]);
+
+    final hidden = (
+      name: edited.name, status: ShoppingItemStatus.hidden,
+      quantity: edited.quantity, unit: edited.unit,
+      department: edited.department, note: edited.note,
+    );
+    await ownerItems.updateItem(edited, hidden).timeout(_timeout);
+    await ownerItems.updateItem(edited, (
+      name: edited.name, status: edited.status, quantity: edited.quantity,
+      unit: edited.unit, department: edited.department, note: 'First edit',
+    )).timeout(_timeout);
+    final changedNote = (
+      name: edited.name, status: edited.status, quantity: edited.quantity,
+      unit: edited.unit, department: edited.department, note: 'Organic',
+    );
+    await guestItems.updateItem(edited, changedNote).timeout(_timeout);
+    expect(
+      (await ownerItems.loadItems(options: _server).timeout(_timeout))
+          .singleWhere((entry) => entry.name == 'Flour'),
+      (
+        name: hidden.name, status: hidden.status, quantity: hidden.quantity,
+        unit: hidden.unit, department: hidden.department, note: changedNote.note,
+      ),
+    );
+    // Exercise the new adapter's offline merge and pending metadata, not
+    // just direct Firestore document updates from the first test.
+    await guest.firestore.disableNetwork();
+    final pending = guestItems.watch().firstWhere(
+      (view) => view.pendingWrites && view.items.any((entry) => entry.name == 'Rice'),
+    ).timeout(_timeout);
+    final queued = expectLater(guestItems.addItem('Rice'), completes);
+    try {
+      final rice = (await pending).items.singleWhere((entry) => entry.name == 'Rice');
+      expect(rice.quantity, isNull);
+    } finally {
+      await guest.firestore.enableNetwork();
+    }
+    await queued.timeout(_timeout);
+    expect(
+      (await ownerItems.loadItems(options: _server).timeout(_timeout))
+          .singleWhere((entry) => entry.name == 'Rice').quantity,
+      isNull,
+    );
     await expectLater(
       outsiderInvites.join(link).timeout(_timeout),
       _permissionDenied,
     );
 
     await owner.firestore.doc(guestMember.path).delete().timeout(_timeout);
+    await expectLater(
+      guestItems.addItem('Revoked').timeout(_timeout),
+      _permissionDenied,
+    );
+    await expectLater(
+      guestItems.updateItem(edited, (
+        name: edited.name, status: edited.status, quantity: edited.quantity,
+        unit: edited.unit, department: edited.department, note: 'Revoked edit',
+      )).timeout(_timeout),
+      _permissionDenied,
+    );
     await expectLater(
       guestInvites.join(link).timeout(_timeout),
       throwsStateError,
