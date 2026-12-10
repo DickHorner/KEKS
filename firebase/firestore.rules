@@ -75,15 +75,17 @@ service cloud.firestore {
             data.get('name', '') is string && data.get('unit', '') is string &&
             data.get('note', '') is string &&
             (data.get('department', null) == null || data.department is string) &&
-            (request.resource.data.quantity == null ||
-              (request.resource.data.quantity is int && request.resource.data.quantity > 0)) &&
-            request.resource.data.status in ['visible', 'confirmed', 'hidden'];
+            (data.get('quantity', null) == null ||
+              (data.quantity is int && data.quantity > 0)) &&
+            data.status in ['visible', 'confirmed', 'hidden'];
         }
 
-        allow create: if request.auth != null &&
-          getAfter(listPath(listId)).data.owner == request.auth.uid && validItem();
+        allow create: if request.auth != null && validItem() &&
+          (getAfter(listPath(listId)).data.owner == request.auth.uid ||
+            (isMember() && request.resource.data.get('name', '').size() > 0));
         allow get, list: if isOwner() || isMember();
-        allow update: if (isOwner() || isMember()) && validItem();
+        allow update: if (isOwner() || isMember()) && validItem() &&
+          request.resource.data.get('name', '') == resource.data.get('name', '');
       }
     }
   }

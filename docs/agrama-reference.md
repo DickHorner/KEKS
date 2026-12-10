@@ -116,6 +116,15 @@ screen and the item status model. The same small repository contract
 lets widget tests run without native SQLite scheduling; persistence tests
 use real SQLite, including reopen and state transitions.
 
+The shared emulator prototype retains the local name identity and status
+semantics. A name-only merge changes status to visible without resetting
+quantity or details. Editing sends only fields changed from the editor's
+original snapshot; the last server-accepted write wins for the same field.
+Removing an item uses hidden; a concurrent detail edit does not unhide it.
+The Firestore cache is the shared item store, not a second SQLite copy.
+These are KEKS decisions, not observed Agrama sync semantics. The prototype
+still needs durable list references, UI integration and restart verification.
+
 ## Open questions
 
 Verify the original state transitions, name normalization, quantity and

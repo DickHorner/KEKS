@@ -87,3 +87,29 @@ scannen“ öffnen. Zum Scannen ist der Kamerazugriff erforderlich. Der Scanner
 `mobile_scanner` (BSD-3-Clause) und der QR-Renderer `pretty_qr_code` (MIT)
 sind Entwicklungsabhängigkeiten. Die Kamera wird erst in der Scanner-Ansicht
 gestartet.
+
+## Gemeinsame Artikeloperationen
+
+`SharedListItems` verwendet dieselbe Artikelidentität wie der Einladungs-Export:
+getrimmter, groß-/kleinschreibungssensitiver Name und deterministische
+Base64-URL-Dokument-ID. Ein neuer Name wird mit Status visible zusammengeführt;
+fehlende Mengen und Details werden als null bzw. leer gelesen. Wiederholtes
+Hinzufügen reaktiviert den Eintrag, überschreibt jedoch keine Detailfelder.
+Änderungen werden als Differenz des ursprünglichen und bearbeiteten Artikels
+übertragen. Der Snapshot-Stream liefert auch Cache- und Pending-Write-Metadaten.
+
+Die Konfliktregel für diesen Slice ist die zuletzt serverseitig angenommene
+Änderung desselben Feldes. Unterschiedliche Felder bleiben unabhängig.
+Entfernen entspricht dem vorhandenen Status hidden, nicht einem physischen
+Löschen. Eine parallele Detailänderung allein macht einen ausgeblendeten
+Artikel nicht erneut sichtbar. Nur Eigentümer und vorhandene Mitglieder
+dürfen Artikel anlegen und bearbeiten; der Name bleibt unveränderlich.
+Die vorhandene serverseitige Prüfung auf Zugriffsentzug gilt auch für neue
+Artikel. Der Android-Integrationstest verwendet die echte Einladungs- und
+Artikelimplementierung. Die REST-Regeltests versuchen direkten Fremdzugriff,
+ungültige Artikel und unerlaubte Namensänderungen.
+
+Dies ist noch kein gemeinsam bedienbarer Bildschirm: Einbindung in die
+normale Listenauswahl, dauerhafte lokale Verweise, Rückmeldung über
+ausstehende/abgelehnte Änderungen und Prozessneustart folgen separat.
+Die private SQLite-Datei und die reguläre Release-App sind unverändert.
