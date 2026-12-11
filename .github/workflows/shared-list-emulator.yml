@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/shared-list-emulator.yml"
+      - ".github/gradle/flutter-plugin-resolution.init.gradle"
       - "android/**"
       - "firebase/**"
       - "integration_test/**"
@@ -23,11 +24,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle.kts
+            android/gradle/wrapper/gradle-wrapper.properties
+            .github/gradle/flutter-plugin-resolution.init.gradle
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: '3.50.1'
       - run: flutter pub get --enforce-lockfile
+      - name: Configure Flutter Gradle plugin resolution
+        run: |
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          cp .github/gradle/flutter-plugin-resolution.init.gradle "$init_dir/"
       - name: Boot Android and test against local Firebase emulators
         shell: bash
         run: |

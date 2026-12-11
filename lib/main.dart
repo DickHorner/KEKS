@@ -502,7 +502,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       ),
     );
     if (!mounted || amount == null || _items == null ||
-        generation != _viewGeneration) return;
+        generation != _viewGeneration) {
+      return;
+    }
     final edited = (
       name: item.name,
       status: item.status,
@@ -644,7 +646,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       ),
     );
     if (!mounted || list == null || generation != _viewGeneration ||
-        _references.containsKey(list.uuid)) return;
+        _references.containsKey(list.uuid)) {
+      return;
+    }
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (context) => ShoppingTripPage(
         store: widget.store,

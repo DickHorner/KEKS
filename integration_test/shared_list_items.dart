@@ -63,7 +63,7 @@ class SharedListItems {
     await _items.doc(documentId(name)).set({
       'name': name,
       'status': ShoppingItemStatus.visible.name,
-      if (department != null) 'department': department,
+      'department': ?department,
     }, SetOptions(merge: true));
   }
 
