@@ -130,11 +130,17 @@ It adds no shared item replica. An owner keeps the local list and all historical
 rows; a guest registers a list header once, without local item rows. The
 existing selection slot can point to either. The registration operation
 rejects an active local shopping trip and different-account reuse. This is
-metadata groundwork only: until the combined backend and UI are connected,
-registration is exercised in tests, not in the demo or release app.
-The sharing backend must never fall back to the original local rows for a
-registered list if authentication or server access fails. Restart and
-cross-system failure recovery still need verification.
+metadata for the regular list screen in the debug-only sharing entry
+point. Local active-item reads, writes and new shopping trips reject
+registered IDs; completed local trip history remains readable.
+The screen uses one Firestore listener for the selected shared list and
+never replaces its snapshot with a stale editor record. Shared writes
+do not block the screen while awaiting server acknowledgement. Private
+lists do not need a connection. Initial export is confirmed and the local
+reference persisted before exposing an invitation. A mismatching remote
+snapshot after interrupted import is rejected rather than overwritten.
+Restart and recovery of differing interrupted imports remain open.
+The release entry point still uses local SQLite only.
 
 ## Open questions
 

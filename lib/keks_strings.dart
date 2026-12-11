@@ -14,6 +14,13 @@ class KeksStrings {
 
   String get startTrip => _de ? 'Jetzt einkaufen' : 'Start shopping';
   String get listSharing => _de ? 'Liste teilen oder beitreten' : 'Share or join a list';
+  String sharedListTitle(String title) => _de ? '$title (geteilt)' : '$title (shared)';
+  String get sharedPending => _de ? 'Änderungen ausstehend' : 'Changes pending';
+  String get sharedCached => _de ? 'Lokaler Stand – Serverabgleich ausstehend' : 'Cached – awaiting server';
+  String get sharedConnected => _de ? 'Geteilte Liste' : 'Shared list';
+  String get sharedUnavailable => _de
+      ? 'Geteilte Liste nicht verfügbar. Prüfe Verbindung und Zugriffsrechte.'
+      : 'Shared list unavailable. Check your connection and access.';
   String get chooseTripList => _de ? 'Welche Liste möchtest Du einkaufen?' : 'Which list are you shopping for?';
   String get tripHistory => _de ? 'Einkaufshistorie' : 'Shopping trips';
   String get noTrips => _de ? 'Noch keine abgeschlossenen Einkäufe.' : 'No completed trips yet.';

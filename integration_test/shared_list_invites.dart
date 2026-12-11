@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:keks/shopping_list_store.dart';
 import 'package:uuid/uuid.dart';
 
@@ -41,20 +42,42 @@ class SharedListInvites {
     return _tokenPattern.hasMatch(token) ? token : null;
   }
 
-  Future<String> share(ShoppingList list, List<ShoppingItem> items) async {
-    final listRef = firestore
-        .collection('testLists')
-        .doc('${uid}_${list.uuid}');
+  /// Create the first remote snapshot, or verify an interrupted import.
+  /// Never replace a remote list that may already have been edited.
+  Future<String> prepareList(ShoppingList list, List<ShoppingItem> items) async {
+    final listRef = firestore.collection('testLists').doc('${uid}_${list.uuid}');
+    await firestore.runTransaction((txn) async {
+      final existing = await txn.get(listRef);
+      if (existing.exists) {
+        if (existing.data()?['owner'] != uid ||
+            existing.data()?['title'] != list.title) {
+          throw StateError('Existing shared list has a different identity');
+        }
+        return;
+      }
+      txn.set(listRef, {'owner': uid, 'title': list.title});
+      for (final item in items) {
+        final id = SharedListItems.documentId(item.name);
+        txn.set(listRef.collection('items').doc(id), SharedListItems.fields(item));
+      }
+    });
+    final remote = await SharedListItems(firestore, listRef.id)
+        .loadItems(options: _server);
+    final expected = [...items]..sort((a, b) => a.name.compareTo(b.name));
+    if (!listEquals(remote, expected)) {
+      throw StateError('Remote list differs from the original; no invitation created');
+    }
+    return listRef.id;
+  }
+
+  Future<String> createInvite(String listId) async {
+    final listRef = firestore.collection('testLists').doc(listId);
     final token = const Uuid().v4().replaceAll('-', '');
     final invite = firestore.collection('testInvites').doc(token);
     await firestore.runTransaction((txn) async {
-      final existing = await txn.get(listRef);
-      if (!existing.exists) {
-        txn.set(listRef, {'owner': uid, 'title': list.title});
-        for (final item in items) {
-          final id = SharedListItems.documentId(item.name);
-          txn.set(listRef.collection('items').doc(id), SharedListItems.fields(item));
-        }
+      final list = await txn.get(listRef);
+      if (!list.exists || list.data()?['owner'] != uid) {
+        throw StateError('Only the owner can invite another member');
       }
       txn.set(invite, {'listId': listRef.id, 'owner': uid, 'usedBy': null});
     });

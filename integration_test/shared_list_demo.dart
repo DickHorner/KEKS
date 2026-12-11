@@ -10,6 +10,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'shared_list_access.dart';
 import 'shared_list_invites.dart';
 
 void main() {
@@ -30,13 +31,15 @@ void main() {
     }
   }
 
+  final sharing = DemoSharedListAccess(store, connect);
   runApp(
     KeksApp(
       store: store,
+      sharedLists: sharing,
       openSharing: (context, list) => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) =>
-              SharingPage(list: list, store: store, connect: connect),
+              SharingPage(list: list, sharing: sharing),
         ),
       ),
       onGenerateRoute: (settings) {
@@ -47,7 +50,7 @@ void main() {
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) =>
-              SharingPage(invitation: link, store: store, connect: connect),
+              SharingPage(invitation: link, sharing: sharing),
         );
       },
     ),
@@ -60,8 +63,8 @@ Future<SharedListInvites> _connect() async {
   await auth.useAuthEmulator(emulatorHost, 9099, automaticHostMapping: false);
   final db = FirebaseFirestore.instanceFor(app: app);
   db.useFirestoreEmulator(emulatorHost, 8080, automaticHostMapping: false);
-  final credential = await auth.signInAnonymously();
-  return SharedListInvites(db, credential.user!.uid);
+  final user = auth.currentUser ?? (await auth.signInAnonymously()).user!;
+  return SharedListInvites(db, user.uid);
 }
 
 class SharingPage extends StatefulWidget {
@@ -69,14 +72,12 @@ class SharingPage extends StatefulWidget {
     super.key,
     this.list,
     this.invitation,
-    required this.store,
-    required this.connect,
+    required this.sharing,
   });
 
   final ShoppingList? list;
   final String? invitation;
-  final ShoppingListStore store;
-  final Future<SharedListInvites> Function() connect;
+  final DemoSharedListAccess sharing;
 
   @override
   State<SharingPage> createState() => _SharingPageState();
@@ -107,61 +108,27 @@ class _SharingPageState extends State<SharingPage> {
 
   Future<void> _share() => _run(
     () async {
-      final list = widget.list!;
-      final items = await widget.store.loadItems(list.uuid);
-      final client = await widget.connect();
-      final link = await client.share(list, [
-        for (final item in items)
-          if (item.status != ShoppingItemStatus.hidden) item,
-      ]);
+      final link = await widget.sharing.share(widget.list!);
       if (mounted) setState(() => _link = link);
     },
     _de
-        ? 'Einladung konnte nicht erstellt werden.'
-        : 'Could not create an invitation.',
+        ? 'Einladung konnte nicht erstellt werden. Prüfe den Zugriff und beende ggf. den lokalen Einkauf.'
+        : 'Could not create an invitation. Check access and finish any local trip.',
   );
 
-  Future<void> _join() => _run(
-    () async {
-      final input = _invitation.text;
-      if (SharedListInvites.tokenFrom(input) == null) {
-        throw const FormatException('Invalid invitation');
-      }
-      final client = await widget.connect();
-      final list = await client.join(input);
-      if (!mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (context) => Scaffold(
-            appBar: AppBar(title: Text(list.title)),
-            body: ListView(
-              children: [
-                for (final item in list.items)
-                  ListTile(
-                    leading: Icon(
-                      item.status == ShoppingItemStatus.confirmed
-                          ? Icons.check_box
-                          : Icons.check_box_outline_blank,
-                    ),
-                    title: Text(item.name),
-                    subtitle: Text(
-                      [
-                        if (item.quantity != null) item.quantity.toString(),
-                        if (item.unit.isNotEmpty) item.unit,
-                        if (item.note.isNotEmpty) item.note,
-                      ].join(' '),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      );
-    },
-    _de
-        ? 'Einladung ungültig oder Beitritt fehlgeschlagen.'
-        : 'Invalid invitation or could not join.',
-  );
+  Future<void> _join() async {
+    var joined = false;
+    await _run(
+      () async {
+        await widget.sharing.join(_invitation.text);
+        joined = true;
+      },
+      _de
+          ? 'Einladung ungültig oder Beitritt fehlgeschlagen.'
+          : 'Invalid invitation or could not join.',
+    );
+    if (mounted && joined) Navigator.of(context).pop();
+  }
 
   Future<void> _scan() async {
     final code = await Navigator.of(context)
@@ -180,63 +147,66 @@ class _SharingPageState extends State<SharingPage> {
   @override
   Widget build(BuildContext context) {
     final link = _link;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _de ? 'Liste teilen oder beitreten' : 'Share or join a list',
+    return PopScope(
+      canPop: !_busy,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            _de ? 'Liste teilen oder beitreten' : 'Share or join a list',
+          ),
         ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (widget.list case final list?)
-            FilledButton(
-              onPressed: _busy ? null : _share,
-              child: Text(
-                _de ? '„${list.title}“ teilen' : 'Share “${list.title}”',
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (widget.list case final list?)
+              FilledButton(
+                onPressed: _busy ? null : _share,
+                child: Text(
+                  _de ? '„${list.title}“ teilen' : 'Share “${list.title}”',
+                ),
               ),
-            ),
-          if (link != null) ...[
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Center(
-                child: SizedBox(
-                  width: 220,
-                  child: PrettyQrView.data(
-                    data: link,
-                    decoration: const PrettyQrDecoration(
-                      background: Color(0xFFFFFFFF),
-                      quietZone: PrettyQrQuietZone.modules(4),
+            if (link != null) ...[
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Center(
+                  child: SizedBox(
+                    width: 220,
+                    child: PrettyQrView.data(
+                      data: link,
+                      decoration: const PrettyQrDecoration(
+                        background: Color(0xFFFFFFFF),
+                        quietZone: PrettyQrQuietZone.modules(4),
+                      ),
                     ),
                   ),
                 ),
               ),
+              SelectableText(link),
+              TextButton(
+                onPressed: () => Clipboard.setData(ClipboardData(text: link)),
+                child: Text(_de ? 'Einladung kopieren' : 'Copy invitation'),
+              ),
+            ],
+            const Divider(),
+            TextField(
+              controller: _invitation,
+              decoration: InputDecoration(
+                labelText: _de ? 'Einladung' : 'Invitation',
+              ),
             ),
-            SelectableText(link),
-            TextButton(
-              onPressed: () => Clipboard.setData(ClipboardData(text: link)),
-              child: Text(_de ? 'Einladung kopieren' : 'Copy invitation'),
+            FilledButton(
+              onPressed: _busy ? null : _join,
+              child: Text(_de ? 'Beitreten' : 'Join'),
             ),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _scan,
+              icon: const Icon(Icons.qr_code_scanner),
+              label: Text(_de ? 'Code scannen' : 'Scan code'),
+            ),
+            if (_busy) const LinearProgressIndicator(),
+            if (_error case final error?) Text(error),
           ],
-          const Divider(),
-          TextField(
-            controller: _invitation,
-            decoration: InputDecoration(
-              labelText: _de ? 'Einladung' : 'Invitation',
-            ),
-          ),
-          FilledButton(
-            onPressed: _busy ? null : _join,
-            child: Text(_de ? 'Beitreten' : 'Join'),
-          ),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : _scan,
-            icon: const Icon(Icons.qr_code_scanner),
-            label: Text(_de ? 'Code scannen' : 'Scan code'),
-          ),
-          if (_busy) const LinearProgressIndicator(),
-          if (_error case final error?) Text(error),
-        ],
+        ),
       ),
     );
   }

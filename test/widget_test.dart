@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keks/main.dart';
+import 'package:keks/shared_list_access.dart';
 import 'package:keks/shopping_list_store.dart';
 
 class TestStore implements ShoppingListStore {
@@ -179,6 +182,69 @@ class TestStore implements ShoppingListStore {
         );
       }
     }
+  }
+}
+
+class TestSharedLists extends SharedListAccess {
+  TestSharedLists(this.store, this.reference, List<ShoppingItem> items)
+      : snapshot = (items: items, pendingWrites: false, fromCache: false);
+
+  final TestStore store;
+  final SharedListReference reference;
+  final _events = StreamController<SharedListSnapshot>.broadcast();
+  SharedListSnapshot snapshot;
+  Completer<void>? addAcknowledgement;
+  bool failAdd = false;
+  final additions = <({String name, String? department})>[];
+  final updates = <({ShoppingItem before, ShoppingItem after})>[];
+
+  @override
+  Future<List<SharedListReference>> loadReferences() async => [reference];
+
+  @override
+  Future<void> selectList(String listId) async {
+    expect(listId, reference.localId);
+    store.selection = listId;
+  }
+
+  @override
+  Stream<SharedListSnapshot> watch(SharedListReference ref) async* {
+    expect(ref, reference);
+    yield snapshot;
+    yield* _events.stream;
+  }
+
+  void emit(List<ShoppingItem> items, {bool pending = false, bool cached = false}) {
+    snapshot = (items: items, pendingWrites: pending, fromCache: cached);
+    _events.add(snapshot);
+  }
+
+  void rejectAccess() => _events.addError(StateError('Access revoked'));
+
+  void refreshReferences() => notifyListeners();
+
+  @override
+  Future<void> addItem(
+    SharedListReference ref, String name, {String? department}
+  ) async {
+    expect(ref, reference);
+    additions.add((name: name, department: department));
+    if (failAdd) throw StateError('Write rejected');
+    await addAcknowledgement?.future;
+  }
+
+  @override
+  Future<void> updateItem(
+    SharedListReference ref, ShoppingItem before, ShoppingItem after,
+  ) async {
+    expect(ref, reference);
+    updates.add((before: before, after: after));
+  }
+
+  @override
+  void dispose() {
+    unawaited(_events.close());
+    super.dispose();
   }
 }
 
@@ -394,6 +460,178 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Jetzt einkaufen').hitTestable(), findsOneWidget);
     expect(find.text('Einkaufshistorie').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('Shared selection uses live snapshots and does not block on acknowledgements', (tester) async {
+    final shared = await store.createList('Weekend');
+    final archived = await store.addItem(shared.uuid, 'Archived item');
+    final privateItem = await store.addItem('default', 'Private item');
+    store.failLoadFor = shared.uuid;
+    final reference = (localId: shared.uuid, remoteId: 'owner_remote', accountUid: 'guest');
+    const milk = (name: 'Milk', status: ShoppingItemStatus.visible, quantity: null,
+        unit: '', department: 'dairy', note: '');
+    const rice = (name: 'Rice', status: ShoppingItemStatus.visible, quantity: null,
+        unit: '', department: null, note: '');
+    final sharing = TestSharedLists(store, reference, [milk]);
+    addTearDown(sharing.dispose);
+    final acknowledged = Completer<void>();
+    sharing.addAcknowledgement = acknowledged;
+
+    await tester.pumpWidget(KeksApp(store: store, sharedLists: sharing));
+    await tester.pumpAndSettle();
+    expect(find.text('Weekend (shared)'), findsOneWidget);
+    expect(find.widgetWithText(CheckboxListTile, 'Milk'), findsOneWidget);
+    expect(find.text('Archived item'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'Rice');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+    expect(sharing.additions, [(name: 'Rice', department: null)]);
+    // No synthetic row until the shared cache actually emits its snapshot.
+    expect(find.widgetWithText(CheckboxListTile, 'Rice'), findsNothing);
+    sharing.emit([milk, rice], pending: true, cached: true);
+    await tester.pumpAndSettle();
+    expect(find.text('Changes pending'), findsOneWidget);
+    expect(find.widgetWithText(CheckboxListTile, 'Rice'), findsOneWidget);
+    final milkRow = find.widgetWithText(CheckboxListTile, 'Milk');
+    expect(tester.widget<CheckboxListTile>(milkRow).onChanged, isNotNull);
+    await tester.tap(milkRow);
+    await tester.pumpAndSettle();
+    expect(sharing.updates.single.before, milk);
+    expect(sharing.updates.single.after.status, ShoppingItemStatus.confirmed);
+    expect(tester.widget<CheckboxListTile>(milkRow).value, isFalse);
+    const checked = (name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 2,
+        unit: 'l', department: 'dairy', note: 'Remote edit');
+    sharing.emit([checked, rice], pending: true);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(milkRow).value, isTrue);
+    expect(find.text('Remote edit'), findsOneWidget);
+    expect(find.text('2 l'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Clear'));
+    await tester.pumpAndSettle();
+    expect(sharing.updates.last.before, checked);
+    expect(sharing.updates.last.after.status, ShoppingItemStatus.hidden);
+    expect(store.itemsByList[shared.uuid], [archived]);
+
+    acknowledged.complete();
+    sharing.emit([rice]);
+    await tester.pumpAndSettle();
+    expect(find.text('Changes pending'), findsNothing);
+    expect(find.widgetWithText(CheckboxListTile, 'Milk'), findsNothing);
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Shopping list').last);
+    await tester.pumpAndSettle();
+    expect(store.selection, 'default');
+    expect(find.widgetWithText(CheckboxListTile, 'Private item'), findsOneWidget);
+    sharing.emit([milk, rice]);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(CheckboxListTile, 'Milk'), findsNothing);
+    expect(store.items, [privateItem]);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Shared detail editor keeps its original snapshot during live edits', (tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final list = await store.createList('Weekend');
+    final ref = (localId: list.uuid, remoteId: 'owner_remote', accountUid: 'guest');
+    const before = (name: 'Milk', status: ShoppingItemStatus.visible, quantity: 1,
+        unit: 'l', department: 'dairy', note: '');
+    const remote = (name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 3,
+        unit: 'l', department: 'dairy', note: '');
+    final sharing = TestSharedLists(store, ref, [before]);
+    addTearDown(sharing.dispose);
+    await tester.pumpWidget(KeksApp(store: store, sharedLists: sharing));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, '1 l'));
+    await tester.pumpAndSettle();
+    final note = find.descendant(
+      of: find.byKey(const ValueKey('item-note')), matching: find.byType(TextField),
+    );
+    await tester.enterText(note, 'Organic');
+    await tester.pumpAndSettle();
+    sharing.emit([remote]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(sharing.updates.single, (before: before, after: (
+      name: before.name, status: before.status, quantity: before.quantity,
+      unit: before.unit, department: before.department, note: 'Organic',
+    )));
+    expect(find.text('3 l'), findsOneWidget);
+    expect(tester.widget<CheckboxListTile>(
+      find.widgetWithText(CheckboxListTile, 'Milk'),
+    ).value, isTrue);
+    expect(store.itemsByList[list.uuid], isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Shared errors never reopen the local archive and private lists remain available', (tester) async {
+    final list = await store.createList('Weekend');
+    await store.addItem(list.uuid, 'Archived item');
+    await store.addItem('default', 'Private item');
+    final ref = (localId: list.uuid, remoteId: 'owner_remote', accountUid: 'guest');
+    final sharing = TestSharedLists(store, ref, []);
+    addTearDown(sharing.dispose);
+    store.selection = 'default';
+    await tester.pumpWidget(KeksApp(store: store, sharedLists: sharing));
+    await tester.pumpAndSettle();
+
+    // Registering/joining a list refreshes the usual list selection.
+    store.selection = list.uuid;
+    sharing.refreshReferences();
+    await tester.pumpAndSettle();
+    expect(find.text('Weekend (shared)'), findsOneWidget);
+    expect(find.text('Archived item'), findsNothing);
+    sharing.rejectAccess();
+    await tester.pumpAndSettle();
+    expect(find.text('Shared list unavailable. Check your connection and access.'), findsOneWidget);
+    expect(find.text('Archived item'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Shopping list').last);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(CheckboxListTile, 'Private item'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Rejected shared add restores input and supports keyboard retry', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    final list = await store.createList('Weekend');
+    final ref = (localId: list.uuid, remoteId: 'owner_remote', accountUid: 'guest');
+    final sharing = TestSharedLists(store, ref, [])..failAdd = true;
+    addTearDown(sharing.dispose);
+    await tester.pumpWidget(KeksApp(store: store, sharedLists: sharing));
+    await tester.pumpAndSettle();
+    final input = find.byType(TextField);
+    final addButton = find.widgetWithText(FilledButton, 'Add');
+    await tester.enterText(input, 'Rice');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(addButton).onPressed, isNotNull);
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Could not save item. Try again.'), findsOneWidget);
+    expect(tester.widget<TextField>(input).controller!.text, 'Rice');
+    expect(tester.getRect(find.byType(SnackBar)).bottom,
+        lessThanOrEqualTo(tester.getRect(addButton).top));
+    sharing.failAdd = false;
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+    expect(sharing.additions.length, 2);
+    expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+    expect(store.itemsByList[list.uuid], isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('Passes the selected list to the sharing action', (tester) async {

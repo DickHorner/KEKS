@@ -6,6 +6,7 @@ on:
       - "android/**"
       - "firebase/**"
       - "integration_test/**"
+      - "lib/**"
       - "pubspec.yaml"
       - "pubspec.lock"
       - "tools/check_shared_list_rules.py"

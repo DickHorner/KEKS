@@ -208,6 +208,22 @@ class LocalShoppingListStore implements ShoppingListStore {
     ];
   }
 
+  Future<void> _requirePrivateList(DatabaseExecutor db, String listId) async {
+    final refs = await db.query('shopping_shared_lists',
+      columns: ['list_uuid'], where: 'list_uuid = ?', whereArgs: [listId]);
+    if (refs.isNotEmpty) throw StateError('Use the shared list backend');
+  }
+
+  Future<bool> hasActiveTrip(String listId) async =>
+      _hasActiveTrip(await _database, listId);
+
+  Future<bool> _hasActiveTrip(DatabaseExecutor db, String listId) async {
+    final active = await db.query('shopping_trips', columns: ['id'],
+      where: 'list_uuid = ? AND finished_at IS NULL', whereArgs: [listId],
+      limit: 1);
+    return active.isNotEmpty;
+  }
+
   Future<List<SharedListReference>> loadSharedListReferences() async {
     final db = await _database;
     final rows = await db.query('shopping_shared_lists');
@@ -261,10 +277,9 @@ class LocalShoppingListStore implements ShoppingListStore {
         final rows = await txn.query('shopping_lists',
           where: 'uuid = ?', whereArgs: [id]);
         if (rows.isEmpty) throw StateError('Shopping list not found');
-        final active = await txn.query('shopping_trips', columns: ['id'],
-          where: 'list_uuid = ? AND finished_at IS NULL', whereArgs: [id],
-          limit: 1);
-        if (active.isNotEmpty) throw StateError('Finish the active trip before sharing');
+        if (await _hasActiveTrip(txn, id)) {
+          throw StateError('Finish the active trip before sharing');
+        }
         // Keep the original local title, rows and trip history intact.
         title = rows.single['title'] as String;
       } else {
@@ -312,10 +327,13 @@ class LocalShoppingListStore implements ShoppingListStore {
   }
 
   @override
-  Future<List<ShoppingItem>> loadItems(String listId) async =>
-      _loadItems(await _database, listId);
+  Future<List<ShoppingItem>> loadItems(String listId) async {
+    final db = await _database;
+    return db.transaction((txn) => _loadItems(txn, listId));
+  }
 
   Future<List<ShoppingItem>> _loadItems(DatabaseExecutor db, String listId) async {
+    await _requirePrivateList(db, listId);
     final rows = await db.query(
       'shopping_items',
       columns: ['name', 'status', 'quantity', 'quantity_set', 'unit', 'department', 'note'],
@@ -346,6 +364,7 @@ class LocalShoppingListStore implements ShoppingListStore {
     final now = DateTime.now().millisecondsSinceEpoch;
     final status = ShoppingItemStatus.visible;
     final row = await db.transaction((txn) async {
+      await _requirePrivateList(txn, listId);
       await txn.insert('shopping_items', {
         'list_uuid': listId,
         'name': name,
@@ -386,17 +405,20 @@ class LocalShoppingListStore implements ShoppingListStore {
   ) async {
     final db = await _database;
     final now = DateTime.now().millisecondsSinceEpoch;
-    final count = await db.update(
-      'shopping_items',
-      {
-        'status': status.name,
-        'timestamp': now,
-        if (status == ShoppingItemStatus.confirmed) 'last_confirmed': now,
-      },
-      where: 'list_uuid = ? AND name = ?',
-      whereArgs: [listId, name],
-    );
-    if (count != 1) throw StateError('Shopping item not found');
+    await db.transaction((txn) async {
+      await _requirePrivateList(txn, listId);
+      final count = await txn.update(
+        'shopping_items',
+        {
+          'status': status.name,
+          'timestamp': now,
+          if (status == ShoppingItemStatus.confirmed) 'last_confirmed': now,
+        },
+        where: 'list_uuid = ? AND name = ?',
+        whereArgs: [listId, name],
+      );
+      if (count != 1) throw StateError('Shopping item not found');
+    });
   }
 
   @override
@@ -415,34 +437,40 @@ class LocalShoppingListStore implements ShoppingListStore {
       throw ArgumentError.value(quantity, 'quantity', 'Must be positive');
     }
     final db = await _database;
-    final count = await db.update(
-      'shopping_items',
-      {
-        'quantity': quantity ?? 1,
-        'quantity_set': quantity == null ? 0 : 1,
-        'unit': unit.trim(),
-        'department': ?department,
-        if (note != null) 'note': note.trim(),
-        'timestamp': DateTime.now().millisecondsSinceEpoch,
-      },
-      where: 'list_uuid = ? AND name = ?',
-      whereArgs: [listId, name],
-    );
-    if (count != 1) throw StateError('Shopping item not found');
+    await db.transaction((txn) async {
+      await _requirePrivateList(txn, listId);
+      final count = await txn.update(
+        'shopping_items',
+        {
+          'quantity': quantity ?? 1,
+          'quantity_set': quantity == null ? 0 : 1,
+          'unit': unit.trim(),
+          'department': ?department,
+          if (note != null) 'note': note.trim(),
+          'timestamp': DateTime.now().millisecondsSinceEpoch,
+        },
+        where: 'list_uuid = ? AND name = ?',
+        whereArgs: [listId, name],
+      );
+      if (count != 1) throw StateError('Shopping item not found');
+    });
   }
 
   @override
   Future<void> clearConfirmed(String listId) async {
     final db = await _database;
-    await db.update(
-      'shopping_items',
-      {
-        'status': ShoppingItemStatus.hidden.name,
-        'timestamp': DateTime.now().millisecondsSinceEpoch,
-      },
-      where: 'list_uuid = ? AND status = ?',
-      whereArgs: [listId, ShoppingItemStatus.confirmed.name],
-    );
+    await db.transaction((txn) async {
+      await _requirePrivateList(txn, listId);
+      await txn.update(
+        'shopping_items',
+        {
+          'status': ShoppingItemStatus.hidden.name,
+          'timestamp': DateTime.now().millisecondsSinceEpoch,
+        },
+        where: 'list_uuid = ? AND status = ?',
+        whereArgs: [listId, ShoppingItemStatus.confirmed.name],
+      );
+    });
   }
 
   ShoppingTrip _trip(Map<String, Object?> row) {
@@ -480,6 +508,7 @@ class LocalShoppingListStore implements ShoppingListStore {
   Future<ActiveTrip> startTrip(String listId) async {
     final db = await _database;
     return db.transaction((txn) async {
+      await _requirePrivateList(txn, listId);
       final active = await txn.query('shopping_trips', columns: ['id'],
         where: 'list_uuid = ? AND finished_at IS NULL', whereArgs: [listId]);
       final id = active.singleOrNull?['id'] as int? ?? await txn.insert('shopping_trips', {
