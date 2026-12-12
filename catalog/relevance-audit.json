@@ -1,0 +1,210 @@
+{
+  "baseline": "2e12a9782888a699035bff92f0a99ac3f91308b3",
+  "catalog_blob": "0b5688101d95d14308df11d712e0e5be377639f2",
+  "profiles": [
+    "supermarket",
+    "drugstore",
+    "hardware"
+  ],
+  "status": "partial first pass; not independently reviewed",
+  "rules": {
+    "E1": "Specialized replacement component; structural exclusion under #36, not a claim of absence from every store."
+  },
+  "source": {
+    "url": "https://github.com/DickHorner/KEKS/blob/2e12a9782888a699035bff92f0a99ac3f91308b3/catalog/shopify/categories.json",
+    "date": "2026-12-12",
+    "finding": "Pinned bilingual labels and parent families establish the specific component purpose."
+  },
+  "columns": [
+    "refs",
+    "de",
+    "en",
+    "decisions in profile order",
+    "rule",
+    "reason"
+  ],
+  "rows": [
+    [
+      [
+        "shopify:hg-10-9-13-2"
+      ],
+      "Bügelbrettbeine",
+      "Ironing Board Legs",
+      [
+        "EXCLUDE",
+        "EXCLUDE",
+        "EXCLUDE"
+      ],
+      "E1",
+      "Bügelbrett-Ersatzteile"
+    ],
+    [
+      [
+        "shopify:hg-10-9-13-3"
+      ],
+      "Bügelbrett-Fußkappen",
+      "Ironing Board Foot Caps",
+      [
+        "EXCLUDE",
+        "EXCLUDE",
+        "EXCLUDE"
+      ],
+      "E1",
+      "Bügelbrett-Ersatzteile"
+    ],
+    [
+      [
+        "shopify:hg-11-10-8-2"
+      ],
+      "Terrinendeckel",
+      "Tureen Lids",
+      [
+        "EXCLUDE",
+        "EXCLUDE",
+        "EXCLUDE"
+      ],
+      "E1",
+      "Passender Deckel für Terrine"
+    ],
+    [
+      [
+        "shopify:hg-11-10-8-4"
+      ],
+      "Saucièren-Deckel",
+      "Gravy Boat Lids",
+      [
+        "EXCLUDE",
+        "EXCLUDE",
+        "EXCLUDE"
+      ],
+      "E1",
+      "Passender Deckel für Saucière"
+    ],
+    [
+      [
+        "shopify:hg-11-2-5-3-2"
+      ],
+      "Dichtungen",
+      "Gaskets",
+      [
+        "EXCLUDE",
+        "EXCLUDE",
+        "EXCLUDE"
+      ],
+      "E1",
+      "Schnellkochtopf-spezifische Dichtung, keine allgemeine Dichtung"
+    ],
+    [
+      [
+        "shopify:hg-11-2-5-3-3"
+      ],
+      "Griffe",
+      "Handles",
+      [
+        "EXCLUDE",
+        "EXCLUDE",
+        "EXCLUDE"
+      ],
+      "E1",
+      "Schnellkochtopf-spezifischer Griff"
+    ],
+    [
+      [
+        "shopify:hg-11-2-5-3-6"
+      ],
+      "Ventile",
+      "Valves",
+      [
+        "EXCLUDE",
+        "EXCLUDE",
+        "EXCLUDE"
+      ],
+      "E1",
+      "Schnellkochtopf-spezifisches Ventil"
+    ],
+    [
+      [
+        "shopify:hg-11-2-5-3-7"
+      ],
+      "Innentöpfe für Schnellkochtöpfe",
+      "Pressure Cooker Inner Pots",
+      [
+        "EXCLUDE",
+        "EXCLUDE",
+        "EXCLUDE"
+      ],
+      "E1",
+      "Passender Innentopf für Schnellkochtopf"
+    ],
+    [
+      [
+        "shopify:hg-11-8-16-5"
+      ],
+      "Ersatzsonden",
+      "Replacement Probes",
+      [
+        "EXCLUDE",
+        "EXCLUDE",
+        "EXCLUDE"
+      ],
+      "E1",
+      "Küchenthermometer-Ersatzsonde"
+    ],
+    [
+      [
+        "shopify:hg-11-8-16-6"
+      ],
+      "Drahtlose Empfänger",
+      "Wireless Receivers",
+      [
+        "EXCLUDE",
+        "EXCLUDE",
+        "EXCLUDE"
+      ],
+      "E1",
+      "Küchenthermometer-spezifischer Empfänger"
+    ],
+    [
+      [
+        "shopify:hg-11-8-24-1"
+      ],
+      "Elektromesser-Ersatzklingen",
+      "Electric Knife Replacement Blades",
+      [
+        "EXCLUDE",
+        "EXCLUDE",
+        "EXCLUDE"
+      ],
+      "E1",
+      "Elektromesser-Ersatzklinge"
+    ],
+    [
+      [
+        "shopify:hg-11-8-58-1"
+      ],
+      "Pizzaschneiderklingen",
+      "Pizza Cutter Blades",
+      [
+        "EXCLUDE",
+        "EXCLUDE",
+        "EXCLUDE"
+      ],
+      "E1",
+      "Pizzaschneider-Ersatzklinge"
+    ],
+    [
+      [
+        "shopify:hg-11-8-58-6"
+      ],
+      "Pizzaschneidergriffe",
+      "Pizza Cutter Handles",
+      [
+        "EXCLUDE",
+        "EXCLUDE",
+        "EXCLUDE"
+      ],
+      "E1",
+      "Pizzaschneider-Ersatzgriff"
+    ]
+  ]
+}
