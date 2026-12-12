@@ -138,7 +138,7 @@ void main() {
     expect(catalog.suggest('blueberry ja', 'en').first.name, 'Blueberry Jam');
     expect(catalog.lookup('Kaffeekapseln')?.units.first, 'pack');
     expect(catalog.lookup('Frozen Pizza Dough')?.department, 'frozen');
-    expect(catalog.lookup('Pizzateig')?.department, 'deli');
+    expect(catalog.lookup('Pizzateig')?.department, 'convenience');
   });
 
   test('Separates butcher, deli and frozen purchase forms', () async {
@@ -148,7 +148,7 @@ void main() {
       'Ox Cheeks': ('meat_fish', 'g'),
       'Räuchermakrelenfilet': ('deli', 'g'),
       'Deli Chicken Breast': ('deli', 'g'),
-      'Chilled Ravioli': ('deli', 'pack'),
+      'Chilled Ravioli': ('convenience', 'pack'),
       'TK-Blätterteig': ('frozen', 'pack'),
     };
     for (final entry in cases.entries) {
@@ -158,6 +158,29 @@ void main() {
     }
     expect(catalog.lookup('Ham')?.id, isNot(catalog.lookup('Cooked Ham')?.id));
     expect(catalog.lookup('Cod')?.id, isNot(catalog.lookup('Cod Fillet')?.id));
+  });
+
+  test('Separates convenience from dried, canned and frozen products', () async {
+    final catalog = await ShoppingCatalog.load();
+    final cases = {
+      'Fertignudelteig': ('convenience', 'pack'),
+      'Tortellini': ('convenience', 'pack'),
+      'Fresh Pasta': ('convenience', 'pack'),
+      'Frische Eiernudeln': ('convenience', 'pack'),
+      'Frische Gnocchi': ('convenience', 'pack'),
+      'Fertigsuppe': ('convenience', 'pack'),
+      'Chilled Lentil Soup': ('convenience', 'pack'),
+      'Tütensuppe': ('preserved', 'pack'),
+      'Canned Soup': ('preserved', 'can'),
+      'Pasta': ('grains', 'g'),
+      'Frozen Lasagna': ('frozen', 'piece'),
+    };
+    for (final entry in cases.entries) {
+      final item = catalog.lookup(entry.key);
+      expect((item?.department, item?.units.first), entry.value, reason: entry.key);
+    }
+    expect(catalog.suggest('fertignudel', 'de').first.product.department, 'convenience');
+    expect(catalog.lookup('Fertigsuppe')?.id, isNot(catalog.lookup('Tütensuppe')?.id));
   });
 
   test('Leaves generic filters open and resolves qualified household supplies',

@@ -23,7 +23,7 @@ class ShoppingCatalog {
   static const departments = [
     'produce', 'bakery', 'grains', 'baking', 'breakfast', 'preserved',
     'seasoning', 'coffee_tea', 'snacks', 'household', 'hygiene', 'baby',
-    'pet', 'meat_fish', 'deli', 'dairy', 'frozen', 'drinks', 'non_food',
+    'pet', 'meat_fish', 'deli', 'convenience', 'dairy', 'frozen', 'drinks', 'non_food',
     'other',
   ];
 

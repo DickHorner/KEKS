@@ -103,6 +103,7 @@ class KeksStrings {
     'pet' => _de ? 'Tierbedarf' : 'Pet supplies',
     'meat_fish' => _de ? 'Fleisch und Fisch' : 'Meat and fish',
     'deli' => _de ? 'Wurst und Feinkost' : 'Deli',
+    'convenience' => _de ? 'Convenience / Fertiggerichte' : 'Prepared foods',
     'dairy' => _de ? 'Milchprodukte und Eier' : 'Dairy and eggs',
     'frozen' => _de ? 'Tiefkühlkost' : 'Frozen',
     'drinks' => _de ? 'Getränke' : 'Drinks',

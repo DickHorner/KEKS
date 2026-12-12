@@ -95,6 +95,12 @@ The ordinary item editor can correct it without renaming or merging a row.
 This is a KEKS decision, not a claim about Agrama. No extra table or change
 to the existing quantity/unit contract or list identity is required.
 
+The convenience department separates fresh pasta, prepared dough and
+ready-to-heat meals/soups from deli goods. Existing explicit manual
+departments remain unchanged; inferred departments use the updated
+catalog. Dry pasta, frozen food, instant dry soup and canned soup
+remain separate. No schema change is needed.
+
 Schema v4 distinguishes an unspecified quantity from a user-entered integer.
 A single quantity_set column preserves the existing positive integer schema:
 0 means no quantity (the internal placeholder 1 is not exposed), 1 means

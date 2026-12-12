@@ -207,6 +207,31 @@ pinned catalog sources, licenses and frozen benchmark remain unchanged.
 
 This projection has 1943 rows and occupies 208951 UTF-8 bytes.
 
+## Convenience / prepared foods (12 December 2026)
+
+A new department separates fresh or ready-to-heat convenience products
+from deli counter goods, dried pasta, canned and frozen products.
+Existing fresh egg pasta, chilled tortellini, ravioli, gnocchi, pizza
+dough and puff pastry retain their source IDs and use the new department.
+The pinned Shopify families for pasta, dough, prepared meals and soups
+support narrower authored variants: fresh pasta and pasta dough,
+Maultaschen, Schupfnudeln, fresh Spätzle, chilled lasagna, prepared meals
+and ready-made soups. Dry instant and canned soups remain shelf-stable
+preserved foods; frozen products keep their existing category. Unqualified
+Tortellini and Ravioli default to the fresh form, with qualified variants
+where available. Pack is the initial unit for most prepared foods.
+
+The frozen original benchmark and department sample are unchanged.
+The historical deli sample now intentionally scores its two moved fresh
+pasta cases against the old category. New exact-name regressions are
+separate; no accuracy claim is made from those curated examples.
+Existing German number forms remain valid; new aliases are literal until
+a future lexicon regeneration. Original source licenses and IDs retained.
+The combined projection has 2,070 rows and 20 departments, including 17
+prepared-food records. A byte-exact reconstruction of the previous
+projection and the new projection using the existing merge/refinement
+algorithm found no new normalized-name collisions.
+
 ## Remaining exact-name ambiguity
 
 German: Brezeln, Brotbeutel, Feuchttücher, Kamm, Kämme, Trimmer, Zange.
