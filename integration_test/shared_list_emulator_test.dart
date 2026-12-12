@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:keks/main.dart';
 import 'package:keks/shopping_list_store.dart';
-import 'package:material_ui/material_ui.dart' show CheckboxListTile, Locale, SizedBox;
+import 'package:material_ui/material_ui.dart' show Checkbox, ListTile, Locale, SizedBox, ValueKey;
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
@@ -242,12 +242,13 @@ void main() {
     addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
     await tester.pumpWidget(KeksApp(store: ownerStore, sharedLists: ownerAccess));
     Future<void> waitForRow(String name) async {
-      final row = find.widgetWithText(CheckboxListTile, name);
+      final row = find.byKey(ValueKey('item:$name'));
       final deadline = DateTime.now().add(_timeout);
       while (row.evaluate().isEmpty && DateTime.now().isBefore(deadline)) {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(row, findsOneWidget);
+      expect(tester.widget<ListTile>(row).leading, isA<Checkbox>());
     }
     await waitForRow('Eggs');
 
@@ -256,7 +257,7 @@ void main() {
     ).timeout(_timeout);
     await guestAccess.addItem(guestRef, '  Flour  ').timeout(_timeout);
     await waitForRow('Flour');
-    expect(find.widgetWithText(CheckboxListTile, 'Private'), findsNothing);
+    expect(find.byKey(const ValueKey('item:Private')), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
     final initial = (await added).items.singleWhere((entry) => entry.name == 'Flour');
@@ -336,6 +337,32 @@ void main() {
     await expectLater(
       outsiderInvites.join(link).timeout(_timeout),
       _permissionDenied,
+    );
+
+    await guestAccess.addItem(
+      guestRef, 'Yogurt', department: 'dairy',
+      details: (quantity: 2, unit: 'pack', note: 'Plain'),
+    ).timeout(_timeout);
+    final yogurt = (await ownerItems.loadItems(options: _server).timeout(_timeout))
+        .singleWhere((entry) => entry.name == 'Yogurt');
+    expect(yogurt, (
+      name: 'Yogurt', status: ShoppingItemStatus.visible, quantity: 2,
+      unit: 'pack', department: 'dairy', note: 'Plain',
+    ));
+    final newer = (
+      name: yogurt.name, status: yogurt.status, quantity: yogurt.quantity,
+      unit: yogurt.unit, department: yogurt.department, note: 'Remote note',
+    );
+    await ownerAccess.updateItem(ownerRef, yogurt, newer).timeout(_timeout);
+    await guestAccess.addItem(
+      guestRef, yogurt.name, department: yogurt.department, before: yogurt,
+      details: (quantity: 3, unit: yogurt.unit, note: yogurt.note),
+    ).timeout(_timeout);
+    expect(
+      (await ownerItems.loadItems(options: _server).timeout(_timeout))
+          .singleWhere((entry) => entry.name == yogurt.name),
+      (name: yogurt.name, status: yogurt.status, quantity: 3,
+        unit: yogurt.unit, department: yogurt.department, note: 'Remote note'),
     );
 
     await owner.firestore.doc(guestMember.path).delete().timeout(_timeout);
