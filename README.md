@@ -4,13 +4,13 @@
 <p align="center">A simple, shared shopping list for Android. Free and open source.</p>
 <p align="center">
   <a href="#the-idea">The idea</a> &middot;
-  <a href="#planned-features">Features</a> &middot;
+  <a href="#features">Features</a> &middot;
   <a href="#project-status">Status</a> &middot;
   <a href="#under-the-hood">Technology</a> &middot;
   <a href="#contributing">Contributing</a>
 </p>
 
-> **Early development:** K.E.K.S. is currently a project in early development. Experimental alpha builds are distributed through [GitHub Releases](https://github.com/DickHorner/KEKS/releases). The features below describe what we are building, not what has already shipped.
+> **Early development:** K.E.K.S. is currently a project in early development. Experimental alpha builds are distributed through [GitHub Releases](https://github.com/DickHorner/KEKS/releases). Local shopping features are implemented; shared-list support is still in development.
 
 ## The idea
 
@@ -22,7 +22,7 @@ K.E.K.S. is an independent, open-source project inspired by Agrama, a discontinu
 
 **A shopping list. Not an inventory management system.**
 
-## Planned features
+## Features
 
 | Feature | What it means in everyday use |
 | --- | --- |
@@ -30,10 +30,10 @@ K.E.K.S. is an independent, open-source project inspired by Agrama, a discontinu
 | Quick entry | Add items with minimal interaction and suggestions from previous purchases. |
 | Quantities and units | Specify how much you need. |
 | Check off items | Mark items as purchased, restore them or clear completed items. |
-| Share by link | Invite family, friends or flatmates to a list. |
-| Live synchronization | See changes from other participants without manual refreshing. |
-| Offline use | Continue shopping without a connection; sync shared changes when back online. |
-| No registration | Start locally without an account; share without entering an email or password. |
+| Share by link | Debug/emulator implementation; production acceptance pending. |
+| Live synchronization | Debug/emulator implementation; production acceptance pending. |
+| Offline use | Local shopping works offline; shared offline synchronization is still under validation. |
+| No registration | Local use requires no account; sharing uses anonymous technical identity in the debug implementation. |
 | Light and dark themes | Use the appearance that suits you. |
 | German and English | Start with two supported languages. |
 
@@ -53,9 +53,13 @@ K.E.K.S. is being developed in small, testable steps.
 - [x] Implement multiple independent local shopping lists.
 - [x] Implement item history and suggestions.
 - [x] Implement integer quantities and optional units.
-- [ ] Validate shared-list synchronization, access control and offline conflicts.
-- [ ] Implement invitation links and shared-list management.
-- [ ] Prepare a first installable release.
+- [x] Publish signed installable ARM64 alpha prereleases ([releases](https://github.com/DickHorner/KEKS/releases)).
+- [x] Implement offline catalog, unit hints and merchandise groups ([#17](https://github.com/DickHorner/KEKS/issues/17)).
+- [x] Implement local shopping sessions and outcomes ([#23](https://github.com/DickHorner/KEKS/issues/23)).
+- [x] Integrate shared-list invitation and editing foundations in the debug/emulator entry point ([PR #30](https://github.com/DickHorner/KEKS/pull/30)).
+- [ ] Complete production shared-list management, security and offline acceptance ([#21](https://github.com/DickHorner/KEKS/issues/21)).
+- [ ] Audit catalog relevance and physical shopping groups ([#35](https://github.com/DickHorner/KEKS/issues/35), [quality contract](docs/smart-shopping.md)).
+- [ ] Add assortment profiles ([#33](https://github.com/DickHorner/KEKS/issues/33)).
 
 CI builds debug and optimized ARM64 test APKs. User-facing alpha releases are published only by an explicit maintainer workflow run on main with release notes. See [the build instructions](docs/bootstrap.md) and [alpha release / Obtainium setup](docs/alpha-releases.md). No stable release is available yet.
 

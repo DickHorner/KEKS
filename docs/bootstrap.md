@@ -12,12 +12,17 @@ is localized for display, without rewriting stored or user-defined titles.
 The theme uses a muted green accent in light and dark mode. No product icons,
 image tiles or bottom navigation are used.
 
-Catalog lookup, unit hints, merchandise groups and store ordering are not
-implemented by this UI slice. See [smart shopping design](smart-shopping.md).
+Offline catalog lookup, unit hints and merchandise grouping are implemented
+(PR #18). Local shopping sessions and outcomes are implemented (PR #24).
+Catalog relevance and physical shopping grouping are being revised under
+[#35](https://github.com/DickHorner/KEKS/issues/35); configurable assortment
+profiles remain open (#33). See [smart shopping design](smart-shopping.md).
 
 The [reference data model](agrama-reference.md) records the
-Agrama evidence and deliberate K.E.K.S. decisions. Firebase and sharing are not
-implemented.
+Agrama evidence and deliberate K.E.K.S. decisions. Firebase sharing foundations
+are integrated in the debug/emulator entry point (PR #30), not the production
+release entry point. Production acceptance remains open in #21; see
+[shared-list emulator](shared-list-emulator.md).
 
 Use Flutter 3.50.1 and JDK 17. The Android scaffold and application dependency
 lockfile are versioned. From a clean checkout run:
