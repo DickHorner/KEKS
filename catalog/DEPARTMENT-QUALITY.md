@@ -71,3 +71,11 @@ coffee and vacuum filters remain distinct.
 Additional source-family reviews cover ground and dried seasonings,
 dry noodles and grains, ready-to-eat popcorn, and general-purpose
 fasteners, bits and plant supports. Neither evaluation fixture changed.
+
+## Taxonomy extension (12 December 2026)
+
+The convenience department was added after the frozen sample. Fresh cheese
+tortellini and fresh potato gnocchi are now intentionally classified as
+convenience rather than deli. Historical scores are not directly comparable
+for those rows. The sample and its checksum remain unchanged; targeted
+regression cases for the new group are separate.

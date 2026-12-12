@@ -79,6 +79,12 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   SharedListSnapshot? _sharedSnapshot;
   StreamSubscription<SharedListSnapshot>? _sharedSubscription;
   int _viewGeneration = 0;
+  ({
+    String listId,
+    String name,
+    ShoppingItemDetails details,
+    ShoppingItem? before,
+  })? _failedAdd;
 
   @override
   void initState() {
@@ -294,7 +300,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
 
   // Shared writes may await a server acknowledgement while offline. The
   // Firestore listener, not this future, owns the visible item snapshot.
-  Future<void> _writeShared(
+  Future<bool> _writeShared(
     SharedListReference reference,
     Future<void> Function() write,
     String failure, {
@@ -302,8 +308,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   }) async {
     try {
       await write();
+      return true;
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted) return false;
       debugPrint('Shared shopping list write failed: $error');
       if (_listId == reference.localId &&
           restoreInput != null && _controller.text.isEmpty) {
@@ -312,6 +319,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(failure)),
       );
+      return false;
     }
   }
 
@@ -321,23 +329,50 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   );
 
   Future<void> _addItem(String name, {String? department}) async {
-    if (_saving || _items == null || name.trim().isEmpty) return;
-    final input = _controller.text;
+    name = name.trim();
+    if (_saving || _items == null || name.isEmpty) return;
+    final listId = _listId!;
+    final generation = _viewGeneration;
+    final current = _items!.where((item) => item.name == name).singleOrNull;
+    final failed = _failedAdd;
+    final retry = failed?.listId == listId && failed?.name == name
+        ? failed : null;
+    final before = retry == null ? current : retry.before;
+    final initial = (
+      name: name,
+      status: ShoppingItemStatus.visible,
+      quantity: retry != null ? retry.details.quantity : before?.quantity,
+      unit: retry?.details.unit ?? before?.unit ?? '',
+      department: retry != null
+          ? retry.details.department : before?.department ?? department,
+      note: retry?.details.note ?? before?.note ?? '',
+    );
+    final focused = _inputFocus.hasFocus;
+    final details = await _showDetails(initial, suggestMissingUnit: retry == null);
+    if (!mounted || generation != _viewGeneration || _items == null) return;
+    if (focused) _inputFocus.requestFocus();
+    if (details == null) return;
+    _failedAdd = null;
     final reference = _sharedReference;
     if (reference != null) {
       setState(() => _controller.clear());
-      await _writeShared(
+      final saved = await _writeShared(
         reference,
-        () => widget.sharedLists!.addItem(reference, name, department: department),
+        () => widget.sharedLists!.addItem(
+          reference, name, details: details, before: before,
+        ),
         KeksStrings.of(context).saveFailed,
-        restoreInput: input,
+        restoreInput: name,
       );
+      if (!saved && mounted && generation == _viewGeneration &&
+          _controller.text == name) {
+        _failedAdd = (listId: listId, name: name, details: details, before: before);
+      }
       return;
     }
-    final generation = _viewGeneration;
     setState(() => _saving = true);
     try {
-      final item = await widget.store.addItem(_listId!, name, department: department);
+      final item = await widget.store.addItem(listId, name, details: details);
       if (!mounted || generation != _viewGeneration) return;
       setState(() {
         final index = _items!.indexWhere((entry) => entry.name == item.name);
@@ -347,9 +382,11 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
           _items![index] = item;
         }
       });
-      if (_controller.text == input) _controller.clear();
+      _controller.clear();
     } catch (_) {
-      if (mounted) {
+      if (mounted && generation == _viewGeneration) {
+        _failedAdd = (listId: listId, name: name, details: details, before: before);
+        setState(() => _controller.text = name);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(KeksStrings.of(context).saveFailed)),
         );
@@ -398,26 +435,32 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   String _departmentOf(ShoppingItem item) => item.department ??
       _catalog?.lookup(item.name)?.department ?? 'other';
 
-  Future<void> _editDetails(ShoppingItem item) async {
-    if (_saving || _items == null) return;
-    final generation = _viewGeneration;
+  Future<ShoppingItemDetails?> _showDetails(
+    ShoppingItem item, {bool suggestMissingUnit = true}
+  ) async {
     _inputFocus.unfocus();
     final strings = KeksStrings.of(context);
     final formKey = GlobalKey<FormState>();
     final unitField = GlobalKey<FormFieldState<String>>();
     var quantity = item.quantity;
-    var unit = item.unit;
     var department = item.department;
+    String suggestedUnit() => strings.purchaseUnit(
+      _catalog?.unitHints(item.name, department).firstOrNull ?? 'piece',
+    );
+    var unit = suggestMissingUnit && item.unit.isEmpty ? suggestedUnit() : item.unit;
+    var unitEdited = !suggestMissingUnit || item.unit.isNotEmpty;
     var note = item.note;
-    final amount = await showDialog<
-        ({int? quantity, String unit, String? department, String note})>(
+    return showDialog<ShoppingItemDetails>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(item.name),
         scrollable: true,
         content: StatefulBuilder(
           builder: (context, setDialogState) {
-            final hints = _catalog?.unitHints(item.name, department) ?? [];
+            final choices = <String>{
+              ...ShoppingCatalog.commonUnits,
+              ...?_catalog?.unitHints(item.name, department),
+            };
             return Form(
               key: formKey,
               child: Column(
@@ -442,22 +485,31 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                     key: unitField,
                     initialValue: unit,
                     decoration: InputDecoration(labelText: strings.unit),
+                    onChanged: (value) => setDialogState(() {
+                      unit = value;
+                      unitEdited = true;
+                    }),
                     onSaved: (value) => unit = (value ?? '').trim(),
                   ),
-                  if (hints.isNotEmpty)
-                    Wrap(
-                      spacing: 4,
-                      children: [
-                        for (final hint in hints)
-                          TextButton(
-                            key: ValueKey('unit:$hint'),
-                            onPressed: () => unitField.currentState!.didChange(
-                              strings.purchaseUnit(hint),
-                            ),
-                            child: Text(strings.purchaseUnit(hint)),
-                          ),
-                      ],
-                    ),
+                  Wrap(
+                    spacing: 4,
+                    children: [
+                      for (final choice in choices)
+                        ChoiceChip(
+                          key: ValueKey('unit:$choice'),
+                          label: Text(strings.purchaseUnit(choice)),
+                          selected: strings.amountUnit(unit.trim(), 1) ==
+                              strings.purchaseUnit(choice),
+                          onSelected: (_) {
+                            setDialogState(() {
+                              unit = strings.purchaseUnit(choice);
+                              unitEdited = true;
+                              unitField.currentState!.didChange(unit);
+                            });
+                          },
+                        ),
+                    ],
+                  ),
                   DropdownButtonFormField<String>(
                     initialValue: department ?? _departmentOf(item),
                     isExpanded: true,
@@ -466,7 +518,13 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                       for (final id in ShoppingCatalog.departments)
                         DropdownMenuItem(value: id, child: Text(strings.department(id))),
                     ],
-                    onChanged: (value) => setDialogState(() => department = value),
+                    onChanged: (value) => setDialogState(() {
+                      department = value;
+                      if (!unitEdited) {
+                        unit = suggestedUnit();
+                        unitField.currentState!.didChange(unit);
+                      }
+                    }),
                   ),
                   TextFormField(
                     key: const ValueKey('item-note'),
@@ -501,6 +559,12 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _editDetails(ShoppingItem item) async {
+    if (_saving || _items == null) return;
+    final generation = _viewGeneration;
+    final amount = await _showDetails(item);
     if (!mounted || amount == null || _items == null ||
         generation != _viewGeneration) {
       return;
@@ -690,8 +754,19 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       children: [
         Row(
           children: [
+            Tooltip(
+              message: strings.checkItem(item.name, checked),
+              child: Checkbox(
+                key: ValueKey('item-check:${item.name}'),
+                value: checked,
+                onChanged: _saving
+                    ? null
+                    : (value) => _setChecked(item, value ?? false),
+              ),
+            ),
             Expanded(
-              child: CheckboxListTile(
+              child: ListTile(
+                key: ValueKey('item:${item.name}'),
                 title: Text(
                   strings.itemName(item, _catalog),
                   style: theme.textTheme.bodyLarge?.copyWith(
@@ -701,13 +776,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                   ),
                 ),
                 subtitle: item.note.isEmpty ? null : Text(item.note),
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: const EdgeInsets.only(left: 4, right: 8),
+                contentPadding: const EdgeInsets.only(right: 8),
                 dense: true,
-                value: checked,
-                onChanged: _saving
-                    ? null
-                    : (value) => _setChecked(item, value ?? false),
+                onTap: _saving ? null : () => _editDetails(item),
               ),
             ),
             Tooltip(

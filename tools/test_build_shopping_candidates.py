@@ -245,7 +245,7 @@ class InventoryTest(unittest.TestCase):
             ("Espressopulver", "Coffee Capsules",
              ("coffee_tea", "g"), ("coffee_tea", "pack")),
             ("Pizzateig", "Frozen Pizza Dough",
-             ("deli", "pack"), ("frozen", "pack")),
+             ("convenience", "pack"), ("frozen", "pack")),
         ):
             with self.subTest(first=first, second=second):
                 matches = [[row for row in rows if name in row[1] or name in row[2]]
@@ -255,6 +255,29 @@ class InventoryTest(unittest.TestCase):
                 self.assertNotEqual(left[0], right[0])
                 self.assertEqual((left[3], left[4][0]), first_profile)
                 self.assertEqual((right[3], right[4][0]), second_profile)
+
+    def test_prepared_foods_are_distinct_from_dry_frozen_and_canned_forms(self):
+        rows = json.loads(CANDIDATES.read_bytes())
+        for name, department, unit in (
+            ("Fertignudelteig", "convenience", "pack"),
+            ("Tortellini", "convenience", "pack"),
+            ("Fresh Pasta", "convenience", "pack"),
+            ("Frische Spätzle", "convenience", "pack"),
+            ("Maultaschen", "convenience", "pack"),
+            ("Schupfnudeln", "convenience", "pack"),
+            ("Fertigsuppe", "convenience", "pack"),
+            ("Chilled Tomato Soup", "convenience", "pack"),
+            ("Fertige Lasagne", "convenience", "pack"),
+            ("Tütensuppe", "preserved", "pack"),
+            ("Canned Soup", "preserved", "can"),
+            ("Lasagneplatten", "grains", "g"),
+            ("Frozen Lasagna", "frozen", "piece"),
+        ):
+            with self.subTest(name=name):
+                matches = [row for row in rows if name in row[1] or name in row[2]]
+                self.assertEqual(len(matches), 1)
+                self.assertEqual((matches[0][3], matches[0][4][0]),
+                                 (department, unit))
 
     def test_reproducible_projection(self):
         source = (DESTINATION / "vocabulary.json").read_bytes()
@@ -291,7 +314,7 @@ class InventoryTest(unittest.TestCase):
         self.assertTrue(all(ref.split("#")[0] in taxonomy_ids
                             for ref in refs if "#" in ref))
         self.assertTrue(any(ref not in row_by_ref for ref in original_refs))
-        self.assertEqual(len({row[3] for row in rows}), 19)
+        self.assertEqual(len({row[3] for row in rows}), 20)
         self.assertLessEqual(len(payload), 1024 * 1024)
         collisions = label_collisions(rows)
         self.assertEqual(collisions, {

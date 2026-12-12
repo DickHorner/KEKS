@@ -103,6 +103,7 @@ class KeksStrings {
     'pet' => _de ? 'Tierbedarf' : 'Pet supplies',
     'meat_fish' => _de ? 'Fleisch und Fisch' : 'Meat and fish',
     'deli' => _de ? 'Wurst und Feinkost' : 'Deli',
+    'convenience' => _de ? 'Convenience / Fertiggerichte' : 'Prepared foods',
     'dairy' => _de ? 'Milchprodukte und Eier' : 'Dairy and eggs',
     'frozen' => _de ? 'Tiefkühlkost' : 'Frozen',
     'drinks' => _de ? 'Getränke' : 'Drinks',
@@ -199,6 +200,10 @@ class KeksStrings {
   String openCount(int count) => _de ? 'Offen · $count' : 'To buy · $count';
   String completedCount(int count) =>
       _de ? 'Erledigt · $count' : 'Completed · $count';
+  String checkItem(String name, bool checked) => _de
+      ? (checked ? '$name wieder öffnen' : '$name abhaken')
+      : (checked ? 'Reopen $name' : 'Check off $name');
+
   String editDetails(String name) =>
       _de ? 'Details für $name ändern' : 'Edit details for $name';
 }

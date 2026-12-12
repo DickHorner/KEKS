@@ -6,8 +6,14 @@ replace the observed Agrama semantics or the quantity slice in PR #11.
 
 ## Goal
 
-An item can be entered by name alone, immediately appears in a plausible
-department, and has a useful suggested unit. Shopping remains offline and
+Update 12 December 2026: practical feedback supersedes the earlier
+one-tap add interaction. The regular planner opens the detail editor
+before saving any item, with a preselected category and unit and an
+editable optional amount. The item label opens the same editor; only
+the checkbox changes status.
+
+An item can be entered by name alone, with a suggested department and
+unit confirmed in the editor. Shopping remains offline and
 registration-free. The same list can be arranged for different stores.
 The user can correct any suggestion and shop without configuration.
 The bundled catalog must be broadly populated before the first release.

@@ -113,9 +113,10 @@ Artikelimplementierung. Die REST-Regeltests versuchen direkten Fremdzugriff,
 ungültige Artikel und unerlaubte Namensänderungen.
 
 Die gemeinsame Ansicht benutzt ausschließlich diesen Snapshot-Stream.
-Ein gewöhnliches Wiederhinzufügen ändert nur den Status; die explizite
-Auswahl einer Warengruppe schreibt dieses Feld ebenfalls. Andere
-Detailfelder bleiben unverändert. `hidden`-Artikel können wie bisher aus
+Ein gewöhnliches Wiederhinzufügen ohne Editor-Daten ändert nur den
+Status; die normale Planer-Oberfläche öffnet vor jedem Hinzufügen den
+Detaildialog und schreibt Status und geänderte Felder mit einem Merge.
+Unveränderte Felder des ursprünglichen Snapshots bleiben unangetastet. `hidden`-Artikel können wie bisher aus
 der Artikelhistorie reaktiviert werden.
 
 ## Dauerhafte lokale Listenreferenzen (Schema v7)

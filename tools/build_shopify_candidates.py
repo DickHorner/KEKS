@@ -10,7 +10,7 @@ CANDIDATES = DESTINATION / "shopping-candidates.json"
 DEPARTMENTS = {
     "produce", "bakery", "grains", "baking", "breakfast", "preserved",
     "seasoning", "coffee_tea", "snacks", "household", "hygiene", "baby",
-    "pet", "meat_fish", "deli", "dairy", "frozen", "drinks", "non_food",
+    "pet", "meat_fish", "deli", "convenience", "dairy", "frozen", "drinks", "non_food",
 }
 UNITS = {
     "piece", "pack", "g", "kg", "ml", "l", "bottle", "roll", "pair",

@@ -15,8 +15,11 @@ abstract class SharedListAccess extends ChangeNotifier {
   Future<void> selectList(String listId);
   Stream<SharedListSnapshot> watch(SharedListReference reference);
   Future<void> addItem(
-    SharedListReference reference, String name, {String? department}
-  );
+    SharedListReference reference, String name, {
+    String? department,
+    ShoppingItemDetails? details,
+    ShoppingItem? before,
+  });
   Future<void> updateItem(
     SharedListReference reference, ShoppingItem before, ShoppingItem after,
   );

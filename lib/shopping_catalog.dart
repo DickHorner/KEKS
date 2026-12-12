@@ -23,9 +23,11 @@ class ShoppingCatalog {
   static const departments = [
     'produce', 'bakery', 'grains', 'baking', 'breakfast', 'preserved',
     'seasoning', 'coffee_tea', 'snacks', 'household', 'hygiene', 'baby',
-    'pet', 'meat_fish', 'deli', 'dairy', 'frozen', 'drinks', 'non_food',
+    'pet', 'meat_fish', 'deli', 'convenience', 'dairy', 'frozen', 'drinks', 'non_food',
     'other',
   ];
+
+  static const commonUnits = ['piece', 'pack', 'kg', 'l', 'ml', 'g'];
 
   static const units = {
     'piece', 'pack', 'g', 'kg', 'ml', 'l', 'bottle', 'roll', 'pair',

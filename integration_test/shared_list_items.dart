@@ -52,18 +52,37 @@ class SharedListItems {
     ),
   );
 
-  Future<void> addItem(String name, {String? department}) async {
+  Future<void> addItem(
+    String name, {
+    String? department,
+    ShoppingItemDetails? details,
+    ShoppingItem? before,
+  }) async {
     name = name.trim();
     if (name.isEmpty) throw ArgumentError.value(name, 'name', 'Empty item');
+    if (before != null && before.name != name) {
+      throw ArgumentError.value(name, 'name', 'Item name is immutable');
+    }
+    if (details != null) department = details.department;
+    final quantity = details?.quantity;
+    if (quantity != null && quantity <= 0) {
+      throw ArgumentError.value(quantity, 'quantity', 'Must be positive');
+    }
     if (department != null && !ShoppingCatalog.departments.contains(department)) {
       throw ArgumentError.value(department, 'department', 'Unknown department');
     }
-    // Merge instead of replacing existing details. An explicitly chosen
-    // department is a field edit; ordinary re-adds change status only.
+    // A re-add sets the status and only the details changed in the editor.
+    // Missing details of a new row already decode to null/empty.
     await _items.doc(documentId(name)).set({
       'name': name,
       'status': ShoppingItemStatus.visible.name,
-      'department': ?department,
+      if (details == null) 'department': ?department,
+      if (details != null) ...{
+        if (before?.quantity != details.quantity) 'quantity': details.quantity,
+        if ((before?.unit ?? '') != details.unit) 'unit': details.unit.trim(),
+        if ((before?.note ?? '') != details.note) 'note': details.note.trim(),
+        if (before?.department != department) 'department': department,
+      },
     }, SetOptions(merge: true));
   }
 

@@ -142,6 +142,27 @@ snapshot after interrupted import is rejected rather than overwritten.
 Restart and recovery of differing interrupted imports remain open.
 The release entry point still uses local SQLite only.
 
+## Planner entry and unit defaults
+
+The planner opens the existing detail editor for all new, catalog and
+history additions before any write. Cancel does not add or reactivate an
+item. The label opens details; only the separate checkbox toggles status.
+Entries without a stored unit select the catalog's first suggested unit
+or piece when the name has no suggestion. The six common choices are
+always available; other catalog units and legacy/custom text remain
+supported. Existing details are prefilled, and unspecified quantities
+remain null. Opening and cancelling an existing editor changes no data. Saving
+the confirmed details and visible status is one SQLite transaction or
+one Firestore merge. On re-add, Firestore only writes details changed
+from the original snapshot; a concurrent edit to another field survives.
+A failed add retains the entered name and details for retry in the
+current screen session. No new schema or service is introduced.
+
+Convenience / prepared foods is a separate category for fresh pasta,
+prepared dough and ready-to-heat meals/soups. Explicit existing manual
+departments are preserved; inferred categories use the updated catalog.
+Dry pasta, frozen food, instant dry soup and canned soup remain separate.
+
 ## Open questions
 
 Verify the original state transitions, name normalization, quantity and

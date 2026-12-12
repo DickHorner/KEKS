@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:keks/main.dart';
 import 'package:keks/shopping_list_store.dart';
-import 'package:material_ui/material_ui.dart' show CheckboxListTile, Locale, SizedBox;
+import 'package:material_ui/material_ui.dart' show ListTile, Locale, SizedBox, ValueKey;
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
@@ -242,7 +242,7 @@ void main() {
     addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
     await tester.pumpWidget(KeksApp(store: ownerStore, sharedLists: ownerAccess));
     Future<void> waitForRow(String name) async {
-      final row = find.widgetWithText(CheckboxListTile, name);
+      final row = find.byKey(ValueKey('item:$name'));
       final deadline = DateTime.now().add(_timeout);
       while (row.evaluate().isEmpty && DateTime.now().isBefore(deadline)) {
         await tester.pump(const Duration(milliseconds: 100));
@@ -256,7 +256,7 @@ void main() {
     ).timeout(_timeout);
     await guestAccess.addItem(guestRef, '  Flour  ').timeout(_timeout);
     await waitForRow('Flour');
-    expect(find.widgetWithText(CheckboxListTile, 'Private'), findsNothing);
+    expect(find.widgetWithText(ListTile, 'Private'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
     final initial = (await added).items.singleWhere((entry) => entry.name == 'Flour');
@@ -319,19 +319,34 @@ void main() {
     final pending = guestAccess.watch(guestRef).firstWhere(
       (view) => view.pendingWrites && view.items.any((entry) => entry.name == 'Rice'),
     ).timeout(_timeout);
-    final queued = expectLater(guestAccess.addItem(guestRef, 'Rice', department: 'grains'), completes);
+    final queued = expectLater(guestAccess.addItem(guestRef, 'Rice', details: (
+      quantity: 3, unit: 'pack', department: 'grains', note: 'Basmati',
+    )), completes);
     try {
       final rice = (await pending).items.singleWhere((entry) => entry.name == 'Rice');
-      expect(rice.quantity, isNull);
+      expect(rice.quantity, 3);
+      expect(rice.unit, 'pack');
       expect(rice.department, 'grains');
+      expect(rice.note, 'Basmati');
     } finally {
       await guest.firestore.enableNetwork();
     }
     await queued.timeout(_timeout);
     expect(
       (await ownerItems.loadItems(options: _server).timeout(_timeout))
-          .singleWhere((entry) => entry.name == 'Rice').quantity,
-      isNull,
+          .singleWhere((entry) => entry.name == 'Rice'),
+      (name: 'Rice', status: ShoppingItemStatus.visible, quantity: 3,
+        unit: 'pack', department: 'grains', note: 'Basmati'),
+    );
+    // A re-add from a stale editor changes only fields chosen in that editor.
+    await guestAccess.addItem(guestRef, 'Flour', before: edited, details: (
+      quantity: 4, unit: edited.unit, department: edited.department, note: edited.note,
+    )).timeout(_timeout);
+    expect(
+      (await ownerItems.loadItems(options: _server).timeout(_timeout))
+          .singleWhere((entry) => entry.name == 'Flour'),
+      (name: 'Flour', status: ShoppingItemStatus.visible, quantity: 4,
+        unit: edited.unit, department: edited.department, note: 'Organic'),
     );
     await expectLater(
       outsiderInvites.join(link).timeout(_timeout),

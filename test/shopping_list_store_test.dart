@@ -7,6 +7,38 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 void main() {
   setUpAll(sqfliteFfiInit);
 
+  test('Plans all item details atomically and preserves name-only re-adds', () async {
+    final store = LocalShoppingListStore(databaseFactoryFfi, inMemoryDatabasePath);
+    addTearDown(store.close);
+    final id = (await store.loadLists()).single.uuid;
+    await expectLater(store.addItem(id, 'Pasta', details: (
+      quantity: 0, unit: 'pack', department: 'convenience', note: '',
+    )), throwsArgumentError);
+    expect(await store.loadItems(id), isEmpty);
+    await expectLater(store.addItem(id, 'Pasta', details: (
+      quantity: 2, unit: 'pack', department: 'invalid', note: '',
+    )), throwsArgumentError);
+    expect(await store.loadItems(id), isEmpty);
+    final item = await store.addItem(id, ' Pasta ', details: (
+      quantity: 2, unit: ' pack ', department: 'convenience', note: ' fresh ',
+    ));
+    expect(item, (
+      name: 'Pasta', status: ShoppingItemStatus.visible,
+      quantity: 2, unit: 'pack', department: 'convenience', note: 'fresh',
+    ));
+    await store.setStatus(id, 'Pasta', ShoppingItemStatus.confirmed);
+    await store.clearConfirmed(id);
+    expect(await store.addItem(id, 'Pasta'), item);
+    final updated = await store.addItem(id, 'Pasta', details: (
+      quantity: null, unit: 'g', department: 'convenience', note: '',
+    ));
+    expect(updated, (
+      name: 'Pasta', status: ShoppingItemStatus.visible,
+      quantity: null, unit: 'g', department: 'convenience', note: '',
+    ));
+    expect(await store.loadItems(id), [updated]);
+  });
+
   test('Persists list identity and item status across database reopen', () async {
     final directory = await Directory.systemTemp.createTemp('keks_test_');
     addTearDown(() => directory.delete(recursive: true));

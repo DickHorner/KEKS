@@ -13,7 +13,10 @@ class SemanticBenchmarkTest(unittest.TestCase):
         sample = json.loads(payload)
         departments = {row[3] for row in json.loads(
             (ROOT / "catalog" / "shopping-candidates.json").read_bytes())}
-        self.assertEqual(set(sample), departments)
+        # The frozen sample predates the new convenience group.
+        # Keep its original labels and hash; new prepared-food regressions
+        # are covered separately in test_build_shopping_candidates.py.
+        self.assertEqual(set(sample) | {"convenience"}, departments)
         seen = set()
         for department, rows in sample.items():
             per_locale = 6 if department in {"deli", "meat_fish"} else 3
@@ -42,7 +45,7 @@ class SemanticBenchmarkTest(unittest.TestCase):
             "produce", "bakery", "grains", "baking", "breakfast",
             "preserved", "seasoning", "coffee_tea", "snacks",
             "household", "hygiene", "baby", "pet", "meat_fish",
-            "deli", "dairy", "frozen", "drinks", "non_food", "other",
+            "deli", "convenience", "dairy", "frozen", "drinks", "non_food", "other",
         }
         units = {
             "piece", "kg", "g", "l", "ml", "m", "pack", "roll",

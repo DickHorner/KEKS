@@ -37,9 +37,14 @@ class DemoSharedListAccess extends SharedListAccess {
 
   @override
   Future<void> addItem(
-    SharedListReference reference, String name, {String? department}
-  ) async {
-    await (await _items(reference)).addItem(name, department: department);
+    SharedListReference reference, String name, {
+    String? department,
+    ShoppingItemDetails? details,
+    ShoppingItem? before,
+  }) async {
+    await (await _items(reference)).addItem(
+      name, department: department, details: details, before: before,
+    );
   }
 
   @override
