@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'keks_strings.dart';
+import 'shared_list_access.dart';
 import 'shopping_catalog.dart';
 import 'shopping_list_store.dart';
 import 'shopping_trip_page.dart';
@@ -12,9 +15,16 @@ void main() {
 }
 
 class KeksApp extends StatelessWidget {
-  const KeksApp({super.key, required this.store, this.openSharing, this.onGenerateRoute});
+  const KeksApp({
+    super.key,
+    required this.store,
+    this.sharedLists,
+    this.openSharing,
+    this.onGenerateRoute,
+  });
 
   final ShoppingListStore store;
+  final SharedListAccess? sharedLists;
   final void Function(BuildContext, ShoppingList)? openSharing;
   final RouteFactory? onGenerateRoute;
 
@@ -30,15 +40,25 @@ class KeksApp extends StatelessWidget {
         colorSchemeSeed: const Color(0xFF2D6A4F),
         brightness: Brightness.dark,
       ),
-      home: ShoppingListPage(store: store, openSharing: openSharing),
+      home: ShoppingListPage(
+        store: store,
+        sharedLists: sharedLists,
+        openSharing: openSharing,
+      ),
     );
   }
 }
 
 class ShoppingListPage extends StatefulWidget {
-  const ShoppingListPage({super.key, required this.store, this.openSharing});
+  const ShoppingListPage({
+    super.key,
+    required this.store,
+    this.sharedLists,
+    this.openSharing,
+  });
 
   final ShoppingListStore store;
+  final SharedListAccess? sharedLists;
   final void Function(BuildContext, ShoppingList)? openSharing;
 
   @override
@@ -54,19 +74,77 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   ShoppingCatalog? _catalog;
   bool _loadFailed = false;
   bool _saving = false;
+  Map<String, SharedListReference> _references = {};
+  SharedListReference? get _sharedReference => _references[_listId];
+  SharedListSnapshot? _sharedSnapshot;
+  StreamSubscription<SharedListSnapshot>? _sharedSubscription;
+  int _viewGeneration = 0;
 
   @override
   void initState() {
     super.initState();
     _inputFocus.addListener(_inputFocusChanged);
+    widget.sharedLists?.addListener(_loadItems);
     _loadItems();
+  }
+
+  @override
+  void didUpdateWidget(covariant ShoppingListPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.sharedLists != widget.sharedLists) {
+      oldWidget.sharedLists?.removeListener(_loadItems);
+      widget.sharedLists?.addListener(_loadItems);
+      _loadItems();
+    }
   }
 
   void _inputFocusChanged() {
     if (mounted) setState(() {});
   }
 
+  void _stopWatching() {
+    _viewGeneration++;
+    unawaited(_sharedSubscription?.cancel());
+    _sharedSubscription = null;
+  }
+
+  void _watchShared(SharedListReference reference) {
+    final generation = _viewGeneration;
+    _sharedSubscription = widget.sharedLists!.watch(reference).listen(
+      (snapshot) {
+        if (!mounted || generation != _viewGeneration) return;
+        setState(() {
+          _sharedSnapshot = snapshot;
+          _items = snapshot.items;
+          _loadFailed = false;
+        });
+      },
+      onError: (Object error) {
+        if (!mounted || generation != _viewGeneration) return;
+        debugPrint('Could not open shared shopping list: $error');
+        setState(() {
+          _items = null;
+          _sharedSnapshot = null;
+          _loadFailed = true;
+        });
+      },
+      cancelOnError: true,
+    );
+  }
+
   Future<void> _loadItems() async {
+    _stopWatching();
+    final generation = _viewGeneration;
+    final previous = _listId;
+    setState(() {
+      _saving = true;
+      _items = null;
+      _lists = [];
+      _listId = null;
+      _references = {};
+      _sharedSnapshot = null;
+      _loadFailed = false;
+    });
     try {
       ShoppingCatalog? catalog;
       try {
@@ -75,22 +153,37 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         debugPrint('Could not load shopping catalog: $error');
       }
       final lists = await widget.store.loadLists();
+      final sharedReferences = await widget.sharedLists?.loadReferences() ??
+          <SharedListReference>[];
+      final references = {
+        for (final reference in sharedReferences) reference.localId: reference,
+      };
       final selection = await widget.store.selectedListId();
       final listId = lists.any((list) => list.uuid == selection)
           ? selection!
           : lists.first.uuid;
-      final items = await widget.store.loadItems(listId);
-      if (!mounted) return;
+      final reference = references[listId];
+      final items = reference == null
+          ? await widget.store.loadItems(listId)
+          : null;
+      if (!mounted || generation != _viewGeneration) return;
       setState(() {
-        _loadFailed = false;
         _lists = lists;
         _listId = listId;
         _items = items;
         _catalog = catalog;
+        _references = references;
       });
-    } catch (_) {
-      if (!mounted) return;
+      if (previous != null && previous != listId) _controller.clear();
+      if (reference != null) _watchShared(reference);
+    } catch (error) {
+      if (!mounted || generation != _viewGeneration) return;
+      debugPrint('Could not load shopping lists: $error');
       setState(() => _loadFailed = true);
+    } finally {
+      if (mounted && generation == _viewGeneration) {
+        setState(() => _saving = false);
+      }
     }
   }
 
@@ -98,29 +191,44 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     if (_saving || listId == _listId) return;
     _inputFocus.unfocus();
     final input = _controller.text;
+    final generation = _viewGeneration;
     setState(() => _saving = true);
     try {
-      final items = await widget.store.selectList(listId);
-      if (!mounted) return;
+      final reference = _references[listId];
+      List<ShoppingItem>? items;
+      if (reference == null) {
+        items = await widget.store.selectList(listId);
+      } else {
+        await widget.sharedLists!.selectList(listId);
+      }
+      if (!mounted || generation != _viewGeneration) return;
+      _stopWatching();
       setState(() {
         _listId = listId;
         _items = items;
+        _sharedSnapshot = null;
+        _loadFailed = false;
+        _saving = false;
       });
       if (_controller.text == input) _controller.clear();
+      if (reference != null) _watchShared(reference);
     } catch (_) {
-      if (mounted) {
+      if (mounted && generation == _viewGeneration) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(KeksStrings.of(context).loadFailed)),
         );
       }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted && generation == _viewGeneration) {
+        setState(() => _saving = false);
+      }
     }
   }
 
   Future<void> _createList() async {
-    if (_saving || _items == null) return;
+    if (_saving || _lists.isEmpty) return;
     _inputFocus.unfocus();
+    final generation = _viewGeneration;
     final strings = KeksStrings.of(context);
     final formKey = GlobalKey<FormState>();
     var title = '';
@@ -156,15 +264,19 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         ],
       ),
     );
-    if (!mounted || name == null) return;
+    if (!mounted || name == null || generation != _viewGeneration) return;
     setState(() => _saving = true);
     try {
       final list = await widget.store.createList(name);
-      if (!mounted) return;
+      if (!mounted || generation != _viewGeneration) return;
+      _stopWatching();
       setState(() {
         _lists.add(list);
         _listId = list.uuid;
         _items = [];
+        _sharedSnapshot = null;
+        _loadFailed = false;
+        _saving = false;
       });
       _controller.clear();
     } catch (_) {
@@ -174,17 +286,59 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted && generation == _viewGeneration) {
+        setState(() => _saving = false);
+      }
     }
   }
 
+  // Shared writes may await a server acknowledgement while offline. The
+  // Firestore listener, not this future, owns the visible item snapshot.
+  Future<void> _writeShared(
+    SharedListReference reference,
+    Future<void> Function() write,
+    String failure, {
+    String? restoreInput,
+  }) async {
+    try {
+      await write();
+    } catch (error) {
+      if (!mounted) return;
+      debugPrint('Shared shopping list write failed: $error');
+      if (_listId == reference.localId &&
+          restoreInput != null && _controller.text.isEmpty) {
+        setState(() => _controller.text = restoreInput);
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(failure)),
+      );
+    }
+  }
+
+  ShoppingItem _withStatus(ShoppingItem item, ShoppingItemStatus status) => (
+    name: item.name, status: status, quantity: item.quantity,
+    unit: item.unit, department: item.department, note: item.note,
+  );
+
   Future<void> _addItem(String name, {String? department}) async {
-    if (_saving || name.trim().isEmpty) return;
+    if (_saving || _items == null || name.trim().isEmpty) return;
     final input = _controller.text;
+    final reference = _sharedReference;
+    if (reference != null) {
+      setState(() => _controller.clear());
+      await _writeShared(
+        reference,
+        () => widget.sharedLists!.addItem(reference, name, department: department),
+        KeksStrings.of(context).saveFailed,
+        restoreInput: input,
+      );
+      return;
+    }
+    final generation = _viewGeneration;
     setState(() => _saving = true);
     try {
       final item = await widget.store.addItem(_listId!, name, department: department);
-      if (!mounted) return;
+      if (!mounted || generation != _viewGeneration) return;
       setState(() {
         final index = _items!.indexWhere((entry) => entry.name == item.name);
         if (index == -1) {
@@ -201,30 +355,33 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted && generation == _viewGeneration) {
+        setState(() => _saving = false);
+      }
     }
   }
 
   Future<void> _setChecked(ShoppingItem item, bool checked) async {
-    if (_saving) return;
+    if (_saving || _items == null) return;
+    final status = checked
+        ? ShoppingItemStatus.confirmed
+        : ShoppingItemStatus.visible;
+    final reference = _sharedReference;
+    if (reference != null) {
+      await _writeShared(
+        reference,
+        () => widget.sharedLists!.updateItem(reference, item, _withStatus(item, status)),
+        KeksStrings.of(context).saveFailed,
+      );
+      return;
+    }
+    final generation = _viewGeneration;
     final index = _items!.indexOf(item);
     setState(() => _saving = true);
     try {
-      final status = checked
-          ? ShoppingItemStatus.confirmed
-          : ShoppingItemStatus.visible;
       await widget.store.setStatus(_listId!, item.name, status);
-      if (!mounted) return;
-      setState(() {
-        _items![index] = (
-          name: item.name,
-          status: status,
-          quantity: item.quantity,
-          unit: item.unit,
-          department: item.department,
-          note: item.note,
-        );
-      });
+      if (!mounted || generation != _viewGeneration) return;
+      setState(() => _items![index] = _withStatus(item, status));
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -232,7 +389,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted && generation == _viewGeneration) {
+        setState(() => _saving = false);
+      }
     }
   }
 
@@ -240,7 +399,8 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       _catalog?.lookup(item.name)?.department ?? 'other';
 
   Future<void> _editDetails(ShoppingItem item) async {
-    if (_saving) return;
+    if (_saving || _items == null) return;
+    final generation = _viewGeneration;
     _inputFocus.unfocus();
     final strings = KeksStrings.of(context);
     final formKey = GlobalKey<FormState>();
@@ -341,8 +501,29 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         ],
       ),
     );
-    if (!mounted || amount == null) return;
+    if (!mounted || amount == null || _items == null ||
+        generation != _viewGeneration) {
+      return;
+    }
+    final edited = (
+      name: item.name,
+      status: item.status,
+      quantity: amount.quantity,
+      unit: amount.unit,
+      department: amount.department,
+      note: amount.note,
+    );
+    final reference = _sharedReference;
+    if (reference != null) {
+      await _writeShared(
+        reference,
+        () => widget.sharedLists!.updateItem(reference, item, edited),
+        KeksStrings.of(context).detailsFailed,
+      );
+      return;
+    }
     final index = _items!.indexOf(item);
+    if (index < 0) return;
     setState(() => _saving = true);
     try {
       await widget.store.setQuantity(
@@ -350,17 +531,8 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         department: amount.department,
         note: amount.note,
       );
-      if (!mounted) return;
-      setState(() {
-        _items![index] = (
-          name: item.name,
-          status: item.status,
-          quantity: amount.quantity,
-          unit: amount.unit,
-          department: amount.department,
-          note: amount.note,
-        );
-      });
+      if (!mounted || generation != _viewGeneration) return;
+      setState(() => _items![index] = edited);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -368,16 +540,38 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted && generation == _viewGeneration) {
+        setState(() => _saving = false);
+      }
     }
   }
 
   Future<void> _clearConfirmed() async {
-    if (_saving) return;
+    if (_saving || _items == null) return;
+    final reference = _sharedReference;
+    if (reference != null) {
+      final confirmed = _items!.where(
+        (item) => item.status == ShoppingItemStatus.confirmed,
+      ).toList();
+      await _writeShared(
+        reference,
+        () async {
+          await Future.wait([
+            for (final item in confirmed)
+              widget.sharedLists!.updateItem(
+                reference, item, _withStatus(item, ShoppingItemStatus.hidden),
+              ),
+          ], eagerError: true);
+        },
+        KeksStrings.of(context).clearFailed,
+      );
+      return;
+    }
+    final generation = _viewGeneration;
     setState(() => _saving = true);
     try {
       await widget.store.clearConfirmed(_listId!);
-      if (!mounted) return;
+      if (!mounted || generation != _viewGeneration) return;
       setState(() {
         _items = [
           for (final item in _items!)
@@ -401,12 +595,16 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted && generation == _viewGeneration) {
+        setState(() => _saving = false);
+      }
     }
   }
 
   @override
   void dispose() {
+    widget.sharedLists?.removeListener(_loadItems);
+    _stopWatching();
     _inputFocus.removeListener(_inputFocusChanged);
     _inputFocus.dispose();
     _controller.dispose();
@@ -417,15 +615,19 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   String _listTitle(ShoppingList list, KeksStrings strings) {
     // The existing database creates its first list with this fixed title.
     // Localize its display only; never translate a user's own list names.
-    if (list.uuid == _lists.first.uuid && list.title == 'Shopping list') {
-      return strings.shoppingList;
-    }
-    return list.title;
+    final title = list.uuid == _lists.firstOrNull?.uuid && list.title == 'Shopping list'
+        ? strings.shoppingList
+        : list.title;
+    return _references.containsKey(list.uuid)
+        ? strings.sharedListTitle(title)
+        : title;
   }
 
   Future<void> _openTrip() async {
+    if (_saving || _lists.isEmpty) return;
     _inputFocus.unfocus();
     final strings = KeksStrings.of(context);
+    final generation = _viewGeneration;
     final list = await showModalBottomSheet<ShoppingList>(
       context: context,
       builder: (context) => SafeArea(
@@ -434,15 +636,19 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
           children: [
             ListTile(title: Text(strings.chooseTripList)),
             for (final list in _lists)
-              ListTile(
-                title: Text(_listTitle(list, strings)),
-                onTap: () => Navigator.pop(context, list),
-              ),
+              if (!_references.containsKey(list.uuid))
+                ListTile(
+                  title: Text(_listTitle(list, strings)),
+                  onTap: () => Navigator.pop(context, list),
+                ),
           ],
         ),
       ),
     );
-    if (!mounted || list == null) return;
+    if (!mounted || list == null || generation != _viewGeneration ||
+        _references.containsKey(list.uuid)) {
+      return;
+    }
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (context) => ShoppingTripPage(
         store: widget.store,
@@ -452,11 +658,11 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       ),
     ));
     if (!mounted) return;
-    setState(() => _items = null);
     await _loadItems();
   }
 
   void _openTripHistory() {
+    if (_saving || _listId == null) return;
     _inputFocus.unfocus();
     final list = _lists.singleWhere((list) => list.uuid == _listId);
     Navigator.of(context).push(MaterialPageRoute<void>(
@@ -466,6 +672,14 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         catalog: _catalog,
       ),
     ));
+  }
+
+  void _openSharing() {
+    if (_saving || _listId == null) return;
+    _inputFocus.unfocus();
+    widget.openSharing!(
+      context, _lists.singleWhere((list) => list.uuid == _listId),
+    );
   }
 
   Widget _itemRow(BuildContext context, ShoppingItem item, KeksStrings strings) {
@@ -527,7 +741,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     final useIconActions =
         MediaQuery.sizeOf(context).width <
         20 * MediaQuery.textScalerOf(context).scale(14);
-    final createList = _saving || items == null ? null : _createList;
+    final createList = _saving || _lists.isEmpty ? null : _createList;
+    final shared = _sharedReference != null;
+    final sharedSnapshot = _sharedSnapshot;
     final pending = items
         ?.where((item) => item.status == ShoppingItemStatus.visible)
         .toList() ?? <ShoppingItem>[];
@@ -535,7 +751,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         ?.where((item) => item.status == ShoppingItemStatus.confirmed)
         .toList() ?? <ShoppingItem>[];
     final query = ShoppingCatalog.normalizeName(_controller.text);
-    final addItem = _saving || query.isEmpty
+    final addItem = _saving || items == null || query.isEmpty
         ? null
         : () => _addItem(_controller.text);
     final suggestions = items == null || (!_inputFocus.hasFocus && query.isEmpty)
@@ -577,7 +793,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: items == null
+        title: _lists.isEmpty
             ? const Text('K.E.K.S.')
             : DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
@@ -607,12 +823,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
             IconButton(
               icon: const Icon(Icons.share),
               tooltip: strings.listSharing,
-              onPressed: _saving || items == null
-                  ? null
-                  : () => widget.openSharing!(
-                      context,
-                      _lists.singleWhere((list) => list.uuid == _listId),
-                    ),
+              onPressed: _saving || _lists.isEmpty ? null : _openSharing,
             ),
           if (useIconActions)
             IconButton(
@@ -632,7 +843,11 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
               }
             },
             itemBuilder: (context) => [
-              PopupMenuItem(value: true, child: Text(strings.startTrip)),
+              PopupMenuItem(
+                value: true,
+                enabled: _lists.any((list) => !_references.containsKey(list.uuid)),
+                child: Text(strings.startTrip),
+              ),
               PopupMenuItem(value: false, child: Text(strings.tripHistory)),
             ],
           ),
@@ -646,7 +861,10 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                     ? Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(strings.loadFailed, textAlign: TextAlign.center),
+                          Text(
+                            shared ? strings.sharedUnavailable : strings.loadFailed,
+                            textAlign: TextAlign.center,
+                          ),
                           TextButton(
                             onPressed: () {
                               setState(() => _loadFailed = false);
@@ -663,6 +881,19 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
               top: false,
               child: Column(
                 children: [
+                  if (shared && sharedSnapshot != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Text(
+                        sharedSnapshot.pendingWrites
+                            ? strings.sharedPending
+                            : sharedSnapshot.fromCache
+                                ? strings.sharedCached
+                                : strings.sharedConnected,
+                        key: const ValueKey('shared-sync-state'),
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
                   Expanded(
                     child: CustomScrollView(
                       slivers: [

@@ -54,8 +54,9 @@ Mit einem per ADB verbundenen Android-Gerät kann der Test über
 auf die lokalen Emulatoren zugreifen. Dann die Geräte-ID anpassen und
 `--dart-define=KEKS_FIREBASE_HOST=127.0.0.1` zum Flutter-Befehl hinzufügen.
 
-Die Testregeln gelten für `testLists` und `testInvites`. Eine dauerhafte Übernahme
-bestehender Listen in die geteilte Bearbeitung und die Produktionsanbindung folgen separat.
+Die Testregeln gelten für `testLists` und `testInvites`. Die normale
+Listenoberfläche wird über den separaten Debug-Einstieg mit dieser
+Testumgebung verbunden. Produktionsanbindung folgt separat.
 
 ## Teilen und Beitreten im Debug-Build
 
@@ -71,8 +72,10 @@ Das Demo verwendet eine eigene SQLite-Datei. Beim ersten Teilen werden die
 sichtbaren und abgehakten Artikel der ausgewählten Liste einschließlich
 Menge, Einheit, Bemerkung und Warengruppe exportiert. Die lokale Kaufhistorie
 bleibt lokal. Weitere Einladungen verwenden die bereits geteilte Liste.
-Der Beitritt zeigt den Inhalt schreibgeschützt an. Die Produktionseinrichtung,
-Android App Links und das Bearbeiten in der geteilten Ansicht folgen separat.
+Der Beitritt registriert einen Listenheader und wählt die Liste in der
+üblichen Einkaufslistenansicht aus. Eigentümer und Mitbearbeiter verwenden
+dort dieselben Artikel-, Mengen-, Notiz- und Warengruppen-Editoren.
+Die Produktionseinrichtung und Android App Links folgen separat.
 
 ```sh
 npx --yes firebase-tools@15.38.1 emulators:start \
@@ -109,9 +112,11 @@ Artikel. Der Android-Integrationstest verwendet die echte Einladungs- und
 Artikelimplementierung. Die REST-Regeltests versuchen direkten Fremdzugriff,
 ungültige Artikel und unerlaubte Namensänderungen.
 
-Dies ist noch kein gemeinsam bedienbarer Bildschirm: Einbindung in die
-normale Listenauswahl, Rückmeldung über ausstehende/abgelehnte Änderungen
-und Prozessneustart folgen separat.
+Die gemeinsame Ansicht benutzt ausschließlich diesen Snapshot-Stream.
+Ein gewöhnliches Wiederhinzufügen ändert nur den Status; die explizite
+Auswahl einer Warengruppe schreibt dieses Feld ebenfalls. Andere
+Detailfelder bleiben unverändert. `hidden`-Artikel können wie bisher aus
+der Artikelhistorie reaktiviert werden.
 
 ## Dauerhafte lokale Listenreferenzen (Schema v7)
 
@@ -125,13 +130,49 @@ Registrierung liefert dieselbe lokale ID, eine andere Identität wird
 abgewiesen. Die Auswahl lässt sich ohne Laden archivierter Artikel speichern.
 Ein aktiver lokaler Einkauf verhindert die Registrierung als Eigentümerliste.
 
-Der nächste Integrationsschritt ruft diese Operationen erst nach erfolgreicher
-Serverfreigabe bzw. Beitritt auf und leitet verknüpfte IDs ausschließlich zu
-Firestore. Die Methoden sind bis dahin nur in Persistenztests verwendet.
-Insbesondere ist die Originalkopie noch nicht aus der lokalen Schreibroute
-ausgeschlossen. Die Registrierung ersetzt keine serverseitige Autorisierung.
-Der Umgang mit einem Fehlschlag zwischen Serverfreigabe und lokaler Bindung
-muss bei der Anbindung der Oberfläche explizit geprüft werden.
+## Normale Listenansicht im Debug-Einstieg
 
-Die reguläre App verwendet keine Firebase-Verbindung. V7 legt lediglich die
-leere Referenztabelle an; vorhandene Daten bleiben erhalten.
+`DemoSharedListAccess` verbindet die Metadaten in SQLite mit dem bestehenden
+Firestore-Adapter. Bei der Auswahl einer registrierten Liste prüft der
+Adapter die gespeicherte Firebase-Identität und öffnet genau einen
+Snapshot-Stream. Die Listenansicht zeigt pendingWrites bzw. fromCache an;
+ein fehlender Server-ACK blockiert weder weitere Bearbeitung noch die
+Auswahl privater Listen. Ablehnungen werden angezeigt, abgelehnte
+Artikel-Eingabe kann erneut versucht werden. Entfernen abgehakter
+Artikel verwendet einzelne Statusänderungen; bei einer Teilablehnung
+bleibt der tatsächlich bestätigte Snapshot maßgeblich. Ein Fehler des Streams
+zeigt keine lokalen archivierten Artikel, sondern eine Fehlermeldung
+mit Retry und verfügbarer Listenauswahl. Die SQLite-Methoden für aktive
+Artikel und neue Einkäufe weisen verknüpfte IDs transaktional ab.
+Die lokale abgeschlossene Einkaufshistorie bleibt lesbar. Ein neuer
+Einkauf im separaten Einkaufsmodus ist für geteilte Listen noch nicht
+implementiert; Abhaken und Entfernen funktionieren im normalen Planer.
+
+Beim ersten Teilen prüft der Eigentümer-Client auf einen offenen lokalen
+Einkauf, erstellt die entfernte Liste und liest sie zur Bestätigung
+zurück. Ist die entfernte Liste bereits vorhanden, müssen Titel und
+exportierte Artikel übereinstimmen, andernfalls wird die Übernahme
+abgelehnt. Erst nach erfolgreicher lokaler Zuordnung und Auswahl wird
+eine Einmal-Einladung erzeugt. Wenn die lokale Registrierung scheitert,
+wird kein neuer Link ausgegeben; ein erneuter Versuch mit unverändertem
+Export ist möglich. Unterschiedliche Snapshots werden nicht still
+überschrieben; die manuelle Wiederherstellung eines abweichenden,
+unterbrochenen Imports bleibt offen. Bei fehlgeschlagener Link-Erzeugung
+nach erfolgreicher Zuordnung bleibt die Liste geteilt, erneutes Teilen
+erzeugt eine weitere Einladung ohne Artikel-Export.
+
+Die Widget-Tests verwenden einen steuerbaren Snapshot-Stream und
+prüfen Listenwechsel, ausstehende Schreibbestätigung, veraltete
+Detail-Snapshots, Zugriffsfehler und Wiederholung der Eingabe. Die
+Android-Integration verbindet die echte SQLite-Registrierung mit
+den beiden Firebase-Identitäten und den vorhandenen Konflikttests.
+Sie prüft zusätzlich echte Artikelzeilen der normalen Listenansicht
+nach einem Live-Update der zweiten Identität.
+Die Demo verwendet beim Start eine vorhandene anonyme Firebase-Identität,
+sofern das SDK sie wiederhergestellt hat. Ein tatsächlicher
+Prozessneustart mit offline ausstehenden Writes muss noch geprüft werden.
+Zugriffsentzug und Linkverwaltung benötigen noch eine Benutzeroberfläche.
+
+Die reguläre Release-App verwendet weiterhin keine Firebase-Verbindung.
+Keine Produktionskonfiguration, kein Release und keine neue Abhängigkeit
+sind Teil dieses Schritts.

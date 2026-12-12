@@ -3,9 +3,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:keks/main.dart';
 import 'package:keks/shopping_list_store.dart';
+import 'package:material_ui/material_ui.dart' show CheckboxListTile, Locale, SizedBox;
+import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
+import 'shared_list_access.dart';
 import 'shared_list_invites.dart';
 import 'shared_list_items.dart';
 
@@ -150,7 +154,24 @@ void main() {
     final ownerInvites = SharedListInvites(owner.firestore, owner.uid);
     final guestInvites = SharedListInvites(guest.firestore, guest.uid);
     final outsiderInvites = SharedListInvites(outsider.firestore, outsider.uid);
-    final list = (uuid: const Uuid().v4(), title: 'Weekend');
+    final suffix = const Uuid().v4();
+    final ownerStore = LocalShoppingListStore(databaseFactory, 'owner-$suffix.db');
+    final guestStore = LocalShoppingListStore(databaseFactory, 'guest-$suffix.db');
+    addTearDown(() async {
+      await ownerStore.close();
+      await guestStore.close();
+      await databaseFactory.deleteDatabase('owner-$suffix.db');
+      await databaseFactory.deleteDatabase('guest-$suffix.db');
+    });
+    final ownerAccess = DemoSharedListAccess(ownerStore, () async => ownerInvites);
+    final guestAccess = DemoSharedListAccess(guestStore, () async => guestInvites);
+    addTearDown(ownerAccess.dispose);
+    addTearDown(guestAccess.dispose);
+    final privateList = (await ownerStore.loadLists()).single;
+    final privateItem = await ownerStore.addItem(privateList.uuid, 'Private');
+    final list = await ownerStore.createList('Weekend');
+    await ownerStore.addItem(list.uuid, 'Eggs', department: 'dairy');
+    await ownerStore.setQuantity(list.uuid, 'Eggs', null, 'pack', note: 'Free range');
     final item = (
       name: 'Eggs',
       status: ShoppingItemStatus.visible,
@@ -159,7 +180,18 @@ void main() {
       note: 'Free range',
       department: 'dairy',
     );
-    final link = await ownerInvites.share(list, [item]).timeout(_timeout);
+    // An interrupted export must not silently discard subsequent local edits.
+    expect(await ownerInvites.prepareList(list, [item]).timeout(_timeout),
+        '${owner.uid}_${list.uuid}');
+    await expectLater(ownerInvites.prepareList(list, []).timeout(_timeout),
+        throwsStateError);
+    final link = await ownerAccess.share(list).timeout(_timeout);
+    final ownerRef = (await ownerAccess.loadReferences()).single;
+    expect(ownerRef.localId, list.uuid);
+    expect(ownerRef.accountUid, owner.uid);
+    expect(await ownerStore.selectedListId(), list.uuid);
+    await expectLater(ownerStore.loadItems(list.uuid), throwsStateError);
+    expect(await ownerStore.loadItems(privateList.uuid), [privateItem]);
     final token = SharedListInvites.tokenFrom(link)!;
     expect(SharedListInvites.tokenFrom(token), token);
     expect(SharedListInvites.tokenFrom('https://example.com/$token'), isNull);
@@ -173,6 +205,21 @@ void main() {
     await expectLater(
       guest.firestore.doc('testInvites/$token').update({'usedBy': guest.uid}),
       _permissionDenied,
+    );
+
+    final guestList = await guestAccess.join(link).timeout(_timeout);
+    expect(guestList.title, list.title);
+    final guestRef = (await guestAccess.loadReferences()).single;
+    expect(guestRef.localId, guestList.uuid);
+    expect(guestRef.remoteId, ownerRef.remoteId);
+    expect(guestRef.accountUid, guest.uid);
+    expect(await guestStore.selectedListId(), guestList.uuid);
+    expect(await guestAccess.join(token).timeout(_timeout), guestList);
+    expect((await guestStore.loadLists()).length, 2);
+    await expectLater(guestStore.addItem(guestList.uuid, 'Private copy'), throwsStateError);
+    await expectLater(guestAccess.share(guestList).timeout(_timeout), throwsStateError);
+    await expectLater(
+      guestAccess.watch(ownerRef).first.timeout(_timeout), throwsStateError,
     );
 
     final joined = await guestInvites.join(link).timeout(_timeout);
@@ -189,10 +236,29 @@ void main() {
       _permissionDenied,
     );
 
-    final added = ownerItems.watch().firstWhere(
+    // The usual list screen, not a separate read-only demo, consumes the
+    // real Firestore stream. Wait for actual item widgets, not just SDK data.
+    tester.binding.platformDispatcher.localesTestValue = const [Locale('en', 'US')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    await tester.pumpWidget(KeksApp(store: ownerStore, sharedLists: ownerAccess));
+    Future<void> waitForRow(String name) async {
+      final row = find.widgetWithText(CheckboxListTile, name);
+      final deadline = DateTime.now().add(_timeout);
+      while (row.evaluate().isEmpty && DateTime.now().isBefore(deadline)) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(row, findsOneWidget);
+    }
+    await waitForRow('Eggs');
+
+    final added = ownerAccess.watch(ownerRef).firstWhere(
       (view) => !view.fromCache && view.items.any((entry) => entry.name == 'Flour'),
     ).timeout(_timeout);
-    await guestItems.addItem('  Flour  ').timeout(_timeout);
+    await guestAccess.addItem(guestRef, '  Flour  ').timeout(_timeout);
+    await waitForRow('Flour');
+    expect(find.widgetWithText(CheckboxListTile, 'Private'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
     final initial = (await added).items.singleWhere((entry) => entry.name == 'Flour');
     expect(initial, (
       name: 'Flour', status: ShoppingItemStatus.visible, quantity: null,
@@ -202,7 +268,7 @@ void main() {
       name: initial.name, status: initial.status, quantity: 2,
       unit: 'kg', department: 'baking', note: 'Wholemeal',
     );
-    await guestItems.updateItem(initial, edited).timeout(_timeout);
+    await guestAccess.updateItem(guestRef, initial, edited).timeout(_timeout);
     // The owner still has the old snapshot. Checking it must not overwrite
     // any detail the guest has just changed.
     final checked = (
@@ -210,7 +276,7 @@ void main() {
       quantity: initial.quantity, unit: initial.unit,
       department: initial.department, note: initial.note,
     );
-    await ownerItems.updateItem(initial, checked).timeout(_timeout);
+    await ownerAccess.updateItem(ownerRef, initial, checked).timeout(_timeout);
     expect(
       (await guestItems.loadItems(options: _server).timeout(_timeout))
           .singleWhere((entry) => entry.name == 'Flour'),
@@ -250,13 +316,14 @@ void main() {
     // Exercise the new adapter's offline merge and pending metadata, not
     // just direct Firestore document updates from the first test.
     await guest.firestore.disableNetwork();
-    final pending = guestItems.watch().firstWhere(
+    final pending = guestAccess.watch(guestRef).firstWhere(
       (view) => view.pendingWrites && view.items.any((entry) => entry.name == 'Rice'),
     ).timeout(_timeout);
-    final queued = expectLater(guestItems.addItem('Rice'), completes);
+    final queued = expectLater(guestAccess.addItem(guestRef, 'Rice', department: 'grains'), completes);
     try {
       final rice = (await pending).items.singleWhere((entry) => entry.name == 'Rice');
       expect(rice.quantity, isNull);
+      expect(rice.department, 'grains');
     } finally {
       await guest.firestore.enableNetwork();
     }
@@ -288,7 +355,7 @@ void main() {
       throwsStateError,
     );
 
-    final disabled = await ownerInvites.share(list, [item]).timeout(_timeout);
+    final disabled = await ownerAccess.share(list).timeout(_timeout);
     final disabledToken = SharedListInvites.tokenFrom(disabled)!;
     await owner.firestore
         .doc('testInvites/$disabledToken')

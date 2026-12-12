@@ -52,15 +52,18 @@ class SharedListItems {
     ),
   );
 
-  Future<void> addItem(String name) async {
+  Future<void> addItem(String name, {String? department}) async {
     name = name.trim();
     if (name.isEmpty) throw ArgumentError.value(name, 'name', 'Empty item');
-    // A name-only add is a merge, not a replacement of an existing document.
-    // Missing amount/details decode to null/empty; no read-before-write is
-    // needed, even if a different client has already edited the same name.
+    if (department != null && !ShoppingCatalog.departments.contains(department)) {
+      throw ArgumentError.value(department, 'department', 'Unknown department');
+    }
+    // Merge instead of replacing existing details. An explicitly chosen
+    // department is a field edit; ordinary re-adds change status only.
     await _items.doc(documentId(name)).set({
       'name': name,
       'status': ShoppingItemStatus.visible.name,
+      'department': ?department,
     }, SetOptions(merge: true));
   }
 

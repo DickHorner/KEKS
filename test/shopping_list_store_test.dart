@@ -94,7 +94,6 @@ void main() {
     await first.recordOutcome(trip.trip.id, 'Milk', ShoppingOutcome.bought);
     await first.finishTrip(trip.trip.id);
     await first.selectList(privateList.uuid);
-    final originalItems = await first.loadItems(owner.uuid);
     final originalTrips = await first.tripHistory(owner.uuid);
     final originalEntries = await first.tripEntries(trip.trip.id);
     await first.close();
@@ -155,8 +154,19 @@ void main() {
     expect(await store.selectedListId(), privateList.uuid);
     await store.selectSharedList(guest.uuid);
     expect(await store.loadLists(), [owner, privateList, guest]);
-    expect(await store.loadItems(guest.uuid), isEmpty);
-    expect(await store.loadItems(owner.uuid), originalItems);
+    await expectLater(store.loadItems(guest.uuid), throwsStateError);
+    await expectLater(store.loadItems(owner.uuid), throwsStateError);
+    await expectLater(store.selectList(owner.uuid), throwsStateError);
+    await expectLater(store.startTrip(owner.uuid), throwsStateError);
+    await expectLater(store.addItem(owner.uuid, 'Not local'), throwsStateError);
+    await expectLater(store.addItem(guest.uuid, 'Not local'), throwsStateError);
+    await expectLater(
+      store.setStatus(owner.uuid, 'Milk', ShoppingItemStatus.visible),
+      throwsStateError,
+    );
+    await expectLater(store.setQuantity(owner.uuid, 'Milk', 3, 'l'), throwsStateError);
+    await expectLater(store.clearConfirmed(owner.uuid), throwsStateError);
+    expect(await migrated.query('shopping_items'), before['shopping_items']);
     expect(await store.tripHistory(owner.uuid), originalTrips);
     expect(await store.tripEntries(trip.trip.id), originalEntries);
     expect(await store.loadItems(privateList.uuid), [privateItem]);
@@ -170,9 +180,11 @@ void main() {
       (localId: owner.uuid, remoteId: remoteId, accountUid: 'owner'),
       (localId: guest.uuid, remoteId: 'other_123', accountUid: 'owner'),
     ]));
-    expect(await reopened.loadItems(owner.uuid), originalItems);
+    await expectLater(reopened.loadItems(owner.uuid), throwsStateError);
     expect(await reopened.loadItems(privateList.uuid), [privateItem]);
-    expect(await reopened.loadItems(guest.uuid), isEmpty);
+    await expectLater(reopened.loadItems(guest.uuid), throwsStateError);
+    final reopenedDb = await databaseFactoryFfi.openDatabase(path);
+    expect(await reopenedDb.query('shopping_items'), before['shopping_items']);
   });
 
   test('Rejects an owned-list binding while a local trip is active', () async {
