@@ -1,8 +1,201 @@
 # Smart grocery defaults and store order — proposal
 
-Status: proposed, not implemented. Research checked 6 December 2026.
+Status: original proposal dated 6 December 2026; parts have since been implemented. The Shopping-first quality contract below records the proposed next milestone as of 12 December 2026.
 This complements [the Agrama reference](agrama-reference.md); it does not
 replace the observed Agrama semantics or the quantity slice in PR #11.
+
+## Shopping-first quality contract — 12 December 2026
+
+Status: proposed acceptance contract, not implemented or empirically validated. This section supersedes earlier catalog relevance, department placement and implementation-order proposals where they conflict. The older unit-profile table remains a historical unit reference, not an authoritative placement table (notably eggs, UHT milk, fresh yeast and chilled pasta). Issues #35–#40 track execution and approval; this document records their decision rules and acceptance contract. Keep both aligned when an approved criterion changes.
+
+### [#35 — Meilenstein: Shopping-first – relevanter Katalog und Einkaufsbereiche](https://github.com/DickHorner/KEKS/issues/35)
+
+#### Ziel
+KEKS erleichtert den stationären Einkauf. Alltagsrelevanz und räumliche Zusammengehörigkeit haben Vorrang vor Vollständigkeit einer Onlinehandelstaxonomie.
+
+#### Reihenfolge / Freigabegates
+1. Relevanzaudit des vollständigen Runtime-Katalogs.
+2. Familienbasierte Bereinigung bei unveränderten gepinnten Quellen.
+3. Einkaufsbereiche nach realer räumlicher Zusammengehörigkeit, nicht Produktontologie.
+4. Fehlende Alltagsprodukte systematisch ergänzen.
+5. Unabhängige Einkaufslistenvalidierung und erst danach produktive Integration.
+
+#### Bestandsschutz
+Freie Eingabe, persönliche Historie, manuelle Zuordnungen, Mengen, Einheiten, Listenidentität und Synchronisierung erhalten. Keine neue Runtime-KI, keine neue Abhängigkeit, keine Filialortung oder TSP-Optimierung (#13). Keine fremden Daten ohne Lizenzprüfung. #32/#34 und #33 vor Integration mit diesem Meilenstein abgleichen; keine parallele Weiterentwicklung widersprüchlicher Katalogregeln. #31 und #21 sind unabhängige Arbeitsstränge.
+
+#### Definition of Done
+Alle verlinkten Arbeitspakete mit überprüfbaren Ergebnissen abgeschlossen; menschliche Freigabe der Einkaufslogik, grüner CI-Nachweis und Bestandsschutz. Alte Benchmarks unverändert als historische Regression erhalten; neue UX-Validierung separat. Keine Freigabe allein aufgrund hoher Kataloggröße oder alter Klassifikationsquote.
+
+#### Arbeitspakete
+- [ ] #36
+- [ ] #37
+- [ ] #38
+- [ ] #39
+- [ ] #40
+
+#### Verbindlicher Qualitätsvertrag (Entwurf zur Maintainer-Freigabe)
+Drei getrennte Entscheidungen: (1) Aufnahme in den Standardkatalog, (2) physischer Einkaufsbereich je Geschäftsart, (3) plausible Reihenfolge. Keine Ableitung von (1) oder (2) allein aus Shopify, semantischer Ähnlichkeit oder Online-Shop-Navigation. Ein Produkt kann relevant für Baumarkt, aber nicht für Supermarkt sein. Freie Eingabe bleibt immer möglich.
+Belege: gewöhnliches stationäres Sortiment, offizielle Sortiments-/Regalhinweise oder unabhängige dokumentierte Einkaufslisten; Onlineangebote nur Indiz, Marketplace und Versand-only kein Nachweis. Keine Vollständigkeitsbehauptung aus Stichproben. Familienbelege nur bei tatsächlich homogener Familie. Unklarheit explizit, keine erfundenen Daten.
+Die konkreten Entscheidungsregeln und messbaren Gates stehen in #36–#40. Numerische Schwellen dort sind vorgeschlagene Engineering-Abnahmegrenzen, keine empirisch ermittelten Marktwerte; Maintainer bestätigt sie vor Audit/Benchmark. Änderungen daran vor Testauswertung begründen und freigeben. Kein produktiver Merge ohne alle Gates.
+
+### [#36 — Shopping-first 1/5: Vollständiger Sortimentsrelevanzaudit](https://github.com/DickHorner/KEKS/issues/36)
+
+Teil von #35. Erstes Arbeitspaket.
+
+#### Auftrag und Abnahme
+Baseline 2e12a97: 2058 Konzepte; aktuellen Stand vor Beginn neu erfassen. Jede Familie und jedes Konzept nachvollziehbar als relevant je Geschäftsart, Spezialbedarf oder unklar erfassen. Kriterien: übliche Einkaufszettel und stationäres Sortiment; keine pauschale Löschung aufgrund persönlicher Erfahrung. Spezialersatzteile (z.B. Schnellkochtopfventile) ausdrücklich prüfen. Ergebnis: reproduzierbare vollständige Auditliste, Summen, Quellen/Begründungen, offene Fälle und menschliche Freigabe. Noch keine Runtime-Änderung.
+
+Stop nach dokumentiertem Ergebnis; nächster Slice erst nach Freigabe.
+
+#### Entscheidungsregeln
+Bewertung getrennt für Supermarkt, Drogerie, Baumarkt; gemischt ist die Vereinigung relevanter Sortimente, kein Auffangbecken für Spezialteile.
+- KEEP: generischer, eigenständig kaufbarer Artikel des üblichen stationären Sortiments (auch selten benötigte normale Artikel wie Glühbirnen oder Backpulver); nicht bloß eine Oberkategorie, Marke, SKU oder Verpackungsgröße.
+- EXCLUDE: Spezialersatzteile, modellgebundenes Zubehör, Industrie-/Gewerbebedarf, Versand-/Marketplace-only, nicht kaufbare Taxonomieknoten oder redundante Varianten ohne Einkaufsnutzen. Beispiel Schnellkochtopfventil, Wokdeckel als Ersatzteil; ein gewöhnlicher Kochtopf kann dagegen im passenden Sortiment relevant sein. Keine pauschale Entfernung langlebiger Waren.
+- UNCLEAR: widersprüchliche Belege, Aktionsware ohne reguläres Sortiment, nicht trennbare Produktformen. Nicht automatisch KEEP oder EXCLUDE.
+Belegregel: für KEEP reguläres stationäres Sortiment bei mindestens zwei unabhängigen Handelsketten der Geschäftsart oder ein direkter stationärer Sortimentsbeleg plus unabhängiger dokumentierter Alltagsbedarf. Online-Shop ohne stationären Bezug genügt nicht. Für EXCLUDE strukturelle Eigenschaft (z.B. modellgebundenes Ersatzteil) oder dokumentierte fehlende Relevanz nach Prüfung; bloßes Nichtfinden ist UNCLEAR. Familienregel darf Belege vererben, wenn alle Kinder die entscheidende Eigenschaft teilen; Ausnahmen explizit.
+#### Prüfverfahren
+Audit gegen gepinnten Commit; jede Zeile mit stabiler Quellreferenz, Name, Geschäftsart, Status, Regel-ID, Beleg/Begründung und ggf. Ausnahme. Quellen mit URL/Datum/konkretem Befund; keine SKU-Massensammlung. Vor Audit unabhängige Prüfstichprobe festlegen: mindestens 20 Konzepte pro bisheriger Gruppe (oder alle wenn kleiner), zufällig reproduzierbar, zusätzlich alle strittigen und Spezialteil-Familien. Zweite Prüfung durch Maintainer oder unabhängigen Reviewer ohne Übernahme der Erstentscheidung.
+#### Abnahme
+- [ ] 100% der Baseline-Konzepte erfasst, keine doppelte Entscheidung je Konzept/Geschäftsart; Summen stimmen.
+- [ ] Jede Entscheidung nachvollziehbar belegt; alle UNCLEAR separat mit Auflösungsentscheidung oder begründeter Zurückstellung.
+- [ ] Mindestens 95% Übereinstimmung der unabhängigen Stichprobe je Geschäftsart; alle Abweichungen geklärt, keine bekannten Spezialteile fälschlich KEEP. Bei Nichterreichen Regeln überarbeiten und neue unabhängige Stichprobe.
+- [ ] Maintainer bestätigt Regeln und Audit; keine Runtime-Änderung.
+
+### [#37 — Shopping-first 2/5: Standardkatalog familienbasiert bereinigen](https://github.com/DickHorner/KEKS/issues/37)
+
+Teil von #35. Vorgänger: #36.
+
+#### Auftrag und Abnahme
+Blockiert bis Audit freigegeben. Bestehende Compiler/Refinements verwenden; irrelevante Familien ausschließen, begründete Ausnahmen dokumentieren. Gepinnte Quellen, Lizenzen und Identitäten behalten; freie Eingabe und persönliche Historie nicht beschränken. Vorher-nachher-Diff, vollständige Abdeckung der Auditentscheidungen, keine neuen Namenskollisionen, reproduzierbarer Build und Regressionstests. Keine willkürliche Zielgröße.
+
+Stop nach dokumentiertem Ergebnis; nächster Slice erst nach Freigabe.
+
+#### Entscheidungsregeln
+Nur freigegebene KEEP-Konzepte in den jeweiligen Standardumfang; EXCLUDE nicht ausliefern, UNCLEAR nicht automatisch aufnehmen. Ein KEEP in irgendeiner Geschäftsart bleibt im gemeinsamen Katalog; kein Löschen persönlicher Einträge. Familienfilter vor Einzel-Ausnahmen; spezifischere freigegebene Regel gewinnt, Konflikt ohne eindeutige Regel blockiert Generierung/Freigabe. Synonyme nur zusammenführen, wenn dieselbe kaufbare Produktform und Einheitensemantik erhalten bleiben.
+#### Prüfverfahren und Abnahme
+- [ ] Maschinenlesbarer Diff mit Quellreferenz, alter/neuer Entscheidung, Regel-ID; 100% der freigegebenen Auditentscheidungen umgesetzt, null unbegründete Abweichungen.
+- [ ] Null EXCLUDE-only-Konzepte und null ungeklärte UNCLEAR im neuen Standardkatalog; alle KEEP-Konzepte erhalten oder dokumentiert äquivalent zusammengeführt.
+- [ ] Zwei Generierungen aus identischen Inputs bytegleich; keine neuen normalisierten Namenskollisionen, keine Änderung gepinnter Quelldaten.
+- [ ] Regression: Spezialteil frei eingeben, speichern, erneut aus Historie auswählen; bestehende Artikel/Einheiten/Notizen/manuelle Kategorien und geteilte Listen unverändert.
+- [ ] Größen-/Anzahl-Diff berichten, keine Zielgröße; Compiler-/Testnachweis und Maintainer-Freigabe.
+
+### [#38 — Shopping-first 3/5: Einkaufsbereiche statt Produkttaxonomie](https://github.com/DickHorner/KEKS/issues/38)
+
+Teil von #35. Vorgänger: #37.
+
+#### Auftrag und Abnahme
+Blockiert bis Bereinigung freigegeben. Familien/Varianten systematisch auf räumlich zusammengehörige Bereiche abbilden. Eier getrennt von Kühlmilch; H-Milch, Backbedarf, gekühlte Convenience, Trockenware und TK differenzieren. Mehrdeutigkeit explizit dokumentieren; plausible Standardreihenfolge genügt, keine Grundrissstudie. #32/#34 und #33 berücksichtigen. Vollständiges Mapping mit Konfliktliste, stabilen IDs, DE/EN-Bezeichnungen und menschlicher Freigabe; keine neue Runtime-Architektur.
+
+Stop nach dokumentiertem Ergebnis; nächster Slice erst nach Freigabe.
+
+#### Sortiervertrag
+Primär: Ort, an dem die konkret bezeichnete Produktform im typischen stationären Einkauf gefunden wird. Nicht botanische Herkunft, Zutaten, Ernährungsform oder Shopify-Elternkategorie. Eine sichtbare Gruppe entspricht einem zusammenhängenden typischen Einkaufsbereich; Untergruppen nur wenn ein separater Gang/Regalbereich plausibel belegt ist. Reihenfolge sekundär, kein Anspruch auf universelle Filialroute.
+Priorität: gespeicherte Nutzerzuordnung > explizite Produktform/Lagerzustand > spezifische homogene Quellfamilie > übergeordnete homogene Familie > belegter Standard für unqualifizierten Namen > Sonstiges/Prüffall. Konflikte zwischen Quellen nicht still auflösen. Kühlzustand nicht aus bloßer Produktart erfinden. Mehrdeutige Produkte mit begründetem Default und Korrekturmöglichkeit; keine Mehrfachanzeige desselben Listeneintrags.
+#### Zielbereiche Supermarkt (verbindliche Ausgangsregeln, Zusammenlegung/Split nur begründet)
+- Obst/Gemüse: frische unverarbeitete Ware; Konserven/TK getrennt.
+- Brot/Backwaren: kaufbares fertiges Brot/Brötchen; Backzutaten: Mehl, Backpulver, Trockenhefe, Backmischung, Backdekor; frische Hefe zum belegten Kühlbereich.
+- Trockenware: trockene Nudeln, Reis, Hülsenfrüchte; Konserven/Gläser: haltbar eingelegte Ware, Dosentomaten; haltbare Fertiggerichte: Instantgerichte und verzehrfertige ungekühlte Mahlzeiten, sofern separater Bereich belegt.
+- Würzen/Öle: Gewürze, Speiseöle, Essig, Würzsaucen; Frühstück: Müsli, Marmelade, Brotaufstrich; Kaffee/Tee/Kakao; Süßwaren/Knabberartikel.
+- Eier: Schaleneier separat von Kühlmilch; haltbare Milch/Pflanzendrinks separat von gekühlter Milch. Kühlmilchprodukte: Frischmilch, Joghurt, Quark, Butter; Käse und Aufschnitt nur separat, wenn räumlich sinnvoll. Fleisch/Fisch: frische Ware; geräucherte/konservierte Formen nach tatsächlichem Regal.
+- Gekühlte Convenience: frische Ravioli/Tortellini, Fertigteige, gekühlte Fertiggerichte; gekühlte Feinkost: z.B. fertige Salate/Dips, falls eigener Bereich; To-go: Sandwiches/ready-to-eat nur bei belegtem separatem Bereich, sonst passende Kühlgruppe.
+- TK: alle ausdrücklich tiefgekühlten Formen, auch Pizza, Gemüse und Eis; Getränke: übliche ungekühlte Getränke, Alkohol separat sofern eigener Bereich.
+- Haushaltspapier/Folien/Beutel, Waschen/Reinigen, Körperpflege, Baby, Tier, allgemeine Haushaltswaren: getrennt soweit übliche Regalbereiche; Backpapier nach belegtem Default, keine Doppelanzeige.
+Drogerie: Haarpflege, Körperpflege, Zahnpflege, Gesicht/Kosmetik, Haushalt/Reinigung, Baby, Tier als Ausgangsbereiche. Baumarkt: Befestigung, Werkzeuge, Elektro, Farbe, Garten als Ausgangsbereiche. #33 implementiert Profile später; hier nur fachliche Zuordnung, keine neue UI/DB.
+#### Prüfverfahren und Abnahme
+- [ ] Vollständige Tabelle aller KEEP-Konzepte mit Zielbereich je relevantem Sortiment, Regel-ID, Beleg, Konflikt/Default; genau eine wirksame Standardgruppe je Konzept/Profil.
+- [ ] Für jede Gruppe mindestens zwei unabhängige stationäre Sortiments-/Regalbelege oder dokumentierte direkte Beobachtungen; keine umfassende Grundrissstudie nötig. Belege für Zusammengehörigkeit und Abgrenzung, nicht nur Online-Taxonomie.
+- [ ] Vor Mapping unabhängige Paar-/Kontrasttests festlegen: Mehl+Backpulver zusammen; Eier≠Frischmilch; H-Milch≠Frischmilch; trockene/frische/TK-Pasta getrennt; frische/Dosen/TK-Tomaten getrennt; Waschmittel≠Kochgeschirr. Mindestens 10 weitere Paare je Geschäftsart aus tatsächlichen Sortimenten, erwartete Beziehung unabhängig begründen.
+- [ ] 100% der genannten Kernkontraste korrekt; mindestens 95% der unabhängig belegten Paarbeziehungen je Geschäftsart korrekt; alle Fehler dokumentiert und kritische Fehlgruppierungen behoben. Keine erzwungene Trennung, wenn stationäre Belege gerade Zusammengehörigkeit zeigen; solche Konflikte vor Testfreigabe klären.
+- [ ] Keine unaufgelösten Konflikte als sichere Zuordnung; Defaults und Sonstiges ausdrücklich freigegeben. Maintainer bestätigt Granularität und plausible Reihenfolge.
+
+### [#39 — Shopping-first 4/5: Alltagslücken im Katalog schließen](https://github.com/DickHorner/KEKS/issues/39)
+
+Teil von #35. Vorgänger: #38.
+
+#### Auftrag und Abnahme
+Blockiert bis Einkaufsbereiche freigegeben. Unabhängig vom bisherigen Katalog realistische Sortimente und Einkaufszettel prüfen; fehlende gebräuchliche Produktformen, DE/EN-Namen und Einheiten ergänzen. Quellen/Lizenzen prüfen, Familienregeln bevorzugen. Abdeckung und verbleibende Lücken dokumentieren; keine Benchmark-Aliase als Trainingsquelle, keine Vollständigkeit des Onlinehandels anstreben.
+
+Stop nach dokumentiertem Ergebnis; nächster Slice erst nach Freigabe.
+
+#### Aufnahmeregeln
+Neue Konzepte müssen KEEP nach #36 erfüllen, eine tatsächlich kaufbare generische Produktform darstellen und eine Lücke schließen. Kein neuer Eintrag allein für Marke, Geschmack, Größe oder Synonym, sofern Einkaufsbereich und Einheit unverändert bleiben. Unterschiedliche Lager-/Produktformen separat, wenn sie Einkaufsort oder Kaufentscheidung verändern. DE/EN gebräuchliche Namen und belegte Alias-/Einheitenwahl; keine erfundenen Übersetzungen oder Standardmengen.
+#### Prüfverfahren und Abnahme
+- [ ] Unabhängige Entwicklungslisten vor Katalogabgleich erstellen: mindestens 10 vollständige Listen je Geschäftsart mit je mindestens 10 unterschiedlichen relevanten Artikeln, verschiedene Einkaufsanlässe; Herkunft dokumentieren, keine Kopie des vorhandenen Katalogs. Nicht mit finalem Holdout #40 vermischen.
+- [ ] Jede fehlende/mehrdeutige Eingabe als Lücke, Aliasproblem, bewusst freie Eingabe oder unklar dokumentieren; alle bestätigten KEEP-Lücken schließen oder mit Maintainer begründet zurückstellen.
+- [ ] Mindestens 95% der relevanten Entwicklungslisteneingaben je Geschäftsart und Sprache korrekt als generisches Konzept erkannt; keine bekannten kritischen Lücken (Grundnahrungsmittel, Hygiene, grundlegender DIY-Bedarf) offen.
+- [ ] Jede Ergänzung mit Quelle/Lizenz, Regel, Zielbereich und Einheit; keine neuen Namenskollisionen, reproduzierbarer Build; unbekannte Namen weiterhin frei eingebbar. Kein Zugriff auf Holdout-Aliase zur Optimierung.
+
+### [#40 — Shopping-first 5/5: Einkaufslistenvalidierung und Integration](https://github.com/DickHorner/KEKS/issues/40)
+
+Teil von #35. Vorgänger: #39.
+
+#### Auftrag und Abnahme
+Blockiert bis Schritte 1–4 freigegeben. Unabhängige vollständige Einkaufslisten vor Auswertung einfrieren; Abdeckung, irrelevante Vorschläge, räumliche Gruppierung und vermeidbare Bereichsrückkehr getrennt messen. Abnahmekriterien vor Test festlegen, keine nachträgliche Schönung alter Benchmarks. Planer/Einkaufsmodus, freie Eingabe, Historie, manuelle Kategorien, Migration, geteilte Listen, DE/EN und Offline prüfen. Reproduzierbarer Katalog, CI grün, menschliche UX-Freigabe; PR statt direktem Merge. Sortimentsprofile #33 separat koordinieren.
+
+Stop nach dokumentiertem Ergebnis; nächster Slice erst nach Freigabe.
+
+#### Unabhängiges Abnahmeverfahren
+Vor Test: Maintainer bestätigt Schwellen, Testlisten, erwartete generische Konzepte, Einkaufsbereiche und Paarbeziehungen anhand unabhängiger stationärer Belege. Mindestens 10 vollständige neue Listen je Geschäftsart mit mindestens 10 unterschiedlichen Artikeln je Liste, DE/EN äquivalente Eingaben getrennt auswerten; zusätzlich mindestens 30 Spezialteil-/unbekannte Eingaben und 30 Lagerform-/Mehrdeutigkeitsfälle insgesamt. Holdout nicht aus Runtime-Katalog oder #39 ableiten; versioniert einfrieren, Reviewer unabhängig von Mapping. Keine Testdaten als Aliasquelle. Bei Fehlschlag nach Korrektur neuer unabhängiger Holdout; alten Ergebnisstand erhalten.
+#### Messgrößen und Gates
+- [ ] Erkennung: korrekt erkanntes generisches Konzept / relevante Eingaben >=95% je Geschäftsart und Sprache; unbekannte Eingaben nicht als falsches bekanntes Konzept erzwingen.
+- [ ] Vorschlagsrelevanz: relevante generische Treffer / angezeigte Standardkatalogtreffer in vorab definierten typischen Suchanfragen >=95% je Geschäftsart; Suchpräfixe und Anzahl betrachteter Treffer vorab festlegen (bis zu 5); persönliche Historie separat. Null bekannte ausgeschlossene Spezialteile als Standardvorschlag.
+- [ ] Einkaufszuordnung: korrekter belegter Bereich / eindeutig bewertbare erkannte relevante Eingaben >=95% je Geschäftsart; zusätzlich End-to-End korrekte Erkennung UND Bereich / alle eindeutig bewertbaren relevanten Eingaben >=90%. Unklare Fälle separat zählen, nicht still aus Nenner entfernen; erwartete zulässige Alternativen vorab festlegen.
+- [ ] Räumliche Zusammengehörigkeit: korrekt gemeinsam bzw. getrennt dargestellte belegte Paare / alle bewertbaren Paare >=95% je Geschäftsart, 100% Kernkontraste #38. Je Liste physische Bereichsblöcke zählen: vermeidbare Rückkehr = Summe über belegte Bereiche max(0, Anzahl getrennter Blöcke minus 1). Neuer Stand insgesamt besser als Baseline, sofern Baseline Rückkehrfehler hat, sonst gleich null; keine Verschlechterung einzelner Listen ohne begründete Freigabe. Keine Behauptung über reale Gehstrecke ohne Filialdaten.
+- [ ] Keine doppelten oder verlorenen Listeneinträge, freie Eingabe/History/Einheiten/manuelle Zuordnung/Offline/Sync und Migration regressionsgeprüft; CI grün, tatsächlicher Android-Einkaufsablauf menschlich geprüft.
+- [ ] Rohdaten, Nenner, Fehler, Baselinevergleich und Einschränkungen veröffentlichen; keine Hochrechnung auf Gesamtpopulation. Alte Benchmarks unverändert, absichtliche Semantikänderungen separat dokumentiert. Maintainer entscheidet Freigabe; kein automatischer Merge.
+
+### Metric definitions and denominators
+
+For each store type and, where specified in #40, each language, let \(N\) be
+the number of relevant test inputs, \(C\) the correctly recognized concepts,
+\(E\) the number of relevant inputs with independently assessable placement,
+\(A\) the correctly recognized inputs among those \(E\), and \(G\) the inputs
+with both correct recognition and acceptable placement among those \(E\).
+Let \(S\) be the number of displayed standard-catalog suggestions in the
+predefined queries, \(S_r\) the relevant suggestions, \(P\) the assessable
+pair relations, and \(P_c\) the correct relations.
+
+$
+q_{\mathrm{recognition}}=\frac{C}{N},\qquad
+q_{\mathrm{suggestion}}=\frac{S_r}{S}
+$
+
+$
+q_{\mathrm{placement}}=\frac{G}{A},\qquad
+q_{\mathrm{end-to-end}}=\frac{G}{E},\qquad
+q_{\mathrm{pair}}=\frac{P_c}{P}
+$
+
+The proposed gates are respectively 95%, 95%, 95%, 90% and 95%.
+For audit agreement use independently matching decisions divided by all
+reviewed decisions, with a proposed 95% gate per store type. For audit
+coverage use audited baseline concepts divided by all baseline concepts
+(100%); for implementation fidelity use correctly implemented approved
+decisions divided by all approved decisions (100%). Report integer
+numerators and denominators; zero denominators are not a pass. Report
+ambiguous/unassessable cases and empty suggestion results separately;
+do not silently discard misses. Compare the same frozen inputs at baseline
+and candidate.
+
+For each list, label the displayed item sequence with independently
+established physical shopping zones (not the application's predicted
+group labels). Let \(Z\) be the set of assessable zones and \(B_z\) the
+number of maximal contiguous runs of zone \(z\) in that sequence.
+
+$
+R=\sum_{z\in Z}\max(0,B_z-1)
+$
+
+For example, baking → pasta → baking → chilled gives \(R=1\);
+baking → baking → pasta → chilled gives \(R=0\). Evaluate each list
+separately and sum across lists. Unknown placement must be reported;
+do not claim a complete route score for an unassessable list. This is a
+proxy for avoidable zone revisits, not distance, elapsed time or a
+universal store route. The #40 baseline comparison gate applies.
+
+All thresholds and sample sizes are proposed engineering gates, not
+empirical population estimates. Maintainer approval is required before
+audit or benchmark execution. Historical frozen fixtures remain unchanged.
 
 ## Goal
 
