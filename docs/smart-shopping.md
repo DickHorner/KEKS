@@ -218,14 +218,13 @@ scoped to the actual product/name and list where appropriate. Current history
 already preserves quantity and unit (PR #11); reuse it rather than add a
 second copy of the user's unit. Keep free-text units.
 
-A unit suggestion is not a guessed quantity. For a name-only entry, retain
-quick add and show a useful unit hint in the amount editor; do not silently
-turn 'Reis' into an order for 1 g. Offer the likely unit first as a selectable
-text button in the editor; display the actual quantity only when specified. When a numeric
-amount is provided without a unit (e.g. 'Milch 2'), the likely purchase
-unit can be applied directly; an explicit unit always wins. Never require
-a modal selection to confirm a good default. Parsing numeric quick input
-is a separate small testable step; avoid guessing with ambiguous names.
+A unit suggestion is not a guessed quantity. The revised planner opens
+the details editor before saving a name, catalog choice or history entry.
+Prefill the likely purchase unit or piece and show common unit choices;
+do not silently turn 'Reis' into an order for 1 g. Display an actual
+quantity only when specified. Explicit units and stored details win.
+The earlier no-dialog quick-add proposal is superseded by device feedback
+on 12 December 2026. Parsing numeric quick input remains outside this slice.
 SQLite v4 stores an explicit quantity-presence marker so that a
 new plain entry and an actual quantity of one remain distinguishable.
 Legacy values are retained rather than guessing which were user-entered.
@@ -315,6 +314,20 @@ Use explicit product aliases and contextual variants. UHT milk can be
 assigned to a shelf-stable department when the store requires it; the
 fresh-milk default is not an immutable fact. Allow store-specific placement
 corrections if experience shows category-level ordering is insufficient.
+
+## Planner interaction — device feedback, 12 December 2026
+
+The planner opens details when the item name or amount is tapped. Only
+the separate checkbox changes checked state; the shopping trip controls
+are unchanged. Every name entry, catalog suggestion and history
+reactivation opens the same details editor before writing. Cancel leaves
+the list and name input unchanged. The editor preloads previous details;
+new entries prefer the catalog's first unit, otherwise piece. Standard
+unit choices are piece, pack, kg, l, ml, g in that order, with additional
+product-specific alternatives. Custom units and unspecified amounts remain
+valid. The draft is saved as one local transaction or one Firestore
+document merge, not a name-only write followed by a details write.
+Reactivation sends only changed detail fields for a known shared item.
 
 ## Store order: start simple, then learn
 

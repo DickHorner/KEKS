@@ -21,6 +21,8 @@ typedef ShoppingItem = ({
   String note,
 });
 
+typedef ShoppingItemDetails = ({int? quantity, String unit, String note});
+
 enum ShoppingOutcome { bought, notFound, soldOut }
 
 typedef ShoppingTrip = ({int id, DateTime startedAt, DateTime? finishedAt});
@@ -39,7 +41,9 @@ abstract interface class ShoppingListStore {
   Future<List<ShoppingItem>> selectList(String listId);
   Future<ShoppingList> createList(String title);
   Future<List<ShoppingItem>> loadItems(String listId);
-  Future<ShoppingItem> addItem(String listId, String name, {String? department});
+  Future<ShoppingItem> addItem(
+    String listId, String name, {String? department, ShoppingItemDetails? details}
+  );
   Future<void> setStatus(String listId, String name, ShoppingItemStatus status);
   Future<void> setQuantity(
     String listId,
@@ -354,7 +358,13 @@ class LocalShoppingListStore implements ShoppingListStore {
   );
 
   @override
-  Future<ShoppingItem> addItem(String listId, String name, {String? department}) async {
+  Future<ShoppingItem> addItem(
+    String listId, String name, {String? department, ShoppingItemDetails? details}
+  ) async {
+    final quantity = details?.quantity;
+    if (quantity != null && quantity <= 0) {
+      throw ArgumentError.value(quantity, 'quantity', 'Must be positive');
+    }
     if (department != null && !ShoppingCatalog.departments.contains(department)) {
       throw ArgumentError.value(department, 'department', 'Unknown department');
     }
@@ -373,12 +383,29 @@ class LocalShoppingListStore implements ShoppingListStore {
         'department': ?department,
         'timestamp': now,
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
-      await txn.update(
-        'shopping_items',
-        {'status': status.name, 'timestamp': now},
-        where: 'list_uuid = ? AND name = ? AND status != ?',
-        whereArgs: [listId, name, status.name],
-      );
+      if (details == null) {
+        await txn.update(
+          'shopping_items',
+          {'status': status.name, 'timestamp': now},
+          where: 'list_uuid = ? AND name = ? AND status != ?',
+          whereArgs: [listId, name, status.name],
+        );
+      } else {
+        await txn.update(
+          'shopping_items',
+          {
+            'status': status.name,
+            'quantity': quantity ?? 1,
+            'quantity_set': quantity == null ? 0 : 1,
+            'unit': details.unit.trim(),
+            'note': details.note.trim(),
+            'department': ?department,
+            'timestamp': now,
+          },
+          where: 'list_uuid = ? AND name = ?',
+          whereArgs: [listId, name],
+        );
+      }
       final rows = await txn.query(
         'shopping_items',
         columns: ['quantity', 'quantity_set', 'unit', 'department', 'note'],

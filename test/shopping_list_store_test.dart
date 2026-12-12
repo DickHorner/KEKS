@@ -7,6 +7,43 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 void main() {
   setUpAll(sqfliteFfiInit);
 
+  test('Saves an article with its details atomically and preserves history', () async {
+    final store = LocalShoppingListStore(databaseFactoryFfi, inMemoryDatabasePath);
+    addTearDown(store.close);
+    final id = (await store.loadLists()).single.uuid;
+    await expectLater(store.addItem(
+      id, 'Rice', department: 'grains',
+      details: (quantity: 0, unit: 'g', note: ''),
+    ), throwsArgumentError);
+    expect(await store.loadItems(id), isEmpty);
+
+    final planned = await store.addItem(
+      id, ' Rice ', department: 'grains',
+      details: (quantity: 500, unit: ' g ', note: ' Basmati '),
+    );
+    expect(planned, (
+      name: 'Rice', status: ShoppingItemStatus.visible, quantity: 500,
+      unit: 'g', department: 'grains', note: 'Basmati',
+    ));
+    expect(await store.loadItems(id), [planned]);
+    await store.setStatus(id, 'Rice', ShoppingItemStatus.confirmed);
+    await store.clearConfirmed(id);
+    final restored = await store.addItem(
+      id, 'Rice', department: 'grains',
+      details: (quantity: 2, unit: 'pack', note: 'Basmati'),
+    );
+    expect(restored, (
+      name: 'Rice', status: ShoppingItemStatus.visible, quantity: 2,
+      unit: 'pack', department: 'grains', note: 'Basmati',
+    ));
+    expect(await store.loadItems(id), [restored]);
+    await expectLater(store.addItem(
+      id, 'Rice', department: 'unknown',
+      details: (quantity: 1, unit: 'piece', note: ''),
+    ), throwsArgumentError);
+    expect(await store.loadItems(id), [restored]);
+  });
+
   test('Persists list identity and item status across database reopen', () async {
     final directory = await Directory.systemTemp.createTemp('keks_test_');
     addTearDown(() => directory.delete(recursive: true));

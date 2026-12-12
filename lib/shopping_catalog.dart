@@ -27,6 +27,8 @@ class ShoppingCatalog {
     'other',
   ];
 
+  static const quickUnits = ['piece', 'pack', 'kg', 'l', 'ml', 'g'];
+
   static const units = {
     'piece', 'pack', 'g', 'kg', 'ml', 'l', 'bottle', 'roll', 'pair',
     'sheet', 'tube', 'jar', 'can', 'm', 'bar', 'bag', 'cup', 'sachet',

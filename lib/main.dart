@@ -321,23 +321,46 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   );
 
   Future<void> _addItem(String name, {String? department}) async {
-    if (_saving || _items == null || name.trim().isEmpty) return;
+    name = name.trim();
+    if (_saving || _items == null || name.isEmpty) return;
     final input = _controller.text;
+    final generation = _viewGeneration;
+    final restoreFocus = _inputFocus.hasFocus;
+    final original = _items!.where((item) => item.name == name).singleOrNull;
+    final draft = original ?? (
+      name: name,
+      status: ShoppingItemStatus.visible,
+      quantity: null,
+      unit: '',
+      department: department,
+      note: '',
+    );
+    final edited = await _showDetails(draft, adding: true);
+    if (!mounted || generation != _viewGeneration || _items == null) return;
+    if (restoreFocus) _inputFocus.requestFocus();
+    if (edited == null) return;
+    final details = (
+      quantity: edited.quantity, unit: edited.unit, note: edited.note,
+    );
     final reference = _sharedReference;
     if (reference != null) {
       setState(() => _controller.clear());
       await _writeShared(
         reference,
-        () => widget.sharedLists!.addItem(reference, name, department: department),
+        () => widget.sharedLists!.addItem(
+          reference, name,
+          department: edited.department, details: details, before: original,
+        ),
         KeksStrings.of(context).saveFailed,
-        restoreInput: input,
+        restoreInput: input.isEmpty ? name : input,
       );
       return;
     }
-    final generation = _viewGeneration;
     setState(() => _saving = true);
     try {
-      final item = await widget.store.addItem(_listId!, name, department: department);
+      final item = await widget.store.addItem(
+        _listId!, name, department: edited.department, details: details,
+      );
       if (!mounted || generation != _viewGeneration) return;
       setState(() {
         final index = _items!.indexWhere((entry) => entry.name == item.name);
@@ -349,7 +372,8 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       });
       if (_controller.text == input) _controller.clear();
     } catch (_) {
-      if (mounted) {
+      if (mounted && generation == _viewGeneration) {
+        if (_controller.text.isEmpty) _controller.text = name;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(KeksStrings.of(context).saveFailed)),
         );
@@ -398,9 +422,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   String _departmentOf(ShoppingItem item) => item.department ??
       _catalog?.lookup(item.name)?.department ?? 'other';
 
-  Future<void> _editDetails(ShoppingItem item) async {
-    if (_saving || _items == null) return;
-    final generation = _viewGeneration;
+  Future<ShoppingItem?> _showDetails(
+    ShoppingItem item, {bool adding = false}
+  ) async {
     _inputFocus.unfocus();
     final strings = KeksStrings.of(context);
     final formKey = GlobalKey<FormState>();
@@ -409,15 +433,21 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     var unit = item.unit;
     var department = item.department;
     var note = item.note;
-    final amount = await showDialog<
-        ({int? quantity, String unit, String? department, String note})>(
+    if (adding && unit.isEmpty) {
+      final preferred = _catalog?.unitHints(item.name, department).firstOrNull;
+      unit = strings.purchaseUnit(preferred ?? ShoppingCatalog.quickUnits.first);
+    }
+    return showDialog<ShoppingItem>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(item.name),
         scrollable: true,
         content: StatefulBuilder(
           builder: (context, setDialogState) {
-            final hints = _catalog?.unitHints(item.name, department) ?? [];
+            final hints = {
+              ...ShoppingCatalog.quickUnits,
+              ...?_catalog?.unitHints(item.name, department),
+            };
             return Form(
               key: formKey,
               child: Column(
@@ -444,20 +474,23 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                     decoration: InputDecoration(labelText: strings.unit),
                     onSaved: (value) => unit = (value ?? '').trim(),
                   ),
-                  if (hints.isNotEmpty)
-                    Wrap(
-                      spacing: 4,
-                      children: [
-                        for (final hint in hints)
-                          TextButton(
-                            key: ValueKey('unit:$hint'),
-                            onPressed: () => unitField.currentState!.didChange(
-                              strings.purchaseUnit(hint),
-                            ),
-                            child: Text(strings.purchaseUnit(hint)),
+                  Wrap(
+                    spacing: 4,
+                    children: [
+                      for (final hint in hints)
+                        TextButton(
+                          key: ValueKey('unit:$hint'),
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
                           ),
-                      ],
-                    ),
+                          onPressed: () => unitField.currentState!.didChange(
+                            strings.purchaseUnit(hint),
+                          ),
+                          child: Text(strings.purchaseUnit(hint)),
+                        ),
+                    ],
+                  ),
                   DropdownButtonFormField<String>(
                     initialValue: department ?? _departmentOf(item),
                     isExpanded: true,
@@ -493,6 +526,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
               if (!form.validate()) return;
               form.save();
               Navigator.of(dialogContext).pop((
+                name: item.name, status: item.status,
                 quantity: quantity, unit: unit, department: department, note: note,
               ));
             },
@@ -501,18 +535,16 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         ],
       ),
     );
-    if (!mounted || amount == null || _items == null ||
+  }
+
+  Future<void> _editDetails(ShoppingItem item) async {
+    if (_saving || _items == null) return;
+    final generation = _viewGeneration;
+    final edited = await _showDetails(item);
+    if (!mounted || edited == null || _items == null ||
         generation != _viewGeneration) {
       return;
     }
-    final edited = (
-      name: item.name,
-      status: item.status,
-      quantity: amount.quantity,
-      unit: amount.unit,
-      department: amount.department,
-      note: amount.note,
-    );
     final reference = _sharedReference;
     if (reference != null) {
       await _writeShared(
@@ -527,9 +559,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     setState(() => _saving = true);
     try {
       await widget.store.setQuantity(
-        _listId!, item.name, amount.quantity, amount.unit,
-        department: amount.department,
-        note: amount.note,
+        _listId!, item.name, edited.quantity, edited.unit,
+        department: edited.department,
+        note: edited.note,
       );
       if (!mounted || generation != _viewGeneration) return;
       setState(() => _items![index] = edited);
@@ -688,45 +720,40 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     final amount = strings.amountText(item);
     return Column(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: CheckboxListTile(
-                title: Text(
-                  strings.itemName(item, _catalog),
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w500,
-                    color: checked ? theme.colorScheme.onSurfaceVariant : null,
-                    decoration: checked ? TextDecoration.lineThrough : null,
-                  ),
-                ),
-                subtitle: item.note.isEmpty ? null : Text(item.note),
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: const EdgeInsets.only(left: 4, right: 8),
-                dense: true,
-                value: checked,
-                onChanged: _saving
-                    ? null
-                    : (value) => _setChecked(item, value ?? false),
-              ),
+        ListTile(
+          key: ValueKey('item:${item.name}'),
+          leading: Checkbox(
+            value: checked,
+            onChanged: _saving ? null : (value) => _setChecked(item, value ?? false),
+          ),
+          title: Text(
+            strings.itemName(item, _catalog),
+            style: theme.textTheme.bodyLarge?.copyWith(
+              fontWeight: FontWeight.w500,
+              color: checked ? theme.colorScheme.onSurfaceVariant : null,
+              decoration: checked ? TextDecoration.lineThrough : null,
             ),
-            Tooltip(
-              message: strings.editDetails(item.name),
-              child: TextButton(
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: _saving ? null : () => _editDetails(item),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 112),
-                  child: Text(
-                    amount.isEmpty ? strings.details : amount,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+          ),
+          subtitle: item.note.isEmpty ? null : Text(item.note),
+          contentPadding: const EdgeInsets.only(left: 4, right: 8),
+          horizontalTitleGap: 8,
+          dense: true,
+          onTap: _saving ? null : () => _editDetails(item),
+          trailing: Tooltip(
+            message: strings.editDetails(item.name),
+            child: TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: _saving ? null : () => _editDetails(item),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 112),
+                child: Text(
+                  amount.isEmpty ? strings.details : amount,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-          ],
+          ),
         ),
         const Divider(height: 1, indent: 16, endIndent: 16),
       ],

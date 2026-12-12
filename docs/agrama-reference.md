@@ -142,6 +142,14 @@ snapshot after interrupted import is rejected rather than overwritten.
 Restart and recovery of differing interrupted imports remain open.
 The release entry point still uses local SQLite only.
 
+The planner now treats item entry as an unpersisted draft until the
+details form is saved. Tapping the text opens that form; only the
+checkbox changes status. Save of a new or reactivated item updates the
+active row and confirmed details in one transaction. New drafts suggest
+a unit from the catalog or piece without inventing a quantity. This
+changes the earlier quick-add interaction by user request, not the
+stored item identity or history semantics.
+
 ## Open questions
 
 Verify the original state transitions, name normalization, quantity and

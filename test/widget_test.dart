@@ -113,7 +113,9 @@ class TestStore implements ShoppingListStore {
   }
 
   @override
-  Future<ShoppingItem> addItem(String listId, String name, {String? department}) async {
+  Future<ShoppingItem> addItem(
+    String listId, String name, {String? department, ShoppingItemDetails? details}
+  ) async {
     if (failWrites) throw StateError('Write failed');
     final items = itemsByList[listId]!;
     name = name.trim();
@@ -121,10 +123,10 @@ class TestStore implements ShoppingListStore {
     final item = (
       name: name,
       status: ShoppingItemStatus.visible,
-      quantity: index == -1 ? null : items[index].quantity,
-      unit: index == -1 ? '' : items[index].unit,
-      department: index == -1 ? department : items[index].department,
-      note: index == -1 ? '' : items[index].note,
+      quantity: details != null ? details.quantity : (index == -1 ? null : items[index].quantity),
+      unit: details?.unit.trim() ?? (index == -1 ? '' : items[index].unit),
+      department: index == -1 ? department : (details != null ? department ?? items[index].department : items[index].department),
+      note: details?.note.trim() ?? (index == -1 ? '' : items[index].note),
     );
     if (index == -1) {
       items.add(item);
@@ -195,7 +197,9 @@ class TestSharedLists extends SharedListAccess {
   SharedListSnapshot snapshot;
   Completer<void>? addAcknowledgement;
   bool failAdd = false;
-  final additions = <({String name, String? department})>[];
+  final additions = <({
+    String name, String? department, ShoppingItemDetails? details, ShoppingItem? before,
+  })>[];
   final updates = <({ShoppingItem before, ShoppingItem after})>[];
 
   @override
@@ -225,10 +229,11 @@ class TestSharedLists extends SharedListAccess {
 
   @override
   Future<void> addItem(
-    SharedListReference ref, String name, {String? department}
-  ) async {
+    SharedListReference ref, String name, {
+    String? department, ShoppingItemDetails? details, ShoppingItem? before,
+  }) async {
     expect(ref, reference);
-    additions.add((name: name, department: department));
+    additions.add((name: name, department: department, details: details, before: before));
     if (failAdd) throw StateError('Write rejected');
     await addAcknowledgement?.future;
   }
@@ -248,6 +253,25 @@ class TestSharedLists extends SharedListAccess {
   }
 }
 
+Finder get itemRows => find.byWidgetPredicate(
+  (widget) => widget is ListTile && widget.leading is Checkbox,
+);
+
+Finder itemRow(String label) => find.ancestor(
+  of: find.text(label), matching: itemRows,
+);
+
+Finder checkboxFor(String label) => find.descendant(
+  of: itemRow(label), matching: find.byType(Checkbox),
+);
+
+Future<void> confirmItem(WidgetTester tester, {String label = 'Save'}) async {
+  await tester.pumpAndSettle();
+  expect(find.byType(AlertDialog), findsOneWidget);
+  await tester.tap(find.widgetWithText(TextButton, label));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   late TestStore store;
 
@@ -259,7 +283,7 @@ void main() {
     addTearDown(binding.platformDispatcher.clearLocalesTestValue);
   });
 
-  testWidgets('Adds and checks off an item', (tester) async {
+  testWidgets('Article name opens details and only its checkbox checks it off', (tester) async {
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Milk');
@@ -268,18 +292,84 @@ void main() {
     expect(tester.widget<FilledButton>(addButton).onPressed, isNotNull);
     await tester.tap(addButton);
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(CheckboxListTile, 'Milk'), findsOneWidget);
+    expect(store.items, isEmpty);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(tester.widget<TextFormField>(find.byType(TextFormField).first).initialValue, '');
+    await confirmItem(tester);
+    expect(itemRow('Milk'), findsOneWidget);
     expect(store.items.single.name, 'Milk');
-    await tester.tap(find.byType(CheckboxListTile));
+    expect(store.items.single.status, ShoppingItemStatus.visible);
+    await tester.tap(find.descendant(of: itemRow('Milk'), matching: find.text('Milk')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(store.items.single.status, ShoppingItemStatus.visible);
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(checkboxFor('Milk')).value, isFalse);
+    await tester.tap(checkboxFor('Milk'));
     await tester.pumpAndSettle();
     expect(
-      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      tester.widget<Checkbox>(find.byType(Checkbox)).value,
       isTrue,
     );
     expect(store.items.single.status, ShoppingItemStatus.confirmed);
+    await tester.tap(find.descendant(of: itemRow('Milk'), matching: find.text('Milk')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(store.items.single.status, ShoppingItemStatus.confirmed);
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(checkboxFor('Milk')).value, isTrue);
   });
 
-  testWidgets('Offers catalog choices without inventing a stored amount or unit', (tester) async {
+  testWidgets('Unknown name is a draft until details are explicitly saved', (tester) async {
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    final composer = find.byType(TextField);
+    final add = find.widgetWithText(FilledButton, 'Add');
+    await tester.enterText(composer, 'Unknown custom article');
+    await tester.pumpAndSettle();
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(store.items, isEmpty);
+    final fields = find.byType(TextFormField);
+    expect(tester.widget<TextFormField>(fields.first).initialValue, '');
+    expect(tester.widget<TextFormField>(fields.at(1)).initialValue, 'piece');
+    for (final unit in ['piece', 'pack', 'kg', 'l', 'ml', 'g']) {
+      expect(find.byKey(ValueKey('unit:$unit')), findsOneWidget);
+    }
+    await tester.enterText(fields.first, '4');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(store.items, isEmpty);
+    expect(tester.widget<TextField>(composer).controller!.text, 'Unknown custom article');
+
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    await tester.enterText(fields.first, '3');
+    await tester.pumpAndSettle();
+    final pack = find.byKey(const ValueKey('unit:pack'));
+    await tester.ensureVisible(pack);
+    await tester.tap(pack);
+    await tester.pumpAndSettle();
+    final department = find.byType(DropdownButtonFormField<String>);
+    await tester.ensureVisible(department);
+    await tester.tap(department);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Personal care').last);
+    await tester.pumpAndSettle();
+    expect(store.items, isEmpty);
+    await confirmItem(tester);
+    expect(store.items.single, (
+      name: 'Unknown custom article', status: ShoppingItemStatus.visible,
+      quantity: 3, unit: 'pack', department: 'hygiene', note: '',
+    ));
+    expect(itemRow('Unknown custom article'), findsOneWidget);
+    expect(find.text('3 packs'), findsOneWidget);
+  });
+
+  testWidgets('Offers catalog units and fallback choices without inventing an amount', (tester) async {
     binding.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
@@ -289,8 +379,11 @@ void main() {
     expect(find.text('Sonstige Waren'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Hinzufügen'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(CheckboxListTile, 'Zange'), findsOneWidget);
-    expect(store.items.single.unit, isEmpty);
+    expect(store.items, isEmpty);
+    expect(tester.widget<TextFormField>(find.byType(TextFormField).at(1)).initialValue, 'Stück');
+    await confirmItem(tester, label: 'Speichern');
+    expect(itemRow('Zange'), findsOneWidget);
+    expect(store.items.single.unit, 'Stück');
     expect(store.items.single.quantity, isNull);
     expect(store.items.single.department, isNull);
     expect(find.text('Andere'), findsOneWidget);
@@ -298,11 +391,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('catalog:atlas:milk')));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(CheckboxListTile, 'Milch'), findsOneWidget);
-    expect(store.items.last.unit, isEmpty);
-    expect(store.items.last.quantity, isNull);
-    await tester.tap(find.byTooltip('Details für Milch ändern'));
-    await tester.pumpAndSettle();
+    expect(store.items.length, 1);
     final fields = find.byType(TextFormField);
     final quantityInput = find.descendant(
       of: fields.at(0), matching: find.byType(TextField),
@@ -311,16 +400,18 @@ void main() {
       of: fields.at(1), matching: find.byType(TextField),
     );
     expect(tester.widget<TextField>(quantityInput).controller!.text, isEmpty);
-    expect(tester.widget<TextField>(unitInput).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(unitInput).controller!.text, 'l');
     expect(find.byKey(const ValueKey('unit:l')), findsOneWidget);
     expect(find.byKey(const ValueKey('unit:ml')), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Packung'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('unit:l')));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('unit:l')));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(unitInput).controller!.text, 'l');
-    expect(store.items.last.unit, isEmpty);
-    await tester.tap(find.text('Speichern'));
-    await tester.pumpAndSettle();
+    expect(store.items.length, 1);
+    await confirmItem(tester, label: 'Speichern');
+    expect(itemRow('Milch'), findsOneWidget);
     expect(store.items.last.quantity, isNull);
     expect(store.items.last.unit, 'l');
     expect(find.widgetWithText(TextButton, 'l'), findsOneWidget);
@@ -335,27 +426,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(ListTile, 'Zange'), findsNWidgets(2));
     await tester.tap(find.widgetWithText(ListTile, 'Haushalt'));
-    await tester.pumpAndSettle();
+    await confirmItem(tester, label: 'Speichern');
     expect(store.items.single.name, 'Zange');
     expect(store.items.single.department, 'household');
-    expect(store.items.single.unit, isEmpty);
-    expect(find.widgetWithText(CheckboxListTile, 'Zange'), findsOneWidget);
+    expect(store.items.single.unit, 'Stück');
+    expect(itemRow('Zange'), findsOneWidget);
     expect(find.text('Haushalt'), findsOneWidget);
     await tester.tap(find.byTooltip('Details für Zange ändern'));
     await tester.pumpAndSettle();
     final department = find.byType(DropdownButtonFormField<String>);
     expect(department, findsOneWidget);
+    await tester.ensureVisible(department);
     await tester.tap(department);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Drogerie und Pflege').last);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('unit:piece')), findsNothing);
+    expect(find.byKey(const ValueKey('unit:piece')), findsOneWidget);
     await tester.tap(find.text('Speichern'));
     await tester.pumpAndSettle();
     expect(store.items.single.department, 'hygiene');
     expect(store.items.single.name, 'Zange');
     expect(store.items.single.quantity, isNull);
-    expect(store.items.single.unit, isEmpty);
+    expect(store.items.single.unit, 'Stück');
     expect(find.text('Drogerie und Pflege'), findsOneWidget);
   });
 
@@ -388,7 +480,7 @@ void main() {
     );
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(find.byType(CheckboxListTile), findsNothing);
+    expect(itemRows, findsNothing);
     expect(store.items, isEmpty);
   });
 
@@ -398,7 +490,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bread'), findsOneWidget);
     expect(
-      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      tester.widget<Checkbox>(find.byType(Checkbox)).value,
       isTrue,
     );
   });
@@ -412,10 +504,10 @@ void main() {
     final addButton = find.widgetWithText(FilledButton, 'Add');
     expect(tester.widget<FilledButton>(addButton).onPressed, isNotNull);
     await tester.tap(addButton);
-    await tester.pumpAndSettle();
-    expect(find.byType(CheckboxListTile), findsOneWidget);
+    await confirmItem(tester);
+    expect(itemRows, findsOneWidget);
     expect(
-      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      tester.widget<Checkbox>(find.byType(Checkbox)).value,
       isFalse,
     );
   });
@@ -429,13 +521,13 @@ void main() {
     final addButton = find.widgetWithText(FilledButton, 'Add');
     expect(tester.widget<FilledButton>(addButton).onPressed, isNotNull);
     await tester.tap(addButton);
-    await tester.pumpAndSettle();
+    await confirmItem(tester);
     expect(find.text('Could not save item. Try again.'), findsOneWidget);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       'Milk',
     );
-    expect(find.byType(CheckboxListTile), findsNothing);
+    expect(itemRows, findsNothing);
   });
 
   testWidgets('Keeps shopping actions reachable on a narrow display with large text', (tester) async {
@@ -471,7 +563,7 @@ void main() {
     const milk = (name: 'Milk', status: ShoppingItemStatus.visible, quantity: null,
         unit: '', department: 'dairy', note: '');
     const rice = (name: 'Rice', status: ShoppingItemStatus.visible, quantity: null,
-        unit: '', department: null, note: '');
+        unit: 'g', department: null, note: '');
     final sharing = TestSharedLists(store, reference, [milk]);
     addTearDown(sharing.dispose);
     final acknowledged = Completer<void>();
@@ -480,32 +572,37 @@ void main() {
     await tester.pumpWidget(KeksApp(store: store, sharedLists: sharing));
     await tester.pumpAndSettle();
     expect(find.text('Weekend (shared)'), findsOneWidget);
-    expect(find.widgetWithText(CheckboxListTile, 'Milk'), findsOneWidget);
+    expect(itemRow('Milk'), findsOneWidget);
     expect(find.text('Archived item'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'Rice');
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pumpAndSettle();
-    expect(sharing.additions, [(name: 'Rice', department: null)]);
+    expect(sharing.additions, isEmpty);
+    await confirmItem(tester);
+    expect(sharing.additions, [(
+      name: 'Rice', department: null,
+      details: (quantity: null, unit: 'g', note: ''), before: null,
+    )]);
     // No synthetic row until the shared cache actually emits its snapshot.
-    expect(find.widgetWithText(CheckboxListTile, 'Rice'), findsNothing);
+    expect(itemRow('Rice'), findsNothing);
     sharing.emit([milk, rice], pending: true, cached: true);
     await tester.pumpAndSettle();
     expect(find.text('Changes pending'), findsOneWidget);
-    expect(find.widgetWithText(CheckboxListTile, 'Rice'), findsOneWidget);
-    final milkRow = find.widgetWithText(CheckboxListTile, 'Milk');
-    expect(tester.widget<CheckboxListTile>(milkRow).onChanged, isNotNull);
-    await tester.tap(milkRow);
+    expect(itemRow('Rice'), findsOneWidget);
+    final milkCheckbox = checkboxFor('Milk');
+    expect(tester.widget<Checkbox>(milkCheckbox).onChanged, isNotNull);
+    await tester.tap(milkCheckbox);
     await tester.pumpAndSettle();
     expect(sharing.updates.single.before, milk);
     expect(sharing.updates.single.after.status, ShoppingItemStatus.confirmed);
-    expect(tester.widget<CheckboxListTile>(milkRow).value, isFalse);
+    expect(tester.widget<Checkbox>(checkboxFor('Milk')).value, isFalse);
     const checked = (name: 'Milk', status: ShoppingItemStatus.confirmed, quantity: 2,
         unit: 'l', department: 'dairy', note: 'Remote edit');
     sharing.emit([checked, rice], pending: true);
     await tester.pumpAndSettle();
-    expect(tester.widget<CheckboxListTile>(milkRow).value, isTrue);
+    expect(tester.widget<Checkbox>(checkboxFor('Milk')).value, isTrue);
     expect(find.text('Remote edit'), findsOneWidget);
     expect(find.text('2 l'), findsOneWidget);
     await tester.tap(find.widgetWithText(TextButton, 'Clear'));
@@ -518,16 +615,16 @@ void main() {
     sharing.emit([rice]);
     await tester.pumpAndSettle();
     expect(find.text('Changes pending'), findsNothing);
-    expect(find.widgetWithText(CheckboxListTile, 'Milk'), findsNothing);
+    expect(itemRow('Milk'), findsNothing);
     await tester.tap(find.byType(DropdownButton<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Shopping list').last);
     await tester.pumpAndSettle();
     expect(store.selection, 'default');
-    expect(find.widgetWithText(CheckboxListTile, 'Private item'), findsOneWidget);
+    expect(itemRow('Private item'), findsOneWidget);
     sharing.emit([milk, rice]);
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(CheckboxListTile, 'Milk'), findsNothing);
+    expect(itemRow('Milk'), findsNothing);
     expect(store.items, [privateItem]);
     await tester.pumpWidget(const SizedBox());
   });
@@ -563,9 +660,7 @@ void main() {
       unit: before.unit, department: before.department, note: 'Organic',
     )));
     expect(find.text('3 l'), findsOneWidget);
-    expect(tester.widget<CheckboxListTile>(
-      find.widgetWithText(CheckboxListTile, 'Milk'),
-    ).value, isTrue);
+    expect(tester.widget<Checkbox>(checkboxFor('Milk')).value, isTrue);
     expect(store.itemsByList[list.uuid], isEmpty);
     await tester.pumpWidget(const SizedBox());
   });
@@ -596,7 +691,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Shopping list').last);
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(CheckboxListTile, 'Private item'), findsOneWidget);
+    expect(itemRow('Private item'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -619,14 +714,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(addButton).onPressed, isNotNull);
     await tester.tap(addButton);
-    await tester.pumpAndSettle();
+    await confirmItem(tester);
     expect(find.text('Could not save item. Try again.'), findsOneWidget);
     expect(tester.widget<TextField>(input).controller!.text, 'Rice');
     expect(tester.getRect(find.byType(SnackBar)).bottom,
         lessThanOrEqualTo(tester.getRect(addButton).top));
     sharing.failAdd = false;
     await tester.tap(addButton);
-    await tester.pumpAndSettle();
+    await confirmItem(tester);
     expect(sharing.additions.length, 2);
     expect(tester.widget<TextField>(input).controller!.text, isEmpty);
     expect(store.itemsByList[list.uuid], isEmpty);
@@ -674,8 +769,8 @@ void main() {
     final addButton = find.widgetWithText(FilledButton, 'Add');
     expect(tester.widget<FilledButton>(addButton).onPressed, isNotNull);
     await tester.tap(addButton);
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(CheckboxListTile, 'Screws'), findsOneWidget);
+    await confirmItem(tester);
+    expect(itemRow('Screws'), findsOneWidget);
     expect(store.itemsByList[store.lists.last.uuid]!.single.name, 'Screws');
 
     await tester.tap(find.byType(DropdownButton<String>));
@@ -685,7 +780,7 @@ void main() {
     expect(find.text('Screws'), findsNothing);
     expect(find.text('Milk'), findsOneWidget);
     expect(
-      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      tester.widget<Checkbox>(find.byType(Checkbox)).value,
       isTrue,
     );
     expect(store.itemsByList[store.lists.last.uuid]!.single.name, 'Screws');
@@ -755,7 +850,7 @@ void main() {
     expect(find.text('You’ve worked through this trip.'), findsOneWidget);
     await tester.tap(find.text('Finish shopping'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(CheckboxListTile, 'Milk'), findsOneWidget);
+    expect(itemRow('Milk'), findsOneWidget);
 
     await menu('Shopping trips');
     await tester.tap(find.byType(ListTile));
@@ -789,7 +884,7 @@ void main() {
     expect(tester.getRect(error).bottom,
         lessThanOrEqualTo(tester.getRect(addButton).top));
     await tester.tap(addButton);
-    await tester.pumpAndSettle();
+    await confirmItem(tester);
     expect(store.items.single.name, 'Milk');
     expect(store.itemsByList[other.uuid], isEmpty);
   });
@@ -817,8 +912,8 @@ void main() {
     expect(find.byKey(const ValueKey('history:Milk')), findsOneWidget);
     expect(find.text('Mineral water'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('history:Milk')));
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(CheckboxListTile, 'Milk'), findsOneWidget);
+    await confirmItem(tester);
+    expect(itemRow('Milk'), findsOneWidget);
     expect(find.byKey(const ValueKey('history:Milk')), findsNothing);
     expect(store.items.first.status, ShoppingItemStatus.visible);
     expect(store.items, hasLength(2));
@@ -834,7 +929,7 @@ void main() {
 
     expect(find.text('Could not clear completed items. Try again.'), findsOneWidget);
     expect(
-      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      tester.widget<Checkbox>(find.byType(Checkbox)).value,
       isTrue,
     );
     expect(store.items.single.status, ShoppingItemStatus.confirmed);
@@ -863,13 +958,13 @@ void main() {
     expect(store.items.single, (
       name: 'Rice', status: ShoppingItemStatus.confirmed, quantity: 500, unit: 'g', department: null, note: '',
     ));
-    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isTrue);
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
     await tester.tap(find.byTooltip('Clear completed items'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'ri');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('history:Rice')));
-    await tester.pumpAndSettle();
+    await confirmItem(tester);
     expect(find.text('500 g'), findsOneWidget);
     expect(store.items.single.status, ShoppingItemStatus.visible);
   });
@@ -880,9 +975,9 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Unknown item');
     await tester.pump();
     await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
+    await confirmItem(tester);
     expect(store.items.single.quantity, isNull);
-    expect(find.widgetWithText(TextButton, 'Details'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'piece'), findsOneWidget);
     expect(find.text('1'), findsNothing);
 
     final edit = find.byTooltip('Edit details for Unknown item');
@@ -893,7 +988,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(store.items.single.quantity, 1);
-    expect(find.widgetWithText(TextButton, '1'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, '1 piece'), findsOneWidget);
 
     await tester.tap(edit);
     await tester.pumpAndSettle();
@@ -909,7 +1004,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(store.items.single.quantity, isNull);
-    expect(find.widgetWithText(TextButton, 'Details'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'piece'), findsOneWidget);
   });
 
   testWidgets('Failed quantity write retains previous amount', (tester) async {
@@ -921,6 +1016,8 @@ void main() {
     await tester.tap(find.byTooltip('Edit details for Milk'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), '3');
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('unit:ml')));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('unit:ml')));
     await tester.pumpAndSettle();
@@ -935,6 +1032,8 @@ void main() {
     await tester.tap(find.byTooltip('Edit details for Milk'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, '3');
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('unit:ml')));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('unit:ml')));
     await tester.pumpAndSettle();
@@ -961,9 +1060,10 @@ void main() {
     expect(find.descendant(of: suggestion, matching: find.text('Eier')), findsOneWidget);
     expect(find.descendant(of: suggestion, matching: find.text('Packung')), findsOneWidget);
     await tester.tap(suggestion);
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(CheckboxListTile, 'Eier'), findsOneWidget);
+    await confirmItem(tester, label: 'Speichern');
+    expect(itemRow('Eier'), findsOneWidget);
     expect(store.items.last.quantity, isNull);
+    expect(store.items.last.unit, 'Packung');
     await tester.tap(find.byTooltip('Details für Eier ändern'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, '2');
@@ -987,14 +1087,14 @@ void main() {
     ));
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(CheckboxListTile, 'Apfel'), findsOneWidget);
+    expect(itemRow('Apfel'), findsOneWidget);
     await tester.tap(find.byTooltip('Details für Apfel ändern'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, '2');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Speichern'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(CheckboxListTile, 'Äpfel'), findsOneWidget);
+    expect(itemRow('Äpfel'), findsOneWidget);
     expect(find.text('2 Stück'), findsOneWidget);
     expect(store.items.single.name, 'Apfel');
     expect(store.items.single.note, 'säuerlich');
@@ -1019,7 +1119,7 @@ void main() {
     expect(find.text('Finely chopped, with basil'), findsOneWidget);
     expect(store.items.single.note, 'Finely chopped, with basil');
     expect(store.items.single.quantity, 10);
-    await tester.tap(find.widgetWithText(CheckboxListTile, 'Canned Tomatoes'));
+    await tester.tap(checkboxFor('Canned Tomatoes'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Clear completed items'));
     await tester.pumpAndSettle();
@@ -1029,7 +1129,7 @@ void main() {
     expect(find.descendant(of: history,
         matching: find.text('Finely chopped, with basil')), findsOneWidget);
     await tester.tap(history);
-    await tester.pumpAndSettle();
+    await confirmItem(tester);
     expect(store.items.single.note, 'Finely chopped, with basil');
     expect(find.text('10 cans'), findsOneWidget);
   });
@@ -1056,9 +1156,9 @@ void main() {
     final addButton = find.widgetWithText(FilledButton, 'Hinzufügen');
     expect(tester.widget<FilledButton>(addButton).onPressed, isNotNull);
     await tester.tap(addButton);
-    await tester.pumpAndSettle();
+    await confirmItem(tester, label: 'Speichern');
     expect(find.text('Offen · 1'), findsOneWidget);
-    expect(find.widgetWithText(CheckboxListTile, 'Milch'), findsOneWidget);
+    expect(itemRow('Milch'), findsOneWidget);
     expect(store.items.single.name, 'Milch');
     await tester.tap(find.byTooltip('Details für Milch ändern'));
     await tester.pumpAndSettle();
@@ -1096,7 +1196,7 @@ void main() {
     expect(find.text('2 l'), findsOneWidget);
     expect(find.byType(Image), findsNothing);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.widgetWithText(CheckboxListTile, 'Bread'));
+    await tester.tap(checkboxFor('Bread'));
     await tester.pumpAndSettle();
     expect(find.text('All items checked off.'), findsOneWidget);
     expect(find.text('Completed · 2'), findsOneWidget);
@@ -1115,8 +1215,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Previously purchased'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('history:Milk')));
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(CheckboxListTile, 'Milk'), findsOneWidget);
+    await confirmItem(tester);
+    expect(itemRow('Milk'), findsOneWidget);
     expect(find.text('2 l'), findsOneWidget);
     expect(store.items.single.status, ShoppingItemStatus.visible);
   });
@@ -1126,11 +1226,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Milk');
     await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
+    await confirmItem(tester);
     expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
     await tester.enterText(find.byType(TextField), 'Bread');
     await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
+    await confirmItem(tester);
     expect(store.items.map((item) => item.name), ['Milk', 'Bread']);
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
   });
@@ -1167,8 +1267,8 @@ void main() {
     expect(tester.widget<TextField>(input).controller!.text, 'milk');
     expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
     await tester.tap(history);
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(CheckboxListTile, 'Milk'), findsOneWidget);
+    await confirmItem(tester);
+    expect(itemRow('Milk'), findsOneWidget);
     expect(find.text('2 l'), findsOneWidget);
     expect(store.items.single.status, ShoppingItemStatus.visible);
     expect(store.items.single.quantity, 2);
@@ -1195,7 +1295,7 @@ void main() {
 
     store.failWrites = true;
     await tester.tap(addButton);
-    await tester.pumpAndSettle();
+    await confirmItem(tester);
     expect(store.items, isEmpty);
     expect(tester.widget<TextField>(input).controller!.text, 'Milk');
     final error = find.byType(SnackBar);
@@ -1205,7 +1305,7 @@ void main() {
 
     store.failWrites = false;
     await tester.tap(addButton);
-    await tester.pumpAndSettle();
+    await confirmItem(tester);
     expect(store.items.single.name, 'Milk');
     expect(tester.widget<TextField>(input).controller!.text, isEmpty);
     expect(tester.takeException(), isNull);
