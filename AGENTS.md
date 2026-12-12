@@ -6,6 +6,12 @@ Before patching inspect two or three similar repository locations; follow local 
 
 No speculative architecture, helpers, flags, dependencies, formatting waves or side refactors. No silent errors or duplicate sources of truth. After patching perform Delete-the-Weird, then syntax, type, build, targeted tests and relevant security/resource checks.
 
+## Milestone-driven development
+
+Use GitHub milestone issues (for example #21 and #35) as the durable source of truth for development goals, ordered work packages and acceptance gates. Before implementation, inspect the current milestone, linked issues and open PRs; identify the authorized slice, prerequisites, non-goals and stop condition. Do not start a dependent slice before its predecessor has documented evidence and maintainer approval. Independent workstreams may proceed only within their own authorized scope. Record new discoveries, scope changes and blockers in the relevant issue; do not silently expand the implementation. Link each implementation PR to its work package and report evidence against its acceptance criteria. The human maintainer approves scope changes, merges and milestone completion. Do not treat a green build alone as product acceptance.
+
+For catalog work, shopping relevance and physical shopping usefulness precede taxonomy completeness. Preserve free entry, personal history and existing user data. The Shopping-first milestone #35 defines the current catalog work sequence.
+
 ## Agrama reference
 
 Before changing the shopping-list data model, persistence, history or synchronization, consult [the Agrama evidence and KEKS decisions](docs/agrama-reference.md). Distinguish observed facts from KEKS-specific decisions. Prefer proven upstream libraries and reference behavior; do not copy proprietary implementation or invent unverified original semantics. Document deliberate deviations and unresolved questions before implementing them.
