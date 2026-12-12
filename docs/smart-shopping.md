@@ -585,37 +585,19 @@ etc.) or extra store-specific data models. Users can always enter the
 desired description as ordinary free text. Use the same small catalog
 and general item model across all lists.
 
-## Implementation order / acceptance
+## Implementation status and remaining work
 
-1. Finish PR #11 and verify migration/persistence/build. Add catalog and
-   unit hints as a self-contained slice; exact matching, ambiguous/unknown
-   fallback, manual precedence, German/English aliases. No new runtime
-   dependency. First produce a reproducible catalog build, provenance/license
-   manifest, and coverage audit. Include ordinary shopping terms independently
-   of the source lists, plus plurals, synonyms, brand-free variants,
-   ambiguous compounds, household/non-food and misspellings. Measure correct
-   category and first-choice purchasing-unit rates separately, including
-   unknowns, with separate results for food, household/personal care,
-   baby/pet and general non-food (including school/office and basic DIY/garden).
-   Aim for >=95% correct first-choice units and categories on a reviewed
-   everyday-shopping benchmark; do not hide weak non-food performance in a
-   food-heavy aggregate or claim population coverage from this proposed target. Record raw catalog bytes and actual release
-   APK delta; initial size budget <=1 MiB UTF-8 catalog, subject to evidence.
-   Test unit suggestions do not invent amounts or overwrite history, and
-   no catalog miss requires an extra action or blocks adding a custom item.
-2. Add category metadata and grouped list UI using existing store and
-   status model. Persist explicit corrections, not inferred names or
-   transient sort indices. Test separate lists, active vs hidden/confirmed,
-   manual override, reload, and stable ordering. Add only schema needed for
-   this slice; retain existing records during migration.
-3. Add a configurable department sequence per local store profile; same
-   list, different order. Test defaults, drag/reorder, missing categories,
-   persisted profile choice, unknown fallback and isolation. No retailer
-   integration.
-4. Learn from local store-specific sessions after real-use feedback.
-   Test multiple trips, missing departments, noise, conflicting order,
-   undo, remote updates, no mid-trip reordering, reset, deterministic
-   output and bounded memory. Compare learning to manual baseline.
+Completed on main (12 December 2026):
+- [PR #11](https://github.com/DickHorner/KEKS/pull/11): quantity/unit editing and migration.
+- [PR #18](https://github.com/DickHorner/KEKS/pull/18), [milestone #17](https://github.com/DickHorner/KEKS/issues/17): offline bilingual catalog, history-first suggestions, unit hints, automatic merchandise grouping and persistent corrections. Historical benchmark and CI evidence remain in the milestone; independent semantic review is still outstanding.
+- [PR #24](https://github.com/DickHorner/KEKS/pull/24): local shopping sessions, outcomes and undo.
+
+Active catalog work is now #35–#40, in the order and with the gates specified above. The previous catalog's benchmark success does not establish shopping relevance or physical placement quality. Retain the frozen fixtures and report intentional semantic changes separately. Continue measuring catalog bytes and ARM64 APK delta; the original provisional catalog budget was 1 MiB UTF-8. Preserve manual corrections, free entry, explicit amounts and history.
+
+Remaining proposals, not implemented:
+- Store/assortment profiles (#33), coordinated with Shopping-first; configurable ordering and profile persistence require their own acceptance tests.
+- Learning from local store-specific sessions only after real-use feedback and explicit authorization; test noise, undo, remote updates, stable ordering, reset and bounded memory. No mid-trip reordering.
+- Shared-list production acceptance remains a separate milestone (#21).
 
 For later synchronization, category overrides may be shared as list-item
 metadata where intentionally edited, but personal shopping-route profiles
