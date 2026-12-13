@@ -6,7 +6,7 @@
     "drugstore",
     "hardware"
   ],
-  "status": "Semantic first assessment, not independently validated. KEEP and EXCLUDE are provisional judgments, not verified store availability. UNCLEAR is deferred. Broad family defaults require targeted review.",
+  "status": "Provisional semantic audit. Named product-form overrides do not use legacy departments. Remaining UNCLEAR decisions are deferred pending product-form or assortment evidence; not approved for runtime inclusion. Independent review outstanding.",
   "rules": {
     "E1": "Source-verified specialist replacement component",
     "E2": "Non-specific taxonomy heading",
@@ -17,8 +17,15 @@
     "S3": "Baby and pet supplies, common consumables prioritized",
     "S4": "DIY and garden assortment",
     "S5": "Household and office, ordinary items prioritized",
-    "D1": "Explicit named shelf-stable plant drink, spice or preserved staple; semantic judgment supported by representative dm assortment with market selection, not verified individual store stock.",
-    "D2": "Explicit fresh produce, fresh meat/fish, chilled dairy or frozen product form outside ordinary drugstore assortment; semantic judgment, not proof of universal absence."
+    "D1": "Explicit named shelf-stable plant drink, spice or preserved staple; semantic judgment, external evidence pending.",
+    "D2": "Explicit fresh produce, fresh meat/fish, chilled dairy or frozen product form outside ordinary drugstore assortment; semantic judgment, not proof of universal absence.",
+    "N1": "Ordinary construction, installation or workshop article; model judgment, not store-specific availability.",
+    "N2": "Ordinary dedicated garden equipment or growing supply; model judgment.",
+    "N3": "Common personal care consumable or basic grooming tool; model judgment.",
+    "N4": "Common household consumable or cleaning article; model judgment.",
+    "N5": "Ordinary pet supply in hardware stores with pet departments; model judgment, branch-dependent.",
+    "N6": "Named shelf-stable grocery staple typical of supermarket and drugstore food ranges; model judgment.",
+    "N7": "Named fresh/chilled grocery form, outside ordinary drugstore and hardware assortment; model judgment."
   },
   "source": {
     "url": "https://github.com/DickHorner/KEKS/blob/2e12a9782888a699035bff92f0a99ac3f91308b3/catalog/shopify/categories.json",
@@ -197,11 +204,14 @@
       "Apple Juice",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -211,11 +221,14 @@
       "Applesauce",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -368,11 +381,14 @@
       "Bacon",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -561,11 +577,14 @@
       "Bay Leaf",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -889,12 +908,15 @@
       "Bodylotion",
       "Body Lotion",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -904,11 +926,14 @@
       "Bratwurst",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -1086,11 +1111,14 @@
       "Butter",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -1219,11 +1247,14 @@
       "Canned Coconut Milk",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -1557,11 +1588,14 @@
       "Chicken Stock Cubes",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -1971,11 +2005,14 @@
       "Cream",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -2143,12 +2180,17 @@
       "Desinfektionsspray",
       "Disinfectant Spray",
       [
-        "UNCLEAR",
-        "UNCLEAR",
-        "UNCLEAR"
+        "KEEP",
+        "KEEP",
+        "KEEP"
       ],
       "S5",
-      false
+      false,
+      {
+        "supermarket": "N4",
+        "drugstore": "N4",
+        "hardware": "N4"
+      }
     ],
     [
       [
@@ -2157,12 +2199,17 @@
       "Desinfektionstücher",
       "Disinfecting Wipes",
       [
-        "UNCLEAR",
-        "UNCLEAR",
-        "UNCLEAR"
+        "KEEP",
+        "KEEP",
+        "KEEP"
       ],
       "S5",
-      false
+      false,
+      {
+        "supermarket": "N4",
+        "drugstore": "N4",
+        "hardware": "N4"
+      }
     ],
     [
       [
@@ -2311,11 +2358,14 @@
       "Eggs",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -3172,12 +3222,15 @@
       "Haargummis",
       "Hair Ties",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -3220,12 +3273,15 @@
       "Händedesinfektionsmittel",
       "Hand Sanitizer",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -3396,11 +3452,14 @@
       "Juniper Berries",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -3487,12 +3546,15 @@
       "Kindershampoo",
       "Kids Shampoo",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S3",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -3760,12 +3822,15 @@
       "Make-up-Entferner",
       "Makeup Remover",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -3793,11 +3858,14 @@
       "Mascarpone",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -3912,11 +3980,14 @@
       "Mortadella",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -4126,11 +4197,14 @@
       "Olive Oil",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -4342,10 +4416,13 @@
       [
         "KEEP",
         "KEEP",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S5",
-      false
+      false,
+      {
+        "hardware": "N4"
+      }
     ],
     [
       [
@@ -4464,11 +4541,14 @@
       "Peanut Oil",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -4539,10 +4619,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S3",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -4660,10 +4743,13 @@
       [
         "KEEP",
         "KEEP",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S5",
-      false
+      false,
+      {
+        "hardware": "N4"
+      }
     ],
     [
       [
@@ -4935,11 +5021,14 @@
       "Prosciutto",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -5100,12 +5189,15 @@
       "Rasierer",
       "Razor",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -5208,11 +5300,14 @@
       "Red Wine Vinegar",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -5265,11 +5360,14 @@
       "Rice Vinegar",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -5446,11 +5544,14 @@
       "Salami",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -5542,11 +5643,14 @@
       "Sesame Oil",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -5620,11 +5724,14 @@
       "Skim Milk",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -5665,11 +5772,14 @@
       "Smoked Mackerel",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -5679,11 +5789,14 @@
       "Smoked Salmon",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -5878,11 +5991,14 @@
       "Star Anise",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -5967,11 +6083,14 @@
       "Sunflower Oil",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -6026,11 +6145,14 @@
       "Sweet Paprika",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -6574,11 +6696,14 @@
       "Vegetable Oil",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -6650,11 +6775,14 @@
       "Whipping Cream",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -6786,11 +6914,14 @@
       "White Wine Vinegar",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -6848,11 +6979,14 @@
       "Whole Milk",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -6862,11 +6996,14 @@
       "Whole Nutmeg",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -6983,10 +7120,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S3",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -7921,10 +8061,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S3",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -12908,11 +13051,14 @@
       "Coconut Oil",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -12936,11 +13082,14 @@
       "Rapeseed Oil",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -17277,10 +17426,13 @@
       [
         "KEEP",
         "KEEP",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S5",
-      false
+      false,
+      {
+        "hardware": "N4"
+      }
     ],
     [
       [
@@ -17290,11 +17442,15 @@
       "Food Storage Containers",
       [
         "KEEP",
-        "UNCLEAR",
-        "UNCLEAR"
+        "KEEP",
+        "KEEP"
       ],
       "S5",
-      false
+      false,
+      {
+        "drugstore": "N4",
+        "hardware": "N4"
+      }
     ],
     [
       [
@@ -19097,10 +19253,13 @@
       [
         "KEEP",
         "KEEP",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S5",
-      false
+      false,
+      {
+        "hardware": "N4"
+      }
     ],
     [
       [
@@ -20140,12 +20299,16 @@
       "Sicherung",
       "Fuse",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S5",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20154,12 +20317,16 @@
       "Kabelschelle",
       "Cable Clip",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S5",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20255,11 +20422,14 @@
       "Heavy Cream",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -20268,12 +20438,16 @@
       "Verdünner",
       "Paint Thinner",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20282,12 +20456,16 @@
       "Gipsputz",
       "Gypsum Plaster",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20296,12 +20474,16 @@
       "Spachtelmasse",
       "Filler",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20310,12 +20492,16 @@
       "Montagekleber",
       "Construction Adhesive",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20367,12 +20553,16 @@
       "Schmierfett",
       "Lubricating Grease",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20381,12 +20571,16 @@
       "Schmieröl",
       "Lubricating Oil",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20395,12 +20589,16 @@
       "Zement",
       "Cement",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20409,12 +20607,16 @@
       "Mörtel",
       "Mortar Mix",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20423,12 +20625,16 @@
       "Betonmischung",
       "Concrete Mix",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20437,12 +20643,16 @@
       "Wandfarbe",
       "Paint",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20451,12 +20661,16 @@
       "Grundierung",
       "Primer",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20465,12 +20679,16 @@
       "Holzbeize",
       "Wood Stain",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20479,12 +20697,16 @@
       "Holzlack",
       "Varnish",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20493,12 +20715,16 @@
       "Dichtmasse",
       "Sealant",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20507,12 +20733,16 @@
       "Lötzinn",
       "Solder",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20521,12 +20751,16 @@
       "Elektrokabel",
       "Electrical Cable",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20535,12 +20769,16 @@
       "Steckdose",
       "Wall Outlet",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20549,12 +20787,16 @@
       "Schleifpapierrolle",
       "Sandpaper Roll",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20563,12 +20805,16 @@
       "Schleifpapier",
       "Sandpaper",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20577,12 +20823,16 @@
       "Steinbohrer",
       "Masonry Drill Bit",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20591,12 +20841,16 @@
       "Schrauberbit",
       "Screwdriver Bit",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20605,12 +20859,16 @@
       "Spiralbohrer",
       "Twist Drill Bit",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20619,12 +20877,16 @@
       "Lochsäge",
       "Hole Saw",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20633,12 +20895,16 @@
       "Seitenschneider",
       "Side-Cutting Pliers",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20661,12 +20927,16 @@
       "Bohrmaschine",
       "Drill",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20703,12 +20973,16 @@
       "Winkelschleifer",
       "Angle Grinder",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20731,12 +21005,16 @@
       "Schonhammer",
       "Mallet",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20745,12 +21023,16 @@
       "Leiter",
       "Ladder",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20773,12 +21055,16 @@
       "Axt",
       "Axe",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20787,12 +21073,16 @@
       "Beil",
       "Hatchet",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20801,12 +21091,16 @@
       "Wasserwaage",
       "Spirit Level",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20815,12 +21109,16 @@
       "Zollstock",
       "Folding Rule",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20829,12 +21127,16 @@
       "Anschlagwinkel",
       "Try Square",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20857,12 +21159,16 @@
       "Messschieber",
       "Caliper",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20885,12 +21191,16 @@
       "Farbrolle",
       "Paint Roller",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20899,12 +21209,16 @@
       "Farbwanne",
       "Paint Tray",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20941,12 +21255,16 @@
       "Spachtel",
       "Putty Knife",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20955,12 +21273,16 @@
       "Kartuschenpresse",
       "Caulking Gun",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20969,12 +21291,16 @@
       "Schleifklotz",
       "Sanding Block",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20983,12 +21309,16 @@
       "Säge",
       "Saw",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -20997,12 +21327,16 @@
       "Handsäge",
       "Hand Saw",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21011,12 +21345,16 @@
       "Bügelsäge",
       "Hacksaw",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21025,12 +21363,16 @@
       "Stichsäge",
       "Jigsaw",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21081,12 +21423,16 @@
       "Torx-Schraubendreher",
       "Torx Screwdriver",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21095,12 +21441,16 @@
       "Steckschlüssel",
       "Socket Driver",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21109,12 +21459,16 @@
       "Lötkolben",
       "Soldering Iron",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21123,12 +21477,16 @@
       "Schraubzwinge",
       "Bar Clamp",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21137,12 +21495,16 @@
       "Schraubstock",
       "Bench Vise",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21151,12 +21513,16 @@
       "Feile",
       "File (Tool)",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21165,12 +21531,16 @@
       "Schraubenschlüssel",
       "Wrench",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21179,12 +21549,16 @@
       "Rollgabelschlüssel",
       "Adjustable Wrench",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21193,12 +21567,16 @@
       "Ratsche",
       "Socket Wrench",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21207,12 +21585,16 @@
       "Sperrholz",
       "Plywood",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21221,12 +21603,16 @@
       "Dübel",
       "Wall Plug",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21249,12 +21635,16 @@
       "Schraubenmutter",
       "Nut (Fastener)",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21263,12 +21653,16 @@
       "Niet",
       "Rivet",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21291,12 +21685,16 @@
       "Selbstbohrende Schrauben",
       "Self-Drilling Screws",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21305,12 +21703,16 @@
       "Stellschraube",
       "Set Screw",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21319,12 +21721,16 @@
       "Blechschraube",
       "Sheet Metal Screw",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21333,12 +21739,16 @@
       "Innensechskantschraube",
       "Socket Head Screw",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21347,12 +21757,16 @@
       "Flügelschraube",
       "Thumb Screw",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21361,12 +21775,16 @@
       "Holzschraube",
       "Wood Screw",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21375,12 +21793,16 @@
       "Schnellbauschraube",
       "Drywall Screw",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21389,12 +21811,16 @@
       "Maschinenschraube",
       "Machine Screw",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21403,12 +21829,16 @@
       "Mauerwerksschraube",
       "Masonry Screw",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21417,12 +21847,16 @@
       "Gewindestange",
       "Threaded Rod",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21431,12 +21865,16 @@
       "Unterlegscheibe",
       "Washer (Fastener)",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21445,12 +21883,16 @@
       "Scharnier",
       "Hinge",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21459,12 +21901,16 @@
       "Beschlagplatte",
       "Cabinet Backplate",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21515,12 +21961,16 @@
       "Werkbank",
       "Workbench",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21529,12 +21979,16 @@
       "Möbelrolle",
       "Caster",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21627,12 +22081,16 @@
       "Schubladenschiene",
       "Drawer Slide",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -21880,12 +22338,16 @@
       "Regentonne",
       "Rain Barrel",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -21950,12 +22412,16 @@
       "Schubkarre",
       "Wheelbarrow",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -21964,12 +22430,16 @@
       "Astschere",
       "Lopper",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -21978,12 +22448,16 @@
       "Gartenhacke",
       "Garden Hoe",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -21992,12 +22466,16 @@
       "Grabegabel",
       "Garden Fork",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -22006,12 +22484,16 @@
       "Pflanzkelle",
       "Garden Trowel",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -22020,12 +22502,16 @@
       "Astsäge",
       "Pruning Saw",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -22034,12 +22520,16 @@
       "Gartenschere",
       "Pruning Shears",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -22048,12 +22538,16 @@
       "Schlauchkupplung",
       "Hose Connector",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -22062,12 +22556,16 @@
       "Gartenbrause",
       "Garden Hose Nozzle",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -22076,12 +22574,16 @@
       "Gartenschlauch",
       "Garden Hose",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -22090,12 +22592,16 @@
       "Rasensprenger",
       "Lawn Sprinkler",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -22246,10 +22752,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S5",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -22851,10 +23360,13 @@
       [
         "KEEP",
         "KEEP",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S5",
-      false
+      false,
+      {
+        "hardware": "N4"
+      }
     ],
     [
       [
@@ -23237,12 +23749,17 @@
       "Toilettenbürste",
       "Toilet Brush",
       [
-        "UNCLEAR",
-        "UNCLEAR",
-        "UNCLEAR"
+        "KEEP",
+        "KEEP",
+        "KEEP"
       ],
       "S5",
-      false
+      false,
+      {
+        "supermarket": "N4",
+        "drugstore": "N4",
+        "hardware": "N4"
+      }
     ],
     [
       [
@@ -23293,12 +23810,17 @@
       "Lufterfrischer",
       "Air Freshener",
       [
-        "UNCLEAR",
-        "UNCLEAR",
-        "UNCLEAR"
+        "KEEP",
+        "KEEP",
+        "KEEP"
       ],
       "S5",
-      false
+      false,
+      {
+        "supermarket": "N4",
+        "drugstore": "N4",
+        "hardware": "N4"
+      }
     ],
     [
       [
@@ -23308,12 +23830,15 @@
       "Gesichtswasser",
       "Face Toner",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23323,12 +23848,15 @@
       "Gesichtscreme",
       "Face Cream",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23353,12 +23881,15 @@
       "Haargel",
       "Hair Gel",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23368,12 +23899,15 @@
       "Rasiercreme",
       "Shaving Cream",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23383,12 +23917,15 @@
       "Zahnseidesticks",
       "Floss Picks",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23413,12 +23950,15 @@
       "Lippenpflege",
       "Lip Balm",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23485,12 +24025,15 @@
       "Einwegrasierer",
       "Disposable Razor",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23555,12 +24098,15 @@
       "Rasierwasser",
       "Aftershave",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23569,12 +24115,15 @@
       "Schaumfestiger",
       "Hair Mousse",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23583,12 +24132,15 @@
       "Haarwachs",
       "Hair Wax",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23597,12 +24149,15 @@
       "Haarspray",
       "Hair Spray",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23611,12 +24166,15 @@
       "Haarfarbe",
       "Hair Color",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23625,12 +24183,15 @@
       "Haarkamm",
       "Hair Comb",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23653,12 +24214,15 @@
       "Aufsteckbürste",
       "Toothbrush Heads",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23667,12 +24231,15 @@
       "Interdentalbürsten",
       "Interdental Brushes",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23695,12 +24262,15 @@
       "Badesalz",
       "Bath Salt",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23709,12 +24279,15 @@
       "Schaumbad",
       "Bubble Bath",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23737,12 +24310,15 @@
       "Körperpeeling",
       "Body Scrub",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23751,12 +24327,15 @@
       "Petroleumgel",
       "Petroleum Jelly",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -23793,12 +24372,15 @@
       "Gesichtsreiniger",
       "Facial Cleanser",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -24401,10 +24983,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S3",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -24415,10 +25000,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S3",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -24429,10 +25017,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S3",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -24485,10 +25076,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S3",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -24499,10 +25093,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S3",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -24513,10 +25110,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S3",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -24527,10 +25127,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S3",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -24541,10 +25144,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S3",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -24640,10 +25246,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S3",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -24654,10 +25263,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S3",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -24696,10 +25308,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S3",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -24710,10 +25325,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S3",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -24752,10 +25370,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S3",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -24976,10 +25597,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S3",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -24988,12 +25612,16 @@
       "Pflanzenstab",
       "Plant Stake",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25073,12 +25701,16 @@
       "Pflanzennetz",
       "Plant Netting",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25087,12 +25719,16 @@
       "Unkrautvlies",
       "Landscape Fabric",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25101,12 +25737,16 @@
       "Streuwagen",
       "Garden Spreader",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25115,12 +25755,16 @@
       "Gartensprüher",
       "Garden Sprayer",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25129,12 +25773,16 @@
       "Zwiebelpflanzer",
       "Bulb Planter",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25143,12 +25791,16 @@
       "Mini-Gewächshaus",
       "Mini Greenhouse",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25171,12 +25823,16 @@
       "Anzuchtschale",
       "Seed Tray",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25185,12 +25841,16 @@
       "Pflanzenschilder",
       "Plant Labels",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25199,12 +25859,16 @@
       "Anzuchttöpfe",
       "Seedling Pots",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25269,12 +25933,16 @@
       "Hochbeeterde",
       "Raised Bed Soil",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25297,12 +25965,16 @@
       "Bio-Mulch",
       "Organic Mulch",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25311,12 +25983,16 @@
       "Rindenmulch",
       "Bark Mulch",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25325,12 +26001,16 @@
       "Holzhackschnitzel für den Garten",
       "Wood Chip Mulch",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25339,12 +26019,16 @@
       "Blähton",
       "Clay Pebbles",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25353,12 +26037,16 @@
       "Perlit",
       "Perlite",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25367,12 +26055,16 @@
       "Kokossubstrat",
       "Coconut Coir",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25395,12 +26087,16 @@
       "Rasendünger",
       "Lawn Fertilizer",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25409,12 +26105,16 @@
       "Rosendünger",
       "Rose Fertilizer",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25423,12 +26123,16 @@
       "Gemüsedünger",
       "Vegetable Fertilizer",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25437,12 +26141,16 @@
       "Tomatendünger",
       "Tomato Fertilizer",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25451,12 +26159,16 @@
       "Orchideendünger",
       "Orchid Fertilizer",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25465,12 +26177,16 @@
       "Zitrusdünger",
       "Citrus Fertilizer",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25479,12 +26195,16 @@
       "Langzeitdünger",
       "Slow-Release Fertilizer",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25493,12 +26213,16 @@
       "Grassamen",
       "Grass Seed",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -25747,10 +26471,13 @@
       [
         "UNCLEAR",
         "UNCLEAR",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S3",
-      false
+      false,
+      {
+        "hardware": "N5"
+      }
     ],
     [
       [
@@ -25759,12 +26486,16 @@
       "Hohlraumdübel",
       "Hollow Wall Anchor",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -25773,12 +26504,16 @@
       "Spreizdübel",
       "Expansion Plug",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -25787,12 +26522,16 @@
       "Sechskantmutter",
       "Hex Nut",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -25801,12 +26540,16 @@
       "Sicherungsmutter",
       "Locknut",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -25815,12 +26558,16 @@
       "Flügelmutter",
       "Wing Nut",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -25829,12 +26576,16 @@
       "Spanplattenschraube",
       "Chipboard Screw",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -25843,12 +26594,16 @@
       "Terrassenschraube",
       "Decking Screw",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -25857,12 +26612,16 @@
       "Federring",
       "Spring Washer",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -25871,12 +26630,16 @@
       "Stauchkopfnagel",
       "Brad Nail",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -25885,12 +26648,16 @@
       "Schraubhaken",
       "Screw Hook",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -25899,12 +26666,16 @@
       "Holzleim",
       "Wood Glue",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -25913,12 +26684,16 @@
       "Kontaktkleber",
       "Contact Adhesive",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -25927,12 +26702,16 @@
       "Epoxidkleber",
       "Epoxy Adhesive",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -25955,12 +26734,16 @@
       "Dispersionsfarbe",
       "Emulsion Paint",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -25969,12 +26752,16 @@
       "Sprühfarbe",
       "Spray Paint",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -25983,12 +26770,16 @@
       "Silikon-Dichtmasse",
       "Silicone Sealant",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -25997,12 +26788,16 @@
       "Acryldichtmasse",
       "Acrylic Sealant",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -26011,12 +26806,16 @@
       "Mini-Farbrolle",
       "Mini Paint Roller",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -26025,12 +26824,16 @@
       "Ersatzwalze für Farbroller",
       "Paint Roller Refill",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -26039,12 +26842,16 @@
       "Holzbohrer",
       "Wood Drill Bit",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -26053,12 +26860,16 @@
       "Metallbohrer",
       "Metal Drill Bit",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -26067,12 +26878,16 @@
       "Forstnerbohrer",
       "Forstner Bit",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -26081,12 +26896,16 @@
       "Fliesenbohrer",
       "Tile Drill Bit",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -26558,11 +27377,14 @@
       "Fresh Milk",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27139,12 +27961,15 @@
       "Haarspülung",
       "Hair Conditioner",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -27184,12 +28009,15 @@
       "Nagellackentferner",
       "Nail Polish Remover",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -27199,12 +28027,15 @@
       "Nagelknipser",
       "Nail Clipper",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -27213,12 +28044,15 @@
       "Haarkur",
       "Hair Treatment",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -27227,12 +28061,15 @@
       "Haarmaske",
       "Hair Mask",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -27241,12 +28078,15 @@
       "Haaröl",
       "Hair Oil",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -27325,12 +28165,15 @@
       "After-Sun-Lotion",
       "After-Sun Lotion",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -27339,12 +28182,15 @@
       "Nagellack",
       "Nail Polish",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -27409,12 +28255,15 @@
       "Nagelfeile",
       "Nail File",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -27451,12 +28300,15 @@
       "Rasiergel",
       "Shaving Gel",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -27592,11 +28444,14 @@
       "Sirloin Steak",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27606,11 +28461,14 @@
       "Striploin Steak",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27620,11 +28478,14 @@
       "Ribeye Steak",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27634,11 +28495,14 @@
       "Salmon Fillet",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27648,11 +28512,14 @@
       "Trout Fillet",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27662,11 +28529,14 @@
       "Cod Fillet",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27676,11 +28546,14 @@
       "Haddock Fillet",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27690,11 +28563,14 @@
       "Saithe",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27704,11 +28580,14 @@
       "Pollock Fillet",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27718,11 +28597,14 @@
       "Sea Bream",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27732,11 +28614,14 @@
       "Sea Bass",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27814,11 +28699,14 @@
       "Smoked Trout",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27828,11 +28716,14 @@
       "Cold Cuts",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27842,11 +28733,14 @@
       "Cooked Ham",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27856,11 +28750,14 @@
       "Smoked Ham",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27870,11 +28767,14 @@
       "Turkey Breast Slices",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27884,11 +28784,14 @@
       "Chicken Breast Slices",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27898,11 +28801,14 @@
       "Roast Beef Slices",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27912,11 +28818,14 @@
       "Smoked Trout Fillet",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27926,11 +28835,14 @@
       "Smoked Mackerel Fillet",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27940,11 +28852,14 @@
       "Smoked Salmon Slices",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27982,11 +28897,14 @@
       "Potato Salad",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -27996,11 +28914,14 @@
       "Egg Salad",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -28010,11 +28931,14 @@
       "Coleslaw",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -28024,11 +28948,14 @@
       "Pasta Salad",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -28038,11 +28965,14 @@
       "Fresh Tortellini",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -28052,11 +28982,14 @@
       "Fresh Cheese Tortellini",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -28066,11 +28999,14 @@
       "Fresh Ravioli",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -28318,11 +29254,14 @@
       "Canned Cannellini Beans",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -28332,11 +29271,14 @@
       "Black Peppercorns",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -28485,12 +29427,16 @@
       "Bohrerset",
       "Drill Bit Set",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -28638,11 +29584,14 @@
       "Canned Corn",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -28854,12 +29803,15 @@
       "Parfümfreie Handlotion",
       "Unscented Hand Lotion",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -28882,12 +29834,15 @@
       "Sensitiv-Rasiergel",
       "Sensitive Shaving Gel",
       [
-        "UNCLEAR",
+        "KEEP",
         "KEEP",
         "EXCLUDE"
       ],
       "S2",
-      false
+      false,
+      {
+        "supermarket": "N3"
+      }
     ],
     [
       [
@@ -28897,11 +29852,14 @@
       "Grated Cheddar",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -28911,11 +29869,14 @@
       "Grated Gouda",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -28925,11 +29886,14 @@
       "Lactose-Free Plain Yogurt",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -28939,11 +29903,14 @@
       "Low-Fat Quark",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -29149,11 +30116,14 @@
       "Canned Peeled Tomatoes",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -29192,10 +30162,13 @@
       [
         "KEEP",
         "KEEP",
-        "UNCLEAR"
+        "KEEP"
       ],
       "S5",
-      false
+      false,
+      {
+        "hardware": "N4"
+      }
     ],
     [
       [
@@ -29249,11 +30222,14 @@
       "Double Cream",
       [
         "KEEP",
-        "UNCLEAR",
+        "EXCLUDE",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N7"
+      }
     ],
     [
       [
@@ -29263,11 +30239,14 @@
       "Dried Marjoram",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -29277,11 +30256,14 @@
       "Dried Dill",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -29291,11 +30273,14 @@
       "Toasted Sesame Oil",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -29388,12 +30373,16 @@
       "Innensechsrund-Bit",
       "Hexalobular Bit",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -29402,12 +30391,16 @@
       "Kreuzschlitz-Bits",
       "Crosshead Screwdriver Bits",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -29416,12 +30409,16 @@
       "Schlitzbits",
       "Slotted Screwdriver Bits",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -29430,12 +30427,16 @@
       "Edelstahl-Unterlegscheiben",
       "Stainless Steel Washers",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N1",
+        "drugstore": "N1"
+      }
     ],
     [
       [
@@ -29444,12 +30445,16 @@
       "Tomatenstütze",
       "Tomato Plant Supports",
       [
-        "UNCLEAR",
-        "UNCLEAR",
+        "EXCLUDE",
+        "EXCLUDE",
         "KEEP"
       ],
       "S4",
-      false
+      false,
+      {
+        "supermarket": "N2",
+        "drugstore": "N2"
+      }
     ],
     [
       [
@@ -29566,11 +30571,14 @@
       "Canned Whole Tomatoes",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -29580,11 +30588,14 @@
       "Canned Cherry Tomatoes",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -29594,11 +30605,14 @@
       "Canned Finely Chopped Tomatoes",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ],
     [
       [
@@ -29608,28 +30622,28 @@
       "Canned Passata",
       [
         "KEEP",
-        "UNCLEAR",
+        "KEEP",
         "EXCLUDE"
       ],
       "S1",
-      false
+      false,
+      {
+        "drugstore": "N6"
+      }
     ]
   ],
-  "reviewSources": [
+  "unverifiedSourceLeads": [
     {
       "url": "https://www.dm.de/ernaehrung/milch-milchalternativen/pflanzendrinks",
-      "date": "2026-12-13",
-      "finding": "Named plant drinks with market selection; no individual branch stock checked."
+      "status": "Not verified in this audit pass; not evidence"
     },
     {
       "url": "https://www.dm.de/ernaehrung/sosse-gewuerze",
-      "date": "2026-12-13",
-      "finding": "Spices and passata with market selection; representative positive assortment indication."
+      "status": "Not verified in this audit pass; not evidence"
     },
     {
       "url": "https://www.dm.de/ernaehrung/fertiggerichte-konserven/konserven",
-      "date": "2026-12-13",
-      "finding": "Beans, lentils and preserved vegetables with market selection; no individual branch stock checked."
+      "status": "Not verified in this audit pass; not evidence"
     }
   ]
 }
