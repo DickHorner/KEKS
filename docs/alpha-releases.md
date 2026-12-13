@@ -1,9 +1,12 @@
 # Alpha releases and Obtainium
 
-The Flutter workflow runs all tests, analysis, debug build, optimized
-build and size checks on pull requests and manual dispatches. Merging to
-main does not trigger another build. Automatic PR runs produce test
-artifacts only, never GitHub releases. An ARM64 alpha
+The Flutter workflow selects checks by changed paths on pull requests:
+Python tests for catalog and tools, Flutter analysis and tests for Dart
+and assets, full APK checks for native Android, dependency and build
+workflow changes. Documentation-only changes do not build APKs.
+Targeted Android emulator workflows retain their own path filters.
+Manual dispatch runs the full checks and builds. Merging to main does
+not trigger another build. Automatic PR runs never publish releases. An ARM64 alpha
 prerelease requires a maintainer-triggered workflow_dispatch on main with
 nonempty user-facing release notes. The alpha job also requires the public
 certificate fingerprint and a successful build in the same run.
