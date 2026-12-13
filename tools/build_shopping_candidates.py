@@ -15,6 +15,7 @@ NAMES = DESTINATION / "shopping-names.json"
 TAXONOMY = SHOPIFY.parent / "categories.json"
 REFINEMENTS = ROOT / "catalog" / "shopping-refinements.json"
 CANDIDATES = ROOT / "catalog" / "shopping-candidates.json"
+RELEVANCE = ROOT / "catalog" / "relevance-audit.json"
 PURCHASE_UNITS = UNITS | {"sachet", "bunch", "pot", "cube"}
 
 
@@ -126,7 +127,30 @@ def label_collisions(rows):
     return collisions
 
 
-def main():
+def apply_relevance(rows, audit):
+    if audit["profiles"] != ["supermarket", "drugstore", "hardware"]:
+        raise ValueError("Invalid relevance profiles")
+    decisions = {}
+    for refs, german, english, statuses, *_ in audit["rows"]:
+        key = tuple(refs)
+        if (key in decisions or len(statuses) != 3
+                or not set(statuses) <= {"KEEP", "EXCLUDE", "UNCLEAR"}):
+            raise ValueError(f"Invalid relevance decision: {refs}")
+        decisions[key] = (german, english, statuses)
+    identities = {tuple(row[0]) for row in rows}
+    if len(identities) != len(rows) or identities != decisions.keys():
+        raise ValueError("Relevance decisions do not cover candidate identities")
+    result = []
+    for refs, german, english, department, units in rows:
+        de, en, statuses = decisions[tuple(refs)]
+        if (de, en) != (german[0], english[0]):
+            raise ValueError(f"Relevance label mismatch: {refs}")
+        if "KEEP" in statuses:
+            result.append([refs, german, english, department, units])
+    return result
+
+
+def unfiltered_candidates():
     source = (DESTINATION / "vocabulary.json").read_bytes()
     taxonomy = TAXONOMY.read_bytes()
     if git_blob_hash(source) != "886020810af63b933cc1c3fe89af98704b9b624b":
@@ -136,6 +160,11 @@ def main():
     rows = build_candidates(json.loads(source), json.loads(NAMES.read_bytes()),
                             json.loads(SHOPIFY.read_bytes()))
     rows = refine_candidates(rows, json.loads(taxonomy), json.loads(REFINEMENTS.read_bytes()))
+    return rows
+
+
+def main():
+    rows = apply_relevance(unfiltered_candidates(), json.loads(RELEVANCE.read_bytes()))
     payload = encode_vocabulary(rows)
     CANDIDATES.write_bytes(payload)
     print(f"{len(rows)} candidate rows; {len(payload)} UTF-8 bytes")

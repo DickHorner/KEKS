@@ -4,7 +4,7 @@ from collections import Counter
 
 from build_shopping_candidates import (
     CANDIDATES, NAMES, REFINEMENTS, SHOPIFY, TAXONOMY, build_candidates,
-    label_collisions, refine_candidates,
+    label_collisions, refine_candidates, apply_relevance, unfiltered_candidates, RELEVANCE,
 )
 from import_ingredient_atlas import DESTINATION, encode_vocabulary, git_blob_hash
 
@@ -158,7 +158,7 @@ class RefinementTest(unittest.TestCase):
 
 class InventoryTest(unittest.TestCase):
     def test_everyday_cleaning_and_personal_care_families(self):
-        rows = json.loads(CANDIDATES.read_bytes())
+        rows = unfiltered_candidates()
         for name, department, unit in (
             ("Fliesenreiniger", "household", "ml"),
             ("Wäschenetz", "household", "piece"),
@@ -177,7 +177,7 @@ class InventoryTest(unittest.TestCase):
                                  (department, unit))
 
     def test_cleaning_and_hygiene_forms_have_distinct_catalog_identities(self):
-        rows = json.loads(CANDIDATES.read_bytes())
+        rows = unfiltered_candidates()
         for first, second, department, units in (
             ("Waschpulver", "Laundry Pods", "household", ("kg", "pack")),
             ("Drain Cleaner Gel", "Rohrreiniger-Granulat", "household", ("ml", "g")),
@@ -196,7 +196,7 @@ class InventoryTest(unittest.TestCase):
                 self.assertEqual((left[4][0], right[4][0]), units)
 
     def test_garden_and_pet_variants_are_separate_concepts(self):
-        rows = json.loads(CANDIDATES.read_bytes())
+        rows = unfiltered_candidates()
         for name, department, unit in (
             ("Kakteenerde", "non_food", "l"),
             ("Cucumber Seeds", "non_food", "pack"),
@@ -217,7 +217,7 @@ class InventoryTest(unittest.TestCase):
                                  (department, unit))
 
     def test_hardware_and_stationery_variants_keep_distinct_purchase_profiles(self):
-        rows = json.loads(CANDIDATES.read_bytes())
+        rows = unfiltered_candidates()
         for first, second, first_unit, second_unit in (
             ("Bohrmaschine", "Metal Drill Bit", "piece", "piece"),
             ("Farbroller", "Paint Roller Sleeve", "piece", "piece"),
@@ -236,7 +236,7 @@ class InventoryTest(unittest.TestCase):
                 self.assertEqual((left[4][0], right[4][0]), (first_unit, second_unit))
 
     def test_grocery_families_preserve_distinct_forms_and_purchase_units(self):
-        rows = json.loads(CANDIDATES.read_bytes())
+        rows = unfiltered_candidates()
         for first, second, first_profile, second_profile in (
             ("Weiße Bohnen", "Tinned White Beans",
              ("grains", "g"), ("preserved", "can")),
@@ -272,7 +272,11 @@ class InventoryTest(unittest.TestCase):
         refinements = json.loads(REFINEMENTS.read_bytes())
         rows = refine_candidates(candidates, json.loads(taxonomy), refinements)
         payload = CANDIDATES.read_bytes()
-        self.assertEqual(payload, encode_vocabulary(rows))
+        filtered = apply_relevance(rows, json.loads(RELEVANCE.read_bytes()))
+        self.assertEqual(payload, encode_vocabulary(filtered))
+        self.assertEqual(len(filtered), 1801)
+        for locale, names in label_collisions(filtered).items():
+            self.assertLessEqual(set(names), set(label_collisions(rows)[locale]))
         refs = [ref for row in rows for ref in row[0]]
         self.assertEqual(len(refs), len(set(refs)))
         row_by_ref = {ref: row for row in rows for ref in row[0]}

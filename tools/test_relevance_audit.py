@@ -4,6 +4,8 @@ import unittest
 from collections import Counter
 
 from import_shopify_taxonomy import ROOT, git_blob_hash
+from build_shopping_candidates import unfiltered_candidates
+from import_ingredient_atlas import encode_vocabulary
 
 CATALOG = ROOT / "catalog"
 PROFILES = ["supermarket", "drugstore", "hardware"]
@@ -14,14 +16,15 @@ class RelevanceAuditTest(unittest.TestCase):
     def setUpClass(cls):
         cls.audit = json.loads((CATALOG / "relevance-audit.json").read_bytes())
         cls.rows = cls.audit["rows"]
-        cls.baseline = json.loads((CATALOG / "shopping-candidates.json").read_bytes())
+        cls.baseline = unfiltered_candidates()
 
     def test_pinned_inputs_and_identity(self):
         for name, blob in [
-            ("shopping-candidates.json", "0b5688101d95d14308df11d712e0e5be377639f2"),
             ("shopify/categories.json", "33ec55cb9819219832dfeac78fcbae2e99453eaf"),
         ]:
             self.assertEqual(git_blob_hash((CATALOG / name).read_bytes()), blob)
+        self.assertEqual(git_blob_hash(encode_vocabulary(self.baseline)),
+                         "0b5688101d95d14308df11d712e0e5be377639f2")
         for data in (self.audit,):
             self.assertEqual(data["baseline"], "2e12a9782888a699035bff92f0a99ac3f91308b3")
             self.assertEqual(data["catalog_blob"], "0b5688101d95d14308df11d712e0e5be377639f2")
