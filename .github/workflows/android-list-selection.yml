@@ -3,9 +3,10 @@ on:
   pull_request:
     paths:
       - '.github/workflows/android-list-selection.yml'
-      - '.github/workflows/flutter.yml'
+      - '.github/gradle/**'
       - 'android/**'
-      - 'lib/**'
+      - 'lib/main.dart'
+      - 'lib/shopping_list_store.dart'
       - 'pubspec.*'
       - 'tools/check_android_list_selection.py'
 permissions:
