@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'catalog_correction_page.dart';
 import 'keks_strings.dart';
 import 'shared_list_access.dart';
 import 'shopping_catalog.dart';
@@ -64,6 +65,8 @@ class ShoppingListPage extends StatefulWidget {
   @override
   State<ShoppingListPage> createState() => _ShoppingListPageState();
 }
+
+enum _ListAction { startTrip, tripHistory, correctCatalog }
 
 class _ShoppingListPageState extends State<ShoppingListPage> {
   final _controller = TextEditingController();
@@ -148,7 +151,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     try {
       ShoppingCatalog? catalog;
       try {
-        catalog = _catalog ?? await ShoppingCatalog.load();
+        catalog = _catalog ?? await ShoppingCatalog.load(
+          corrections: await widget.store.loadCatalogCorrections(),
+        );
       } catch (error) {
         debugPrint('Could not load shopping catalog: $error');
       }
@@ -171,7 +176,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         _lists = lists;
         _listId = listId;
         _items = items;
-        _catalog = catalog;
+        _catalog = _catalog ?? catalog;
         _references = references;
       });
       if (previous != null && previous != listId) _controller.clear();
@@ -693,6 +698,22 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     await _loadItems();
   }
 
+  void _openCatalogCorrections() {
+    final catalog = _catalog;
+    if (_saving || catalog == null) return;
+    _inputFocus.unfocus();
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (context) => CatalogCorrectionPage(
+        store: widget.store,
+        catalog: catalog,
+        initialQuery: _controller.text,
+        onChanged: (updated) {
+          if (mounted) setState(() => _catalog = updated);
+        },
+      ),
+    ));
+  }
+
   void _openTripHistory() {
     if (_saving || _listId == null) return;
     _inputFocus.unfocus();
@@ -860,22 +881,31 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
             )
           else
             TextButton(onPressed: createList, child: Text(strings.newList)),
-          PopupMenuButton<bool>(
+          PopupMenuButton<_ListAction>(
+            key: const ValueKey('list-actions'),
             enabled: !_saving && items != null,
-            onSelected: (start) {
-              if (start) {
-                _openTrip();
-              } else {
-                _openTripHistory();
+            onSelected: (action) {
+              switch (action) {
+                case _ListAction.startTrip:
+                  _openTrip();
+                case _ListAction.tripHistory:
+                  _openTripHistory();
+                case _ListAction.correctCatalog:
+                  _openCatalogCorrections();
               }
             },
             itemBuilder: (context) => [
               PopupMenuItem(
-                value: true,
+                value: _ListAction.startTrip,
                 enabled: _lists.any((list) => !_references.containsKey(list.uuid)),
                 child: Text(strings.startTrip),
               ),
-              PopupMenuItem(value: false, child: Text(strings.tripHistory)),
+              PopupMenuItem(value: _ListAction.tripHistory, child: Text(strings.tripHistory)),
+              PopupMenuItem(
+                value: _ListAction.correctCatalog,
+                enabled: _catalog != null,
+                child: Text(strings.correctCatalog),
+              ),
             ],
           ),
         ],
@@ -1090,6 +1120,13 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                               onSubmitted: _addItem,
                               decoration: InputDecoration(
                                 hintText: strings.addItem,
+                                suffixIcon: _catalog == null || query.isEmpty
+                                    ? null
+                                    : IconButton(
+                                        tooltip: strings.correctCatalog,
+                                        icon: const Icon(Icons.tune),
+                                        onPressed: _saving ? null : _openCatalogCorrections,
+                                      ),
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),

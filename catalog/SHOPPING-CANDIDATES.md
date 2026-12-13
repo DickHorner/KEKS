@@ -1,7 +1,9 @@
 # Combined shopping candidates
 
-Inventory for #17. The generated candidate JSON is now the provisional
-bundled Flutter vocabulary; this is not a claim of semantic accuracy.
+Historical inventory for #17. Since #37 the filtered shopping candidates
+remain the reproducible default projection, while the app bundles
+`relevance-candidates.json` for local corrections; see
+[RELEVANCE-AUDIT.md](RELEVANCE-AUDIT.md). This is not a claim of semantic accuracy.
 
 ## Inputs and provenance
 

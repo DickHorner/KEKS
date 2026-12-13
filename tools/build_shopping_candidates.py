@@ -16,6 +16,9 @@ TAXONOMY = SHOPIFY.parent / "categories.json"
 REFINEMENTS = ROOT / "catalog" / "shopping-refinements.json"
 CANDIDATES = ROOT / "catalog" / "shopping-candidates.json"
 RELEVANCE = ROOT / "catalog" / "relevance-audit.json"
+RELEVANCE_OVERRIDES = ROOT / "catalog" / "relevance-overrides.json"
+RELEVANCE_CANDIDATES = ROOT / "catalog" / "relevance-candidates.json"
+PROFILES = ["supermarket", "drugstore", "hardware"]
 PURCHASE_UNITS = UNITS | {"sachet", "bunch", "pot", "cube"}
 
 
@@ -127,8 +130,8 @@ def label_collisions(rows):
     return collisions
 
 
-def apply_relevance(rows, audit):
-    if audit["profiles"] != ["supermarket", "drugstore", "hardware"]:
+def review_candidates(rows, audit, overrides):
+    if audit["profiles"] != PROFILES:
         raise ValueError("Invalid relevance profiles")
     decisions = {}
     for refs, german, english, statuses, *_ in audit["rows"]:
@@ -140,13 +143,23 @@ def apply_relevance(rows, audit):
     identities = {tuple(row[0]) for row in rows}
     if len(identities) != len(rows) or identities != decisions.keys():
         raise ValueError("Relevance decisions do not cover candidate identities")
+    identifiers = {row[0][0] for row in rows}
+    if not isinstance(overrides, dict):
+        raise ValueError("Invalid relevance overrides")
+    for identifier, choices in overrides.items():
+        if (identifier not in identifiers or not isinstance(choices, dict)
+                or not choices or not set(choices) <= set(PROFILES)
+                or any(value not in ("KEEP", "EXCLUDE") for value in choices.values())):
+            raise ValueError(f"Invalid relevance override: {identifier}")
     result = []
     for refs, german, english, department, units in rows:
         de, en, statuses = decisions[tuple(refs)]
         if (de, en) != (german[0], english[0]):
             raise ValueError(f"Relevance label mismatch: {refs}")
-        if "KEEP" in statuses:
-            result.append([refs, german, english, department, units])
+        choices = overrides.get(refs[0], {})
+        effective = [choices.get(profile, status)
+                     for profile, status in zip(PROFILES, statuses)]
+        result.append([refs, german, english, department, units, effective])
     return result
 
 
@@ -164,7 +177,10 @@ def unfiltered_candidates():
 
 
 def main():
-    rows = apply_relevance(unfiltered_candidates(), json.loads(RELEVANCE.read_bytes()))
+    reviewed = review_candidates(unfiltered_candidates(), json.loads(RELEVANCE.read_bytes()),
+                                 json.loads(RELEVANCE_OVERRIDES.read_bytes()))
+    RELEVANCE_CANDIDATES.write_bytes(encode_vocabulary(reviewed))
+    rows = [row[:5] for row in reviewed if "KEEP" in row[5]]
     payload = encode_vocabulary(rows)
     CANDIDATES.write_bytes(payload)
     print(f"{len(rows)} candidate rows; {len(payload)} UTF-8 bytes")

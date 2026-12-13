@@ -138,6 +138,7 @@ void main() {
     // v7 adds only the reference table. Recreate the exact v6 schema and
     // verify the migration leaves all prior tables and data unchanged.
     final legacy = await databaseFactoryFfi.openDatabase(path);
+    await legacy.execute('DROP TABLE shopping_catalog_corrections');
     await legacy.execute('DROP TABLE shopping_shared_lists');
     await legacy.setVersion(6);
     final tables = [
@@ -151,7 +152,7 @@ void main() {
     addTearDown(store.close);
     expect(await store.loadSharedListReferences(), isEmpty);
     final migrated = await databaseFactoryFfi.openDatabase(path);
-    expect(await migrated.getVersion(), 7);
+    expect(await migrated.getVersion(), 8);
     for (final table in tables) {
       expect(await migrated.query(table), before[table], reason: table);
     }
@@ -242,6 +243,65 @@ void main() {
       remoteId: 'owner_${list.uuid}', accountUid: 'owner',
       localId: list.uuid, title: list.title,
     ), list);
+  });
+
+  test('Migrates v7 and persists only explicit catalog corrections across reopen', () async {
+    final directory = await Directory.systemTemp.createTemp('keks_catalog_');
+    addTearDown(() => directory.delete(recursive: true));
+    final path = directory.uri.resolve('keks.db').toFilePath();
+    final first = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(first.close);
+    final list = (await first.loadLists()).single;
+    await first.addItem(list.uuid, 'Milk', department: 'dairy',
+      details: (quantity: 2, unit: 'l', note: 'Private note'));
+    await first.setStatus(list.uuid, 'Milk', ShoppingItemStatus.confirmed);
+    await first.clearConfirmed(list.uuid);
+    await first.rememberSharedList(remoteId: 'remote_catalog_test',
+      accountUid: 'owner', title: 'Shared');
+    final original = await first.loadItems(list.uuid);
+    await first.close();
+
+    final legacy = await databaseFactoryFfi.openDatabase(path);
+    await legacy.execute('DROP TABLE shopping_catalog_corrections');
+    await legacy.setVersion(7);
+    final tables = [
+      'shopping_lists', 'shopping_items', 'shopping_selection',
+      'shopping_trips', 'shopping_trip_entries', 'shopping_shared_lists',
+    ];
+    final before = {for (final table in tables) table: await legacy.query(table)};
+    await legacy.close();
+
+    final store = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(store.close);
+    expect(await store.loadCatalogCorrections(), isEmpty);
+    await store.setCatalogCorrection('atlas:milk', {'supermarket': 'EXCLUDE'});
+    await store.setCatalogCorrection('shopify:fb-1-5-2', {'supermarket': 'KEEP'});
+    await expectLater(
+      store.setCatalogCorrection('atlas:milk', {'other': 'KEEP'}), throwsArgumentError,
+    );
+    await expectLater(
+      store.setCatalogCorrection('atlas:milk', {'supermarket': 'UNCLEAR'}), throwsArgumentError,
+    );
+    final migrated = await databaseFactoryFfi.openDatabase(path);
+    expect(await migrated.getVersion(), 8);
+    for (final table in tables) {
+      expect(await migrated.query(table), before[table], reason: table);
+    }
+    await store.close();
+
+    final reopened = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(reopened.close);
+    expect(await reopened.loadCatalogCorrections(), {
+      'atlas:milk': {'supermarket': 'EXCLUDE'},
+      'shopify:fb-1-5-2': {'supermarket': 'KEEP'},
+    });
+    expect(await reopened.loadItems(list.uuid), original);
+    await reopened.setCatalogCorrection('atlas:milk', {});
+    expect(await reopened.loadCatalogCorrections(), {
+      'shopify:fb-1-5-2': {'supermarket': 'KEEP'},
+    });
+    expect(await reopened.loadItems(list.uuid), original);
+    expect(await reopened.loadSharedListReferences(), hasLength(1));
   });
 
   test('Persists department corrections through cleanup and reopen', () async {
@@ -469,7 +529,7 @@ void main() {
       ]);
       expect(await store.loadItems('second-list'), [secondRice]);
       final migrated = await databaseFactoryFfi.openDatabase(path);
-      expect(await migrated.getVersion(), 7);
+      expect(await migrated.getVersion(), 8);
       expect(await store.loadSharedListReferences(), isEmpty);
       expect(await migrated.query('shopping_lists', orderBy: 'rowid'), [
         listRow,

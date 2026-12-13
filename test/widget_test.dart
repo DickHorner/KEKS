@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keks/main.dart';
 import 'package:keks/shared_list_access.dart';
+import 'package:keks/shopping_catalog.dart';
 import 'package:keks/shopping_list_store.dart';
 
 class TestStore implements ShoppingListStore {
@@ -12,6 +15,22 @@ class TestStore implements ShoppingListStore {
   List<ShoppingItem> get items => itemsByList['default']!;
   bool failWrites = false;
   String? failLoadFor;
+  final CatalogCorrections corrections = {};
+
+  @override
+  Future<CatalogCorrections> loadCatalogCorrections() async => {
+    for (final entry in corrections.entries) entry.key: Map.of(entry.value),
+  };
+
+  @override
+  Future<void> setCatalogCorrection(String productId, Map<String, String> decisions) async {
+    if (failWrites) throw StateError('Write failed');
+    if (decisions.isEmpty) {
+      corrections.remove(productId);
+    } else {
+      corrections[productId] = Map.of(decisions);
+    }
+  }
 
   String? selection;
   final trips = <({String listId, ShoppingTrip trip, List<TripEntry> entries})>[];
@@ -418,6 +437,121 @@ void main() {
     expect(find.text('1 l'), findsNothing);
   });
 
+  testWidgets('Corrects suggestions locally, retries, exports and resets after restart', (tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    final historical = await store.addItem('default', 'Bread');
+    await store.setStatus('default', historical.name, ShoppingItemStatus.hidden);
+    final original = List.of(store.items);
+
+    String? exported;
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        exported = (call.arguments as Map)['text'] as String;
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    final suggestion = find.byKey(const ValueKey('catalog:atlas:milk'));
+    final review = find.byKey(const ValueKey('review:atlas:milk'));
+    final hide = find.widgetWithText(TextButton, 'Hide in all suggestions');
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Milk');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+    await tester.pumpAndSettle();
+    expect(suggestion, findsOneWidget);
+    final correctionButton = find.byTooltip('Correct catalog');
+    expect(correctionButton.hitTestable(), findsOneWidget);
+    await tester.tap(correctionButton);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(review.hitTestable(), findsOneWidget);
+    await tester.tap(review);
+    await tester.pumpAndSettle();
+    store.failWrites = true;
+    await tester.tap(hide);
+    await tester.pumpAndSettle();
+    expect(find.text('Catalog correction not saved. Try again.'), findsOneWidget);
+    expect(store.corrections, isEmpty);
+    expect(store.items, original);
+
+    store.failWrites = false;
+    await tester.tap(review);
+    await tester.pumpAndSettle();
+    await tester.tap(hide);
+    await tester.pumpAndSettle();
+    const hidden = {
+      'atlas:milk': {'supermarket': 'EXCLUDE', 'drugstore': 'EXCLUDE', 'hardware': 'EXCLUDE'},
+    };
+    expect(store.corrections, hidden);
+    expect(find.descendant(of: review, matching: find.textContaining('Not in suggestions')), findsOneWidget);
+    await tester.tap(find.byTooltip('Copy corrections'));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(exported!), hidden);
+    expect(store.items, original);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(suggestion, findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Milk');
+    await tester.pumpAndSettle();
+    expect(suggestion, findsNothing);
+    await tester.tap(find.byTooltip('Correct catalog'));
+    await tester.pumpAndSettle();
+    await tester.tap(review);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Use defaults'));
+    await tester.pumpAndSettle();
+    expect(store.corrections, isEmpty);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(suggestion, findsOneWidget);
+    expect(store.items, original);
+  });
+
+  testWidgets('Restores a known excluded concept from the German correction UI', (tester) async {
+    binding.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    final suggestion = find.byKey(const ValueKey('catalog:shopify:fb-1-5-2'));
+    await tester.enterText(find.byType(TextField), 'Limonade');
+    await tester.pumpAndSettle();
+    expect(suggestion, findsNothing);
+    await tester.tap(find.byTooltip('Katalog korrigieren'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('review:shopify:fb-1-5-2')));
+    await tester.pumpAndSettle();
+    final supermarket = find.byKey(const ValueKey('relevance:supermarket'));
+    await tester.ensureVisible(supermarket);
+    await tester.pump();
+    await tester.tap(supermarket);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Vorschlagen').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Speichern'));
+    await tester.pumpAndSettle();
+    expect(store.corrections, {
+      'shopify:fb-1-5-2': {'supermarket': 'KEEP'},
+    });
+    expect(store.items, isEmpty);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(suggestion, findsOneWidget);
+    await tester.tap(suggestion);
+    await confirmItem(tester, label: 'Speichern');
+    expect(store.items.single.name, 'Limonade');
+  });
+
   testWidgets('Chooses and corrects a department without changing a literal name', (tester) async {
     binding.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
     await tester.pumpWidget(KeksApp(store: store));
@@ -546,7 +680,7 @@ void main() {
     expect(find.byType(DropdownButton<String>).hitTestable(), findsOneWidget);
     expect(find.byTooltip('Neue Liste').hitTestable(), findsOneWidget);
     expect(find.byTooltip('Hinzufügen').hitTestable(), findsOneWidget);
-    final menu = find.byType(PopupMenuButton<bool>);
+    final menu = find.byKey(const ValueKey('list-actions'));
     expect(menu.hitTestable(), findsOneWidget);
     await tester.tap(menu);
     await tester.pumpAndSettle();
@@ -813,7 +947,7 @@ void main() {
     await tester.pumpAndSettle();
 
     Future<void> menu(String name) async {
-      await tester.tap(find.byType(PopupMenuButton<bool>));
+      await tester.tap(find.byKey(const ValueKey('list-actions')));
       await tester.pumpAndSettle();
       await tester.tap(find.text(name));
       await tester.pumpAndSettle();

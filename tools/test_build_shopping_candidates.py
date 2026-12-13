@@ -4,7 +4,8 @@ from collections import Counter
 
 from build_shopping_candidates import (
     CANDIDATES, NAMES, REFINEMENTS, SHOPIFY, TAXONOMY, build_candidates,
-    label_collisions, refine_candidates, apply_relevance, unfiltered_candidates, RELEVANCE,
+    label_collisions, refine_candidates, review_candidates, unfiltered_candidates,
+    RELEVANCE, RELEVANCE_CANDIDATES, RELEVANCE_OVERRIDES, PROFILES,
 )
 from import_ingredient_atlas import DESTINATION, encode_vocabulary, git_blob_hash
 
@@ -156,6 +157,45 @@ class RefinementTest(unittest.TestCase):
             refine_candidates(self.rows, self.taxonomy, [[*row[:4], ["calories"]]])
 
 
+class RelevanceCorrectionTest(unittest.TestCase):
+    def setUp(self):
+        self.rows = [
+            [["atlas:one"], ["Milch"], ["Milk"], "dairy", ["l"]],
+            [["atlas:two"], ["Limonade"], ["Lemonade"], "drinks", ["l"]],
+        ]
+        self.audit = {
+            "profiles": PROFILES,
+            "rows": [
+                [["atlas:one"], "Milch", "Milk", ["KEEP", "EXCLUDE", "EXCLUDE"]],
+                [["atlas:two"], "Limonade", "Lemonade", ["EXCLUDE", "UNCLEAR", "EXCLUDE"]],
+            ],
+        }
+
+    def test_explicit_decisions_win_only_for_the_chosen_profile(self):
+        reviewed = review_candidates(self.rows, self.audit, {
+            "atlas:one": {"supermarket": "EXCLUDE"},
+            "atlas:two": {"supermarket": "KEEP"},
+        })
+        self.assertEqual([row[:5] for row in reviewed], self.rows)
+        self.assertEqual([row[5] for row in reviewed],
+                         [["EXCLUDE", "EXCLUDE", "EXCLUDE"], ["KEEP", "UNCLEAR", "EXCLUDE"]])
+        self.assertEqual(self.audit["rows"][0][3][0], "KEEP")
+        self.assertEqual(self.audit["rows"][1][3][0], "EXCLUDE")
+
+    def test_rejects_unknown_ids_profiles_and_non_explicit_decisions(self):
+        for overrides in (
+            {"atlas:missing": {"supermarket": "KEEP"}},
+            {"atlas:one": {"other": "KEEP"}},
+            {"atlas:one": {"supermarket": "UNCLEAR"}},
+            {"atlas:one": {}},
+            {"atlas:one": ["KEEP"]},
+            [],
+        ):
+            with self.subTest(overrides=overrides):
+                with self.assertRaises(ValueError):
+                    review_candidates(self.rows, self.audit, overrides)
+
+
 class InventoryTest(unittest.TestCase):
     def test_everyday_cleaning_and_personal_care_families(self):
         rows = unfiltered_candidates()
@@ -272,9 +312,13 @@ class InventoryTest(unittest.TestCase):
         refinements = json.loads(REFINEMENTS.read_bytes())
         rows = refine_candidates(candidates, json.loads(taxonomy), refinements)
         payload = CANDIDATES.read_bytes()
-        filtered = apply_relevance(rows, json.loads(RELEVANCE.read_bytes()))
+        audit = json.loads(RELEVANCE.read_bytes())
+        baseline = review_candidates(rows, audit, {})
+        self.assertEqual(sum("KEEP" in row[5] for row in baseline), 1801)
+        reviewed = review_candidates(rows, audit, json.loads(RELEVANCE_OVERRIDES.read_bytes()))
+        self.assertEqual(RELEVANCE_CANDIDATES.read_bytes(), encode_vocabulary(reviewed))
+        filtered = [row[:5] for row in reviewed if "KEEP" in row[5]]
         self.assertEqual(payload, encode_vocabulary(filtered))
-        self.assertEqual(len(filtered), 1801)
         for locale, names in label_collisions(filtered).items():
             self.assertLessEqual(set(names), set(label_collisions(rows)[locale]))
         refs = [ref for row in rows for ref in row[0]]

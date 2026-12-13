@@ -85,6 +85,48 @@ class KeksStrings {
       ? 'Katalog nicht verfügbar – freie Eingabe möglich.'
       : 'Catalog unavailable – free text is still available.';
 
+  String get correctCatalog => _de ? 'Katalog korrigieren' : 'Correct catalog';
+  String get catalogSearch => _de ? 'Artikel im Katalog suchen' : 'Search catalog products';
+  String get catalogCorrectionsEmpty => _de
+      ? 'Noch keine Korrekturen. Suche einen Artikel, um ihn zu korrigieren.'
+      : 'No corrections yet. Search for a product to correct it.';
+  String get catalogNoMatch => _de
+      ? 'Kein bekanntes Katalogkonzept. Freie Eingabe bleibt möglich.'
+      : 'No known catalog concept. Free text remains available.';
+  String get catalogIncluded => _de ? 'In Vorschlägen' : 'In suggestions';
+  String get catalogExcluded => _de ? 'Nicht in Vorschlägen' : 'Not in suggestions';
+  String get catalogChanged => _de ? 'Korrigiert' : 'Corrected';
+  String get catalogReset => _de ? 'Standard übernehmen' : 'Use defaults';
+  String get catalogExcludeAll => _de ? 'Überall ausblenden' : 'Hide in all suggestions';
+  String get catalogExport => _de ? 'Korrekturen kopieren' : 'Copy corrections';
+  String get catalogExported => _de
+      ? 'Katalogkorrekturen als JSON kopiert.'
+      : 'Catalog corrections copied as JSON.';
+  String get catalogCorrectionFailed => _de
+      ? 'Katalogkorrektur nicht gespeichert. Versuche es erneut.'
+      : 'Catalog correction not saved. Try again.';
+  String get catalogExportFailed => _de
+      ? 'Korrekturen konnten nicht kopiert werden.'
+      : 'Could not copy corrections.';
+  String catalogName(CatalogProduct product) => (_de ? product.german : product.english).first;
+  String catalogAlternateName(CatalogProduct product) => (_de ? product.english : product.german).first;
+
+  String relevanceProfile(String id) => switch (id) {
+    'supermarket' => _de ? 'Supermarkt' : 'Supermarket',
+    'drugstore' => _de ? 'Drogeriemarkt' : 'Drugstore',
+    'hardware' => _de ? 'Baumarkt' : 'Hardware store',
+    _ => id,
+  };
+
+  String relevanceDecision(String decision) => switch (decision) {
+    'KEEP' => _de ? 'Vorschlagen' : 'Include',
+    'EXCLUDE' => _de ? 'Nicht vorschlagen' : 'Exclude',
+    _ => _de ? 'Unklar' : 'Unclear',
+  };
+
+  String relevanceDefault(String decision) =>
+      '${_de ? 'Standard' : 'Default'}: ${relevanceDecision(decision)}';
+
   String get departmentLabel => _de ? 'Warengruppe' : 'Department';
 
   String department(String id) => switch (id) {

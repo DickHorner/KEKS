@@ -150,6 +150,14 @@ a unit from the catalog or piece without inventing a quantity. This
 changes the earlier quick-add interaction by user request, not the
 stored item identity or history semantics.
 
+Schema v8 adds a separate local `shopping_catalog_corrections` table,
+keyed by stable catalog concept ID and assortment profile. Explicit KEEP
+or EXCLUDE choices change standard suggestions, not list rows, quantities,
+manual departments, history, or shared-list identity. Deleting the local
+decision restores the bundled default. The user can explicitly copy only
+these decisions as JSON for maintainer review; nothing is sent to a service.
+This is a KEKS decision, not a claim about Agrama.
+
 ## Open questions
 
 Verify the original state transitions, name normalization, quantity and

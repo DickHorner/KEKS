@@ -70,6 +70,21 @@ Blockiert bis Audit freigegeben. Bestehende Compiler/Refinements verwenden; irre
 
 Stop nach dokumentiertem Ergebnis; nächster Slice erst nach Freigabe.
 
+#### Korrektur aus der Nutzung
+Der Planer öffnet „Katalog korrigieren“ aus dem Suchfeld oder dem Listenmenü.
+Die Suche umfasst auch die bekannten ausgeschlossenen Konzepte. Explizite
+KEEP-/EXCLUDE-Entscheidungen je Profil bleiben lokal unter der stabilen
+Konzept-ID gespeichert; „Standard übernehmen“ entfernt die lokale Entscheidung.
+Ein KEEP in mindestens einem Profil macht das Konzept zum Standardvorschlag.
+Lokales Ausblenden lässt die bisherige Metadatenauflösung für freie Eingabe
+und vorhandene Artikel bestehen; gespeicherte Listen-/Historienwerte und
+Sync bleiben unverändert. Die Zwischenablage enthält ausschließlich
+Konzept-IDs, Profile und Entscheidungen. Freigegebene Korrekturen werden
+in `catalog/relevance-overrides.json` übernommen und vom Compiler vor der
+Standardprojektion angewendet. Der eingefrorene Audit bleibt unverändert.
+Sortierbereich-/Namenskorrekturen und echte Neukonzepte sind separate Slices
+(#38/#39); die vollständige Profilwahl pro Liste bleibt #33.
+
 #### Entscheidungsregeln
 Nur freigegebene KEEP-Konzepte in den jeweiligen Standardumfang; EXCLUDE nicht ausliefern, UNCLEAR nicht automatisch aufnehmen. Ein KEEP in irgendeiner Geschäftsart bleibt im gemeinsamen Katalog; kein Löschen persönlicher Einträge. Familienfilter vor Einzel-Ausnahmen; spezifischere freigegebene Regel gewinnt, Konflikt ohne eindeutige Regel blockiert Generierung/Freigabe. Synonyme nur zusammenführen, wenn dieselbe kaufbare Produktform und Einheitensemantik erhalten bleiben.
 #### Prüfverfahren und Abnahme
