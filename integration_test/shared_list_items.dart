@@ -52,9 +52,21 @@ class SharedListItems {
     ),
   );
 
-  Future<void> addItem(String name, {String? department}) async {
+  Future<void> addItem(
+    String name, {
+    String? department,
+    ShoppingItemDetails? details,
+    ShoppingItem? before,
+  }) async {
     name = name.trim();
     if (name.isEmpty) throw ArgumentError.value(name, 'name', 'Empty item');
+    if (before != null && before.name != name) {
+      throw ArgumentError.value(name, 'name', 'Item name is immutable');
+    }
+    final quantity = details?.quantity;
+    if (quantity != null && quantity <= 0) {
+      throw ArgumentError.value(quantity, 'quantity', 'Must be positive');
+    }
     if (department != null && !ShoppingCatalog.departments.contains(department)) {
       throw ArgumentError.value(department, 'department', 'Unknown department');
     }
@@ -63,7 +75,13 @@ class SharedListItems {
     await _items.doc(documentId(name)).set({
       'name': name,
       'status': ShoppingItemStatus.visible.name,
-      'department': ?department,
+      if (before == null || before.department != department)
+        'department': ?department,
+      if (details != null) ...{
+        if (before == null || before.quantity != quantity) 'quantity': quantity,
+        if (before == null || before.unit != details.unit) 'unit': details.unit.trim(),
+        if (before == null || before.note != details.note) 'note': details.note.trim(),
+      },
     }, SetOptions(merge: true));
   }
 
