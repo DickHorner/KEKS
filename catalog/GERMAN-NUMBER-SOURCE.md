@@ -14,7 +14,7 @@ forms, shopping-specific mass nouns and labels whose modifiers it cannot
 safely inflect. The source text is the fallback. No remote lookup or new
 runtime dependency is required.
 
-Rebuild after changing German catalog names:
+Rebuild after changing catalog membership or German catalog names:
 
 ```sh
 git clone https://github.com/gambolputty/german-nouns.git /tmp/keks-german-nouns
@@ -22,7 +22,7 @@ git -C /tmp/keks-german-nouns checkout da71a2bc519b952b28c9b0b80971cff6efb508f6
 python3 -B tools/build_german_number_forms.py /tmp/keks-german-nouns/german_nouns/nouns.csv
 ```
 
-The bundled file contains distinct forms for 1,102 of 2,058 products across
-all 19 departments (78,318 bytes). This is a coverage count. Names without a
+The bundled file contains distinct forms for 982 of 1,801 products across
+all 19 departments (70,232 bytes). This is a coverage count. Names without a
 generated pair include invariant forms, mass nouns and labels whose
 inflection the generator cannot establish.

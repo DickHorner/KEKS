@@ -38,9 +38,10 @@ class GermanNumberFormsTest(unittest.TestCase):
         catalog = json.loads(CANDIDATES.read_bytes())
         by_id = {row[0][0]: row for row in catalog}
         forms = dict(json.loads(OUTPUT.read_bytes()))
+        self.assertFalse(forms.keys() - by_id.keys())
         self.assertEqual({by_id[key][3] for key in forms},
                          {row[3] for row in catalog})
-        self.assertGreater(len(forms), 1000)
+        self.assertGreater(len(forms), len(catalog) // 2)
         self.assertLessEqual(CANDIDATES.stat().st_size + OUTPUT.stat().st_size,
                              1024 * 1024)
         for key, pairs in forms.items():
