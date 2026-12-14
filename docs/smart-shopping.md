@@ -119,20 +119,21 @@ Stop nach dokumentiertem Ergebnis und Maintainer-Merge.
 
 ### [#39 — Shopping-first 4/5: Alltagslücken im Katalog schließen](https://github.com/DickHorner/KEKS/issues/39)
 
-Teil von #35. Vorgänger: #38.
+Teil von #35, nach #38. Die aktuellen Issues #35/#39 ersetzen die früheren
+Vorschläge zu Pflichtlistenanzahlen, Prozentgates und menschlicher
+Einzelklassifikationsprüfung.
 
-#### Auftrag und Abnahme
-Blockiert bis Einkaufsbereiche freigegeben. Unabhängig vom bisherigen Katalog realistische Sortimente und Einkaufszettel prüfen; fehlende gebräuchliche Produktformen, DE/EN-Namen und Einheiten ergänzen. Quellen/Lizenzen prüfen, Familienregeln bevorzugen. Abdeckung und verbleibende Lücken dokumentieren; keine Benchmark-Aliase als Trainingsquelle, keine Vollständigkeit des Onlinehandels anstreben.
+Plausible Alltagslisten gegen den vorhandenen Katalog abgleichen. Nur
+tatsächliche kaufbare Lücken ergänzen; Aliase und explizite
+Relevanzkorrekturen vorhandener Konzepte vor neuen IDs bevorzugen.
+Gepinnte Quellfamilien, DE/EN, passende Einheiten, stabile Identitäten,
+Bereichszuordnung und keine neuen Namenskollisionen. Der eingefrorene
+Audit bleibt historisch; neue authored Refinements und Aliase werden vor
+den expliziten Relevanzkorrekturen kompiliert. Freie Eingabe bleibt erhalten.
 
-Stop nach dokumentiertem Ergebnis; nächster Slice erst nach Freigabe.
-
-#### Aufnahmeregeln
-Neue Konzepte müssen KEEP nach #36 erfüllen, eine tatsächlich kaufbare generische Produktform darstellen und eine Lücke schließen. Kein neuer Eintrag allein für Marke, Geschmack, Größe oder Synonym, sofern Einkaufsbereich und Einheit unverändert bleiben. Unterschiedliche Lager-/Produktformen separat, wenn sie Einkaufsort oder Kaufentscheidung verändern. DE/EN gebräuchliche Namen und belegte Alias-/Einheitenwahl; keine erfundenen Übersetzungen oder Standardmengen.
-#### Prüfverfahren und Abnahme
-- [ ] Unabhängige Entwicklungslisten vor Katalogabgleich erstellen: mindestens 10 vollständige Listen je Geschäftsart mit je mindestens 10 unterschiedlichen relevanten Artikeln, verschiedene Einkaufsanlässe; Herkunft dokumentieren, keine Kopie des vorhandenen Katalogs. Nicht mit finalem Holdout #40 vermischen.
-- [ ] Jede fehlende/mehrdeutige Eingabe als Lücke, Aliasproblem, bewusst freie Eingabe oder unklar dokumentieren; alle bestätigten KEEP-Lücken schließen oder mit Maintainer begründet zurückstellen.
-- [ ] Mindestens 95% der relevanten Entwicklungslisteneingaben je Geschäftsart und Sprache korrekt als generisches Konzept erkannt; keine bekannten kritischen Lücken (Grundnahrungsmittel, Hygiene, grundlegender DIY-Bedarf) offen.
-- [ ] Jede Ergänzung mit Quelle/Lizenz, Regel, Zielbereich und Einheit; keine neuen Namenskollisionen, reproduzierbarer Build; unbekannte Namen weiterhin frei eingebbar. Kein Zugriff auf Holdout-Aliase zur Optimierung.
+Vollständige Ergänzungen, Defaults und bewusst verbleibende Unklarheiten
+in [catalog/SHOPPING-GAPS.md](../catalog/SHOPPING-GAPS.md).
+Stop nach reproduzierbarem Build, grüner CI und Maintainer-Merge.
 
 ### [#40 — Shopping-first 5/5: Einkaufslistenvalidierung und Integration](https://github.com/DickHorner/KEKS/issues/40)
 

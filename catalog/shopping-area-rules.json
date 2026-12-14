@@ -96,7 +96,11 @@
     ["hardware_adhesives","non_food",["shopify:ha-1-2","shopify:ha-1-3","shopify:ha-1-8"],[null,null,"adhesives"]],
     ["hardware_paint","non_food",["shopify:ha-1-6","shopify:ha-1-10","shopify:ha-14-15","shopify:ha-14-19","shopify:ha-15-42","shopify:ha-6-9"],[null,null,"paint"]],
     ["hardware_tool_storage","non_food",["shopify:ha-6-24","shopify:ha-1-4"],[null,null,"tools"]],
-    ["hardware_electrical_specific","non_food",["shopify:ha-1-9","shopify:ha-15-16","shopify:ha-15-67","shopify:ha-1-3-2"],[null,null,"electrical"]]
+    ["hardware_electrical_specific","non_food",["shopify:ha-1-9","shopify:ha-15-16","shopify:ha-15-67","shopify:ha-1-3-2"],[null,null,"electrical"]],
+    ["gap39_first_aid","hygiene",["shopify:hb-1-8"],[null,"health",null]],
+    ["gap39_condoms","hygiene",["shopify:hb-1-5"],[null,"health",null]],
+    ["gap39_safety_tools","non_food",["shopify:bi-25-8","shopify:bi-25-7","shopify:el-2-2-7-2-3"],[null,null,"tools"]],
+    ["gap39_plumbing","non_food",["shopify:ha-10"],[null,null,"bathroom"]]
   ],
   "concepts": [
     ["plant_drink_ambient_default",["atlas:almond-milk","atlas:oat-milk","atlas:soy-milk","shopify:fb-2-6-5-3"],["shelf_stable_milk",null,null]],
@@ -137,6 +141,10 @@
     ["packaged_sweets_default",["shopify:fb-2-1-10","shopify:fb-2-1-10-1","shopify:fb-2-1-10-3","shopify:fb-2-1-10-4","shopify:fb-2-1-6","shopify:fb-2-1-6-1","shopify:fb-2-1-6-2","shopify:fb-2-1-6-3","shopify:fb-2-1-9"],["snacks",null,null]],
     ["fresh_herbs_not_identified_as_potted_plants",["atlas:basil","atlas:cilantro","atlas:fresh-chives","atlas:fresh-dill","atlas:fresh-mint","atlas:fresh-oregano","atlas:fresh-sage","atlas:fresh-thyme","atlas:parsley","shopify:fb-2-10-8-26-13","shopify:fb-2-10-8-6"],[null,null,"other"]],
     ["kimchi_shelf_stable_default",["shopify:fb-2-4-15-2"],["preserved",null,null]],
-    ["room_fragrance",["shopify:hg-3-40-1"],["cleaning","cleaning","cleaning"]]
+    ["room_fragrance",["shopify:hg-3-40-1"],["cleaning","cleaning","cleaning"]],
+    ["gap39_chilled_convenience",["shopify:fb-2-5-16-7#fresh","shopify:fb-2-14#fresh-spaetzle","shopify:fb-2-15-1-1#maultaschen","shopify:fb-2-15-1-3#schupfnudeln","shopify:fb-2-15-2#fresh-lasagne","shopify:fb-2-18#chilled-soup","shopify:fb-2-15-2#chilled-meal","shopify:fb-2-15-2#sandwich"],["chilled_convenience",null,null]],
+    ["gap39_cold_sausage",["shopify:fb-2-12-2-3-1#wiener"],["cold_cuts",null,null]],
+    ["gap39_workplace_first_aid",["shopify:hb-1-8-4"],[null,null,"tools"]],
+    ["gap39_thread_seal",["shopify:ha-1-3#ptfe-tape"],[null,null,"bathroom"]]
   ]
 }

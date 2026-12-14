@@ -31,3 +31,11 @@ asset in the app so previously excluded concepts remain individually correctable
 The app proposes only concepts with at least one effective KEEP. If approved
 corrections change default membership, also rebuild German number forms using
 the pinned lexicon as documented in [GERMAN-NUMBER-SOURCE.md](GERMAN-NUMBER-SOURCE.md).
+
+## Everyday gaps (#39)
+
+The 2,058-row original audit and cleanup diff stay frozen. Later source-linked
+additions and additive aliases live in `shopping-gap-refinements.json`, with
+explicit authored profile decisions for new IDs. They are validated after the
+original audit and before `relevance-overrides.json` is applied to the combined
+set. No fabricated historical audit votes. See [SHOPPING-GAPS.md](SHOPPING-GAPS.md).

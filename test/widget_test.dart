@@ -523,25 +523,25 @@ void main() {
     binding.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
-    final suggestion = find.byKey(const ValueKey('catalog:shopify:fb-1-5-2'));
-    await tester.enterText(find.byType(TextField), 'Limonade');
+    final suggestion = find.byKey(const ValueKey('catalog:shopify:el-13-3-1-6#refill-ink'));
+    await tester.enterText(find.byType(TextField), 'Nachfülltinte');
     await tester.pumpAndSettle();
     expect(suggestion, findsNothing);
     await tester.tap(find.byTooltip('Katalog korrigieren'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('review:shopify:fb-1-5-2')));
+    await tester.tap(find.byKey(const ValueKey('review:shopify:el-13-3-1-6#refill-ink')));
     await tester.pumpAndSettle();
-    final supermarket = find.byKey(const ValueKey('relevance:supermarket'));
-    await tester.ensureVisible(supermarket);
+    final hardware = find.byKey(const ValueKey('relevance:hardware'));
+    await tester.ensureVisible(hardware);
     await tester.pump();
-    await tester.tap(supermarket);
+    await tester.tap(hardware);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Vorschlagen').last);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Speichern'));
     await tester.pumpAndSettle();
     expect(store.corrections, {
-      'shopify:fb-1-5-2': {'supermarket': 'KEEP'},
+      'shopify:el-13-3-1-6#refill-ink': {'hardware': 'KEEP'},
     });
     expect(store.items, isEmpty);
     await tester.tap(find.byTooltip('Zurück'));
@@ -549,7 +549,7 @@ void main() {
     expect(suggestion, findsOneWidget);
     await tester.tap(suggestion);
     await confirmItem(tester, label: 'Speichern');
-    expect(store.items.single.name, 'Limonade');
+    expect(store.items.single.name, 'Nachfülltinte');
   });
 
   testWidgets('Chooses and corrects a department without changing a literal name', (tester) async {

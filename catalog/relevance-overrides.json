@@ -1,1 +1,6 @@
-{}
+{
+  "shopify:fb-1-5-2": {
+    "supermarket": "KEEP",
+    "drugstore": "KEEP"
+  }
+}

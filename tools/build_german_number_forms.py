@@ -16,7 +16,8 @@ LEXICON_BLOB = "b2bbf3c70a8a41d11581ce4e4ee2cc2425207c73"
 # Material and collective readings in a shopping list. The dictionary may also
 # contain countable readings such as different types of flour, soap or coffee.
 MASS_HEADS = set("""
-Alkohol Apfelsaft Backpulver Beton Butter Dinkel Dill Eis Essig Farbe Fleisch Futter
+Alkohol Apfelsaft Backpulver Baugips Beton Butter Dinkel Dill Eis Essig Farbe Fleisch Futter
+Gehörschutz Gemüsebrühe Limonade Silikon TK-Pasta Wunddesinfektion
 Erde Garn Gel Gemüse Geschirr Gold Gummi Hafer Hafermilch Honig Holz Joghurt Kaffee Kakao
 Karton Ketchup Kleber Kohl Konzentrat Kunststoff Lack Lauch Leder Leim Mehl Milch
 Minze Mörtel Mus Natron Obst Öl Papier Parfüm Petersilie Pfeffer Pulver Quark Reis Salz

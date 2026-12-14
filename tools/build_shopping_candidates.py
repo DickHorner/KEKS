@@ -17,6 +17,7 @@ TAXONOMY = SHOPIFY.parent / "categories.json"
 REFINEMENTS = ROOT / "catalog" / "shopping-refinements.json"
 CANDIDATES = ROOT / "catalog" / "shopping-candidates.json"
 RELEVANCE = ROOT / "catalog" / "relevance-audit.json"
+GAP_REFINEMENTS = ROOT / "catalog" / "shopping-gap-refinements.json"
 RELEVANCE_OVERRIDES = ROOT / "catalog" / "relevance-overrides.json"
 RELEVANCE_CANDIDATES = ROOT / "catalog" / "relevance-candidates.json"
 PROFILES = ["supermarket", "drugstore", "hardware"]
@@ -131,7 +132,55 @@ def label_collisions(rows):
     return collisions
 
 
-def review_candidates(rows, audit, overrides):
+def extend_reviewed_candidates(rows, gaps, taxonomy):
+    if (not isinstance(gaps, dict) or set(gaps) != {"rows", "aliases"}
+            or not isinstance(gaps["rows"], list) or not isinstance(gaps["aliases"], dict)):
+        raise ValueError("Invalid shopping gap refinements")
+    by_id = {row[0][0]: row for row in rows}
+    refs = {ref for row in rows for ref in row[0]}
+    additions = gaps["rows"]
+    for row in additions:
+        if (not isinstance(row, list) or len(row) != 6
+                or not isinstance(row[0], list) or len(row[0]) != 1
+                or not isinstance(row[0][0], str) or row[0][0] in refs
+                or not isinstance(row[5], list) or len(row[5]) != len(PROFILES)
+                or not set(row[5]) <= {"KEEP", "EXCLUDE"} or "KEEP" not in row[5]):
+            raise ValueError(f"Invalid shopping gap addition: {row}")
+        refs.add(row[0][0])
+    # Reuse the pinned-parent and purchase-semantics validation of authored
+    # refinements, without replacing any frozen-audit concept.
+    refine_candidates([], taxonomy, [row[:5] for row in additions])
+
+    for identifier, names in gaps["aliases"].items():
+        if (identifier not in by_id or not isinstance(names, list) or len(names) != 2
+                or any(not isinstance(group, list) for group in names)
+                or not any(names)):
+            raise ValueError(f"Invalid shopping gap aliases: {identifier}")
+        _, german, english, department, units, _ = by_id[identifier]
+        validate_semantics(identifier, department, units, german + names[0], english + names[1])
+
+    # The runtime resolves aliases across both languages. Keep existing
+    # ambiguities, but never attach another identity to an occupied name.
+    def name_index(candidates):
+        index = defaultdict(set)
+        for refs, german, english, *_ in candidates:
+            for name in german + english:
+                index[normalize_name(name)].add(refs[0])
+        return index
+
+    result = []
+    for refs, german, english, department, units, statuses in rows:
+        de, en = gaps["aliases"].get(refs[0], ([], []))
+        result.append([refs, german + de, english + en, department, units, statuses])
+    result.extend(additions)
+    before = name_index(rows)
+    for name, identities in name_index(result).items():
+        if len(identities) > 1 and not identities <= before.get(name, set()):
+            raise ValueError(f"New shopping gap alias collision: {name}")
+    return result
+
+
+def review_candidates(rows, audit, overrides, *, gaps=None, taxonomy=()):
     if audit["profiles"] != PROFILES:
         raise ValueError("Invalid relevance profiles")
     decisions = {}
@@ -144,7 +193,15 @@ def review_candidates(rows, audit, overrides):
     identities = {tuple(row[0]) for row in rows}
     if len(identities) != len(rows) or identities != decisions.keys():
         raise ValueError("Relevance decisions do not cover candidate identities")
-    identifiers = {row[0][0] for row in rows}
+    reviewed = []
+    for refs, german, english, department, units in rows:
+        de, en, statuses = decisions[tuple(refs)]
+        if (de, en) != (german[0], english[0]):
+            raise ValueError(f"Relevance label mismatch: {refs}")
+        reviewed.append([refs, german, english, department, units, statuses])
+    if gaps is not None:
+        reviewed = extend_reviewed_candidates(reviewed, gaps, taxonomy)
+    identifiers = {row[0][0] for row in reviewed}
     if not isinstance(overrides, dict):
         raise ValueError("Invalid relevance overrides")
     for identifier, choices in overrides.items():
@@ -153,10 +210,7 @@ def review_candidates(rows, audit, overrides):
                 or any(value not in ("KEEP", "EXCLUDE") for value in choices.values())):
             raise ValueError(f"Invalid relevance override: {identifier}")
     result = []
-    for refs, german, english, department, units in rows:
-        de, en, statuses = decisions[tuple(refs)]
-        if (de, en) != (german[0], english[0]):
-            raise ValueError(f"Relevance label mismatch: {refs}")
+    for refs, german, english, department, units, statuses in reviewed:
         choices = overrides.get(refs[0], {})
         effective = [choices.get(profile, status)
                      for profile, status in zip(PROFILES, statuses)]
@@ -178,8 +232,12 @@ def unfiltered_candidates():
 
 
 def main():
-    reviewed = review_candidates(unfiltered_candidates(), json.loads(RELEVANCE.read_bytes()),
-                                 json.loads(RELEVANCE_OVERRIDES.read_bytes()))
+    reviewed = review_candidates(
+        unfiltered_candidates(), json.loads(RELEVANCE.read_bytes()),
+        json.loads(RELEVANCE_OVERRIDES.read_bytes()),
+        gaps=json.loads(GAP_REFINEMENTS.read_bytes()),
+        taxonomy=json.loads(TAXONOMY.read_bytes()),
+    )
     areas = build_areas(reviewed, json.loads(RULES.read_bytes()),
                         json.loads(OVERRIDES.read_bytes()), PROFILES)
     AREAS.write_bytes(encode_areas(areas))

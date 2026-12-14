@@ -22,8 +22,8 @@ git -C /tmp/keks-german-nouns checkout da71a2bc519b952b28c9b0b80971cff6efb508f6
 python3 -B tools/build_german_number_forms.py /tmp/keks-german-nouns/german_nouns/nouns.csv
 ```
 
-The bundled file contains distinct forms for 982 of 1,801 products across
-all 19 departments (70,232 bytes). This is a coverage count. Names without a
+The bundled file contains distinct forms for 1,013 of 1,850 products across
+all 19 departments (73,206 bytes). This is a coverage count. Names without a
 generated pair include invariant forms, mass nouns and labels whose
 inflection the generator cannot establish. Locally restored concepts may
 use the literal-name fallback until an approved catalog rebuild supplies
