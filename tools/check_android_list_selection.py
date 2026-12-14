@@ -70,9 +70,13 @@ def app_in_foreground():
     )
 
 
-def app_in_recents():
+def app_task_ids():
     tasks = adb("shell", "dumpsys", "activity", "recents")
-    return any(PACKAGE in line for line in tasks.splitlines() if "Recent #" in line)
+    return re.findall(
+        r"^\s*\* Recent #\d+: Task\{[^}\n]* #([0-9]+) [^}\n]* I="
+        + re.escape(PACKAGE) + r"/",
+        tasks, re.MULTILINE,
+    )
 
 
 def leave_with_back():
@@ -84,24 +88,16 @@ def leave_with_back():
     wait_for("Back did not leave K.E.K.S.", lambda: not app_in_foreground())
 
 
-def swipe_from_recents():
-    if not app_in_recents():
-        raise AssertionError("K.E.K.S. was missing from Recents before the swipe")
-    adb("shell", "input", "keyevent", "KEYCODE_HOME")
-    wait_for("Home did not leave K.E.K.S.", lambda: not app_in_foreground())
-    adb("shell", "input", "keyevent", "KEYCODE_APP_SWITCH")
-    adb("shell", "uiautomator", "dump", DUMP)
-    overview = adb("shell", "cat", DUMP)
-    tree = ET.fromstring(overview)
-    cards = [node for node in tree.iter("node") if node.get("resource-id", "").endswith(":id/snapshot")]
-    if len(cards) != 1:
-        raise AssertionError(f"Expected a single recent app card: {overview}")
-    left, top, right, bottom = map(int, re.findall(r"\d+", cards[0].attrib["bounds"]))
-    x = str((left + right) // 2)
-    start_y = str(top + 3 * (bottom - top) // 4)
-    adb("shell", "input", "swipe", x, start_y, x, "4", "150")
+def remove_from_recents():
+    tasks = app_task_ids()
+    if len(tasks) != 1:
+        raise AssertionError(f"Expected one K.E.K.S. recent task, got {tasks}")
+    # Android 13's am stack remove invokes ActivityTaskManager.removeTask.
+    # Test the OS task-removal lifecycle, not Launcher3's swipe animation.
+    adb("shell", "am", "stack", "remove", tasks[0])
     try:
-        wait_for("Swipe did not remove K.E.K.S. from Recents", lambda: not app_in_recents())
+        wait_for("Android did not remove K.E.K.S. from Recents",
+                 lambda: not app_task_ids())
     except AssertionError:
         print(adb("shell", "dumpsys", "activity", "recents"), flush=True)
         raise
@@ -128,7 +124,7 @@ def main():
 
     for action, description in (
         (leave_with_back, "Back to launcher"),
-        (swipe_from_recents, "Removed from Recents"),
+        (remove_from_recents, "Removed from Recents"),
     ):
         before = adb("shell", "pidof", PACKAGE).strip()
         print(f"Checking {description} (process {before})", flush=True)

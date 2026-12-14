@@ -22,7 +22,7 @@ SQLite v9 stores an independent profile for each list: General, Supermarket, Dru
 
 The same catalog and grouping logic serve planner and shopping trip. Profile selection is a device-local display preference, including for shared lists. A guest starts with General; changing it does not change remote articles or access controls. Production sharing remains a separate milestone (#21); the release entry point is local SQLite.
 
-Known limitation: the details dialog still exposes the legacy merchandise departments, not the new profile-specific areas. Selecting an ambiguous alias can also store a legacy department rather than retain concept identity for profile grouping. The follow-up [#51](https://github.com/DickHorner/KEKS/issues/51) covers profile-appropriate manual assignments, reset and explicit concept selection without changing existing item identity. No custom per-store ordering, drag-and-drop or learning is implemented.
+Follow-up [#51](https://github.com/DickHorner/KEKS/issues/51) separates explicit concept selection from manual shopping area assignment. Schema v10 stores sparse local item placement metadata without changing existing item identity or legacy department values. The editor offers profile-specific areas, automatic inference and existing saved legacy assignments. Local choices survive profile switches and history; the selected concept informs inference and unit hints independently of the chosen area. Shared-list choices are local and do not alter the Firestore schema. See the [data contract](agrama-reference.md). No custom per-store ordering, drag-and-drop or learning is implemented.
 
 ### Integration evidence
 
@@ -443,7 +443,7 @@ catalog bytes and ARM64 APK delta; the original provisional catalog
 budget was 1 MiB UTF-8.
 
 Remaining work and proposals:
-- [#51](https://github.com/DickHorner/KEKS/issues/51): profile-appropriate manual area assignment and ambiguous concept selection. Not a blocker for the approved #33/#35 scope.
+- [#51](https://github.com/DickHorner/KEKS/issues/51): profile-appropriate manual area assignment and ambiguous concept selection; implementation and technical acceptance tracked in its PR.
 - Learning from local store-specific sessions only after real-use feedback and explicit authorization; test noise, undo, remote updates, stable ordering, reset and bounded memory. No mid-trip reordering.
 - Shared-list production acceptance remains a separate milestone (#21).
 

@@ -16,6 +16,7 @@ class TestStore implements ShoppingListStore {
   bool failWrites = false;
   String? failLoadFor;
   final CatalogCorrections corrections = {};
+  final placementsByList = <String, ItemPlacements>{};
 
   @override
   Future<CatalogCorrections> loadCatalogCorrections() async => {
@@ -29,6 +30,21 @@ class TestStore implements ShoppingListStore {
       corrections.remove(productId);
     } else {
       corrections[productId] = Map.of(decisions);
+    }
+  }
+
+  @override
+  Future<ItemPlacements> loadItemPlacements(String listId) async =>
+      Map.of(placementsByList[listId] ?? {});
+
+  @override
+  Future<void> setSharedItemPlacement(String listId, String name, ItemPlacement placement) async {
+    if (failWrites) throw StateError('Write failed');
+    final placements = placementsByList.putIfAbsent(listId, () => {});
+    if (placement.conceptId == null && placement.areas.isEmpty) {
+      placements.remove(name);
+    } else {
+      placements[name] = placement;
     }
   }
 
@@ -141,7 +157,9 @@ class TestStore implements ShoppingListStore {
 
   @override
   Future<ShoppingItem> addItem(
-    String listId, String name, {String? department, ShoppingItemDetails? details}
+    String listId, String name, {
+    String? department, ShoppingItemDetails? details, ItemPlacement? placement,
+  }
   ) async {
     if (failWrites) throw StateError('Write failed');
     final items = itemsByList[listId]!;
@@ -159,6 +177,9 @@ class TestStore implements ShoppingListStore {
       items.add(item);
     } else {
       items[index] = item;
+    }
+    if (placement != null) {
+      await setSharedItemPlacement(listId, name, placement);
     }
     return item;
   }
@@ -186,6 +207,7 @@ class TestStore implements ShoppingListStore {
     String unit, {
     String? department,
     String? note,
+    ItemPlacement? placement,
   }) async {
     if (failWrites) throw StateError('Write failed');
     final items = itemsByList[listId]!;
@@ -194,6 +216,9 @@ class TestStore implements ShoppingListStore {
       name: name, status: items[index].status, quantity: quantity, unit: unit.trim(), department: department ?? items[index].department,
       note: note?.trim() ?? items[index].note,
     );
+    if (placement != null) {
+      await setSharedItemPlacement(listId, name, placement);
+    }
   }
 
   @override
@@ -220,9 +245,11 @@ class TestSharedLists extends SharedListAccess {
 
   final TestStore store;
   final SharedListReference reference;
-  final _events = StreamController<SharedListSnapshot>.broadcast();
+  final _events = StreamController<SharedListSnapshot>.broadcast(sync: true);
+  final watchedReferences = <SharedListReference>[];
   SharedListSnapshot snapshot;
   Completer<void>? addAcknowledgement;
+  Completer<void>? cancelAcknowledgement;
   bool failAdd = false;
   final additions = <({
     String name, String? department, ShoppingItemDetails? details, ShoppingItem? before,
@@ -239,10 +266,22 @@ class TestSharedLists extends SharedListAccess {
   }
 
   @override
-  Stream<SharedListSnapshot> watch(SharedListReference ref) async* {
-    expect(ref, reference);
-    yield snapshot;
-    yield* _events.stream;
+  Stream<SharedListSnapshot> watch(SharedListReference ref) {
+    expectSync(ref, reference);
+    watchedReferences.add(ref);
+    return Stream.multi((controller) {
+      // Register before queuing the first snapshot: a broadcast stream
+      // does not buffer events for a listener that has not subscribed.
+      final subscription = _events.stream.listen(controller.add,
+        onError: controller.addErrorSync, onDone: controller.close);
+      controller.onCancel = () async {
+        await subscription.cancel();
+        await cancelAcknowledgement?.future;
+      };
+      // The initial snapshot stays asynchronous. Explicit error injection
+      // is synchronous once that snapshot has been delivered.
+      controller.add(snapshot);
+    });
   }
 
   void emit(List<ShoppingItem> items, {bool pending = false, bool cached = false}) {
@@ -250,7 +289,12 @@ class TestSharedLists extends SharedListAccess {
     _events.add(snapshot);
   }
 
-  void rejectAccess() => _events.addError(StateError('Access revoked'));
+  void rejectAccess() {
+    if (!_events.hasListener) {
+      throw StateError('Cannot revoke access before a shared-list subscription');
+    }
+    _events.addError(StateError('Access revoked'));
+  }
 
   void refreshReferences() => notifyListeners();
 
@@ -296,6 +340,28 @@ Future<void> confirmItem(WidgetTester tester, {String label = 'Save'}) async {
   await tester.pumpAndSettle();
   expect(find.byType(AlertDialog), findsOneWidget);
   await tester.tap(find.widgetWithText(TextButton, label));
+  await tester.pumpAndSettle();
+}
+
+Future<void> chooseItemArea(WidgetTester tester, String label) async {
+  final button = find.descendant(
+    of: find.byKey(const ValueKey('item-area')),
+    matching: find.byType(DropdownButton<String>),
+  );
+  await tester.ensureVisible(button);
+  await tester.pumpAndSettle();
+  expect(button.hitTestable(), findsOneWidget);
+  await tester.tap(button);
+  await tester.pumpAndSettle();
+  // material_ui renders long dropdowns in a lazily laid out ListView.
+  final menu = find.byType(ListView);
+  expect(menu, findsOneWidget);
+  final option = find.descendant(of: menu, matching: find.text(label));
+  final scrollable = find.descendant(of: menu, matching: find.byType(Scrollable));
+  await tester.scrollUntilVisible(option, 160, scrollable: scrollable);
+  await tester.pumpAndSettle();
+  expect(option.hitTestable(), findsOneWidget);
+  await tester.tap(option);
   await tester.pumpAndSettle();
 }
 
@@ -380,20 +446,18 @@ void main() {
     await tester.ensureVisible(pack);
     await tester.tap(pack);
     await tester.pumpAndSettle();
-    final department = find.byType(DropdownButtonFormField<String>);
-    await tester.ensureVisible(department);
-    await tester.tap(department);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Personal care').last);
-    await tester.pumpAndSettle();
+    await chooseItemArea(tester, 'Personal care');
     expect(store.items, isEmpty);
     await confirmItem(tester);
     expect(store.items.single, (
       name: 'Unknown custom article', status: ShoppingItemStatus.visible,
-      quantity: 3, unit: 'pack', department: 'hygiene', note: '',
+      quantity: 3, unit: 'pack', department: null, note: '',
     ));
     expect(itemRow('Unknown custom article'), findsOneWidget);
     expect(find.text('3 packs'), findsOneWidget);
+    expect((await store.loadItemPlacements('default'))['Unknown custom article']?.areas,
+      {'general': 'hygiene'});
+    expect(find.text('Personal care'), findsOneWidget);
   });
 
   testWidgets('Offers catalog units and fallback choices without inventing an amount', (tester) async {
@@ -562,7 +626,7 @@ void main() {
     expect(store.items.single.name, 'Nachfülltinte');
   });
 
-  testWidgets('Chooses and corrects a department without changing a literal name', (tester) async {
+  testWidgets('Chooses a concept and corrects its area without changing a literal name', (tester) async {
     binding.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
@@ -572,23 +636,21 @@ void main() {
     await tester.tap(find.widgetWithText(ListTile, 'Haushalt'));
     await confirmItem(tester, label: 'Speichern');
     expect(store.items.single.name, 'Zange');
-    expect(store.items.single.department, 'household');
+    expect(store.items.single.department, isNull);
+    expect((await store.loadItemPlacements('default'))['Zange']?.conceptId,
+      'shopify:hg-11-8-76');
     expect(store.items.single.unit, 'Stück');
     expect(itemRow('Zange'), findsOneWidget);
     expect(find.text('Haushalt'), findsOneWidget);
     await tester.tap(find.byTooltip('Details für Zange ändern'));
     await tester.pumpAndSettle();
-    final department = find.byType(DropdownButtonFormField<String>);
-    expect(department, findsOneWidget);
-    await tester.ensureVisible(department);
-    await tester.tap(department);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Drogerie und Pflege').last);
-    await tester.pumpAndSettle();
+    await chooseItemArea(tester, 'Drogerie und Pflege');
     expect(find.byKey(const ValueKey('unit:piece')), findsOneWidget);
-    await tester.tap(find.text('Speichern'));
-    await tester.pumpAndSettle();
-    expect(store.items.single.department, 'hygiene');
+    await confirmItem(tester, label: 'Speichern');
+    expect(store.items.single.department, isNull);
+    final placement = (await store.loadItemPlacements('default'))['Zange']!;
+    expect(placement.conceptId, 'shopify:hg-11-8-76');
+    expect(placement.areas, {'general': 'hygiene'});
     expect(store.items.single.name, 'Zange');
     expect(store.items.single.quantity, isNull);
     expect(store.items.single.unit, 'Stück');
@@ -666,6 +728,106 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Haarpflege'), findsOneWidget);
     expect(store.items, original);
+  });
+
+  testWidgets('Selects profile areas, resets legacy overrides and retains concept through history', (tester) async {
+    binding.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await store.setListProfile('default', 'drugstore');
+    const bandage = (name: 'Pflaster', status: ShoppingItemStatus.visible,
+      quantity: 2, unit: 'Packung', department: 'household', note: 'Wasserfest');
+    store.items.add(bandage);
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+
+    Future<void> switchProfile(String label) async {
+      await tester.tap(find.byKey(const ValueKey('list-actions')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sortimentsprofil'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('Haushalt'), findsOneWidget);
+    await tester.tap(find.byTooltip('Details für Pflaster ändern'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gespeichert: Haushalt'), findsOneWidget);
+    await chooseItemArea(tester, 'Automatisch: Gesundheit und Erste Hilfe');
+    await confirmItem(tester, label: 'Speichern');
+    expect(store.items.single, bandage);
+    expect(find.text('Gesundheit und Erste Hilfe'), findsOneWidget);
+    expect((await store.loadItemPlacements('default'))['Pflaster']?.areas,
+      {'drugstore': ShoppingCatalog.automaticArea});
+
+    await tester.enterText(find.byType(TextField), 'Kamm');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('catalog:shopify:hb-3-10-12-2-1')));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byKey(const ValueKey('item-concept')),
+      matching: find.text('Haarkamm')), findsOneWidget);
+    expect(find.text('Automatisch: Haarpflege'), findsOneWidget);
+    await confirmItem(tester, label: 'Speichern');
+    expect(itemRow('Kamm'), findsOneWidget);
+    expect(find.text('Haarpflege'), findsOneWidget);
+    final comb = store.items.last;
+    expect(comb.name, 'Kamm');
+    expect(comb.department, isNull);
+    expect(comb.unit, 'Stück');
+
+    await tester.tap(find.byTooltip('Details für Kamm ändern'));
+    await tester.pumpAndSettle();
+    await chooseItemArea(tester, 'Zahnpflege');
+    await confirmItem(tester, label: 'Speichern');
+    expect(find.text('Zahnpflege'), findsOneWidget);
+    expect(find.text('Haarpflege'), findsNothing);
+    final placement = (await store.loadItemPlacements('default'))['Kamm']!;
+    expect(placement.conceptId, 'shopify:hb-3-10-12-2-1');
+    expect(placement.areas, {'drugstore': 'oral_care'});
+    expect(store.items.last, comb);
+
+    await switchProfile('Baumarkt');
+    expect(find.text('Sonstiges'), findsOneWidget);
+    expect(find.text('Haushalt'), findsOneWidget);
+    await switchProfile('Supermarkt');
+    expect(find.text('Körperpflege und Hygiene'), findsOneWidget);
+    await switchProfile('Allgemein (Standard)');
+    expect(find.text('Drogerie und Pflege'), findsOneWidget);
+    await switchProfile('Drogeriemarkt');
+    expect(find.text('Zahnpflege'), findsOneWidget);
+
+    await tester.tap(checkboxFor('Kamm'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Erledigte Artikel entfernen'));
+    await tester.pumpAndSettle();
+    expect(store.items.last.status, ShoppingItemStatus.hidden);
+    await tester.enterText(find.byType(TextField), 'Kamm');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('history:Kamm')));
+    await confirmItem(tester, label: 'Speichern');
+    expect(store.items.last, comb);
+    expect((await store.loadItemPlacements('default'))['Kamm']?.areas,
+      {'drugstore': 'oral_care'});
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    expect(find.text('Zahnpflege'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('list-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jetzt einkaufen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Einkaufsliste'));
+    await tester.pumpAndSettle();
+    expect(find.text('Zahnpflege'), findsOneWidget);
+    expect(find.text('Gesundheit und Erste Hilfe'), findsOneWidget);
+    expect(find.byKey(const ValueKey('Kamm')), findsOneWidget);
+    expect(find.byKey(const ValueKey('Pflaster')), findsOneWidget);
+    expect(store.items, [bandage, comb]);
   });
 
   testWidgets('Groups pending rows by department, then Other, then completed', (tester) async {
@@ -804,6 +966,17 @@ void main() {
     expect(itemRow('Milk'), findsOneWidget);
     expect(find.text('Archived item'), findsNothing);
 
+    await tester.tap(find.byTooltip('Edit details for Milk'));
+    await tester.pumpAndSettle();
+    await chooseItemArea(tester, 'Food and drinks');
+    await confirmItem(tester);
+    expect(find.text('Food and drinks'), findsOneWidget);
+    expect(sharing.updates, isEmpty);
+    expect(sharing.additions, isEmpty);
+    expect((await store.loadItemPlacements(shared.uuid))['Milk']?.areas,
+      {'drugstore': 'food'});
+    expect(await store.loadItemPlacements('default'), isEmpty);
+
     await tester.enterText(find.byType(TextField), 'Rice');
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
@@ -894,12 +1067,39 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  test('Shared test stream queues an immediate revocation after its initial snapshot', () async {
+    final ref = (localId: 'local', remoteId: 'owner_remote', accountUid: 'guest');
+    final sharing = TestSharedLists(store, ref, []);
+    addTearDown(sharing.dispose);
+    expect(sharing.rejectAccess, throwsStateError);
+    final events = <Object>[];
+    final revoked = Completer<void>();
+    final subscription = sharing.watch(ref).listen(events.add,
+      onError: (Object error) {
+        events.add(error);
+        revoked.complete();
+      });
+    addTearDown(subscription.cancel);
+    // No pump, sleep or yield between listen and the injected error.
+    sharing.rejectAccess();
+    await revoked.future;
+    expect(events, [
+      sharing.snapshot,
+      isA<StateError>().having((error) => error.message, 'message', 'Access revoked'),
+    ]);
+    expect(sharing.watchedReferences, [ref]);
+    await subscription.cancel();
+    expect(sharing.rejectAccess, throwsStateError);
+  });
+
   testWidgets('Shared errors never reopen the local archive and private lists remain available', (tester) async {
     final list = await store.createList('Weekend');
     await store.addItem(list.uuid, 'Archived item');
     await store.addItem('default', 'Private item');
     final ref = (localId: list.uuid, remoteId: 'owner_remote', accountUid: 'guest');
-    final sharing = TestSharedLists(store, ref, []);
+    const remote = (name: 'Live item', status: ShoppingItemStatus.visible,
+      quantity: null, unit: '', department: null, note: '');
+    final sharing = TestSharedLists(store, ref, [remote]);
     addTearDown(sharing.dispose);
     store.selection = 'default';
     await tester.pumpWidget(KeksApp(store: store, sharedLists: sharing));
@@ -910,10 +1110,26 @@ void main() {
     sharing.refreshReferences();
     await tester.pumpAndSettle();
     expect(find.text('Weekend (shared)'), findsOneWidget);
+    expect(sharing.watchedReferences, [ref]);
+    expect(itemRow('Live item'), findsOneWidget);
+    expect(find.text('Shared list unavailable. Check your connection and access.'), findsNothing);
     expect(find.text('Archived item'), findsNothing);
+
+    // Cleanup is intentionally blocked. Revocation must hide the snapshot
+    // and schedule its replacement frame independently of cancellation.
+    final cleanup = Completer<void>();
+    sharing.cancelAcknowledgement = cleanup;
+    addTearDown(() {
+      if (!cleanup.isCompleted) cleanup.complete();
+    });
+    expect(tester.binding.hasScheduledFrame, isFalse);
     sharing.rejectAccess();
+    expect(tester.binding.hasScheduledFrame, isTrue);
+    expect(sharing.rejectAccess, throwsStateError);
     await tester.pumpAndSettle();
+    expect(cleanup.isCompleted, isFalse);
     expect(find.text('Shared list unavailable. Check your connection and access.'), findsOneWidget);
+    expect(itemRow('Live item'), findsNothing);
     expect(find.text('Archived item'), findsNothing);
     expect(find.byType(TextField), findsNothing);
     await tester.tap(find.byType(DropdownButton<String>));
@@ -921,6 +1137,13 @@ void main() {
     await tester.tap(find.text('Shopping list').last);
     await tester.pumpAndSettle();
     expect(itemRow('Private item'), findsOneWidget);
+    expect(store.selection, 'default');
+    expect(cleanup.isCompleted, isFalse);
+    cleanup.complete();
+    await tester.pumpAndSettle();
+    expect(itemRow('Private item'), findsOneWidget);
+    expect(itemRow('Live item'), findsNothing);
+    expect(find.text('Archived item'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

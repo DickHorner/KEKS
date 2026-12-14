@@ -234,6 +234,11 @@ void main() {
     await guest.firestore.disableNetwork();
     try {
       await guestStore.setListProfile(guestList.uuid, 'drugstore');
+      await guestStore.setSharedItemPlacement(guestList.uuid, 'Eggs',
+        (conceptId: 'atlas:egg', areas: const {'drugstore': 'food'}));
+      expect((await guestStore.loadItemPlacements(guestList.uuid))['Eggs']?.areas,
+        {'drugstore': 'food'});
+      expect(await ownerStore.loadItemPlacements(list.uuid), isEmpty);
       expect((await guestStore.loadLists()).last.profile, 'drugstore');
       expect((await ownerStore.loadLists()).last.profile, 'supermarket');
       await expectLater(guestStore.loadItems(guestList.uuid), throwsStateError);

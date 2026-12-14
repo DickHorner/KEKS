@@ -133,7 +133,14 @@ class KeksStrings {
   String relevanceDefault(String decision) =>
       '${_de ? 'Standard' : 'Default'}: ${relevanceDecision(decision)}';
 
-  String get departmentLabel => _de ? 'Warengruppe' : 'Department';
+  String get departmentLabel => _de ? 'Einkaufsbereich' : 'Shopping area';
+  String get itemConcept => _de ? 'Gemeinter Artikel' : 'Intended product';
+  String get unresolvedConcept => _de ? 'Nicht festgelegt' : 'Unspecified';
+  String get unavailableConcept => _de ? 'Katalogartikel nicht verfügbar' : 'Catalog product unavailable';
+  String automaticGroup(String group) => _de ? 'Automatisch: $group' : 'Automatic: $group';
+  String legacyGroup(String group) => _de ? 'Gespeichert: $group' : 'Saved: $group';
+  String get unavailableArea => _de ? 'Gespeicherter Bereich nicht verfügbar' : 'Saved area unavailable';
+  String get localPlacement => _de ? 'Artikelwahl und Einkaufsbereich gelten nur auf diesem Gerät.' : 'Product choice and shopping area apply only on this device.';
 
   String department(String id) => switch (id) {
     'produce' => _de ? 'Obst und Gemüse' : 'Produce',

@@ -62,7 +62,7 @@ K.E.K.S. is being developed in small, testable steps.
 - [ ] Complete production shared-list management, security and offline acceptance ([#21](https://github.com/DickHorner/KEKS/issues/21)).
 - [x] Integrate the Shopping-first catalog and shopping areas ([#35](https://github.com/DickHorner/KEKS/issues/35), [quality contract and evidence](docs/smart-shopping.md)).
 - [x] Add per-list assortment profiles ([#33](https://github.com/DickHorner/KEKS/issues/33)).
-- [ ] Extend manual area selection and ambiguous concept handling ([#51](https://github.com/DickHorner/KEKS/issues/51)).
+- [x] Support local profile-specific area choices and explicit ambiguous concept selection ([#51](https://github.com/DickHorner/KEKS/issues/51)).
 
 CI builds debug and optimized ARM64 test APKs. User-facing alpha releases are published only by an explicit maintainer workflow run on main with release notes. See [the build instructions](docs/bootstrap.md) and [alpha release / Obtainium setup](docs/alpha-releases.md). No stable release is available yet.
 

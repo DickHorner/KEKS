@@ -74,11 +74,14 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   List<ShoppingList> _lists = [];
   String? _listId;
   List<ShoppingItem>? _items;
+  ItemPlacements _placements = {};
   ShoppingCatalog? _catalog;
   bool _loadFailed = false;
   bool _saving = false;
   Map<String, SharedListReference> _references = {};
   SharedListReference? get _sharedReference => _references[_listId];
+  String get _profile => _lists.where((list) => list.uuid == _listId).singleOrNull?.profile ??
+      ShoppingCatalog.defaultProfile;
   SharedListSnapshot? _sharedSnapshot;
   StreamSubscription<SharedListSnapshot>? _sharedSubscription;
   int _viewGeneration = 0;
@@ -125,13 +128,16 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       onError: (Object error) {
         if (!mounted || generation != _viewGeneration) return;
         debugPrint('Could not open shared shopping list: $error');
+        // cancelOnError can defer this callback until async cleanup finishes.
+        // Invalidate the view and hide the failed snapshot before cleanup.
         setState(() {
           _items = null;
           _sharedSnapshot = null;
           _loadFailed = true;
+          _saving = false;
         });
+        _stopWatching();
       },
-      cancelOnError: true,
     );
   }
 
@@ -142,6 +148,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     setState(() {
       _saving = true;
       _items = null;
+      _placements = {};
       _lists = [];
       _listId = null;
       _references = {};
@@ -168,6 +175,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
           ? selection!
           : lists.first.uuid;
       final reference = references[listId];
+      final placements = await widget.store.loadItemPlacements(listId);
       final items = reference == null
           ? await widget.store.loadItems(listId)
           : null;
@@ -176,6 +184,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         _lists = lists;
         _listId = listId;
         _items = items;
+        _placements = placements;
         _catalog = _catalog ?? catalog;
         _references = references;
       });
@@ -200,6 +209,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     setState(() => _saving = true);
     try {
       final reference = _references[listId];
+      final placements = await widget.store.loadItemPlacements(listId);
       List<ShoppingItem>? items;
       if (reference == null) {
         items = await widget.store.selectList(listId);
@@ -211,6 +221,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       setState(() {
         _listId = listId;
         _items = items;
+        _placements = placements;
         _sharedSnapshot = null;
         _loadFailed = false;
         _saving = false;
@@ -296,6 +307,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         _lists.add(list);
         _listId = list.uuid;
         _items = [];
+        _placements = {};
         _sharedSnapshot = null;
         _loadFailed = false;
         _saving = false;
@@ -385,12 +397,46 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     }
   }
 
+  void _rememberPlacement(String name, ItemPlacement? placement) {
+    if (placement == null) return;
+    if (placement.conceptId == null && placement.areas.isEmpty) {
+      _placements.remove(name);
+    } else {
+      _placements[name] = placement;
+    }
+  }
+
+  // This local write must finish before queuing remote item details. It
+  // does not wait for an acknowledgement or change the shared snapshot.
+  Future<bool> _saveSharedPlacement(
+    SharedListReference reference, String name, ItemPlacement? placement,
+    int generation, String failure,
+  ) async {
+    if (placement == null) return true;
+    setState(() => _saving = true);
+    try {
+      await widget.store.setSharedItemPlacement(reference.localId, name, placement);
+      if (!mounted || generation != _viewGeneration) return false;
+      setState(() => _rememberPlacement(name, placement));
+      return true;
+    } catch (_) {
+      if (mounted && generation == _viewGeneration) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failure)));
+      }
+      return false;
+    } finally {
+      if (mounted && generation == _viewGeneration) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
   ShoppingItem _withStatus(ShoppingItem item, ShoppingItemStatus status) => (
     name: item.name, status: status, quantity: item.quantity,
     unit: item.unit, department: item.department, note: item.note,
   );
 
-  Future<void> _addItem(String name, {String? department}) async {
+  Future<void> _addItem(String name, {String? conceptId}) async {
     name = name.trim();
     if (_saving || _items == null || name.isEmpty) return;
     final input = _controller.text;
@@ -402,18 +448,26 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       status: ShoppingItemStatus.visible,
       quantity: null,
       unit: '',
-      department: department,
+      department: null,
       note: '',
     );
-    final edited = await _showDetails(draft, adding: true);
+    final edit = await _showDetails(draft, adding: true,
+      conceptId: original == null ? conceptId : null);
     if (!mounted || generation != _viewGeneration || _items == null) return;
     if (restoreFocus) _inputFocus.requestFocus();
-    if (edited == null) return;
+    if (edit == null) return;
+    final edited = edit.item;
+    final placement = edit.placement;
     final details = (
       quantity: edited.quantity, unit: edited.unit, note: edited.note,
     );
     final reference = _sharedReference;
     if (reference != null) {
+      if (!await _saveSharedPlacement(reference, name, placement, generation,
+          KeksStrings.of(context).saveFailed)) {
+        return;
+      }
+      if (!mounted || generation != _viewGeneration) return;
       setState(() => _controller.clear());
       await _writeShared(
         reference,
@@ -430,9 +484,11 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     try {
       final item = await widget.store.addItem(
         _listId!, name, department: edited.department, details: details,
+        placement: placement,
       );
       if (!mounted || generation != _viewGeneration) return;
       setState(() {
+        _rememberPlacement(name, placement);
         final index = _items!.indexWhere((entry) => entry.name == item.name);
         if (index == -1) {
           _items!.add(item);
@@ -492,8 +548,8 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   String _departmentOf(ShoppingItem item) => item.department ??
       _catalog?.lookup(item.name)?.department ?? 'other';
 
-  Future<ShoppingItem?> _showDetails(
-    ShoppingItem item, {bool adding = false}
+  Future<({ShoppingItem item, ItemPlacement? placement})?> _showDetails(
+    ShoppingItem item, {bool adding = false, String? conceptId}
   ) async {
     _inputFocus.unfocus();
     final strings = KeksStrings.of(context);
@@ -501,13 +557,32 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     final unitField = GlobalKey<FormFieldState<String>>();
     var quantity = item.quantity;
     var unit = item.unit;
-    var department = item.department;
+    final department = item.department;
     var note = item.note;
-    if (adding && unit.isEmpty) {
-      final preferred = _catalog?.unitHints(item.name, department).firstOrNull;
-      unit = strings.purchaseUnit(preferred ?? ShoppingCatalog.quickUnits.first);
+    final profile = _profile;
+    final catalog = _catalog;
+    final previous = _placements[item.name] ?? emptyItemPlacement;
+    var selectedConcept = conceptId ?? previous.conceptId;
+    var changed = selectedConcept != previous.conceptId;
+    final areas = Map<String, String>.of(previous.areas);
+    final choices = catalog?.areaChoices(profile) ?? ShoppingCatalog.departments;
+    var selectedArea = areas[profile] ??
+        (department == null ? ShoppingCatalog.automaticArea : 'legacy');
+    final products = {
+      for (final product in catalog?.matchingProducts(item.name) ?? <CatalogProduct>[])
+        product.id: product,
+    };
+    if (selectedConcept != null) {
+      final product = catalog?.resolveProduct(item.name, conceptId: selectedConcept);
+      if (product != null) products[product.id] = product;
     }
-    return showDialog<ShoppingItem>(
+    List<String> unitHints() =>
+        catalog?.unitHints(item.name, department, conceptId: selectedConcept) ?? [];
+    var automaticUnit = adding && unit.isEmpty;
+    if (automaticUnit) {
+      unit = strings.purchaseUnit(unitHints().firstOrNull ?? ShoppingCatalog.quickUnits.first);
+    }
+    return showDialog<({ShoppingItem item, ItemPlacement? placement})>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(item.name),
@@ -516,8 +591,13 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
           builder: (context, setDialogState) {
             final hints = {
               ...ShoppingCatalog.quickUnits,
-              ...?_catalog?.unitHints(item.name, department),
+              ...unitHints(),
             };
+            final automatic = catalog?.groupFor(item.name, null, profile,
+              placement: (conceptId: selectedConcept, areas: const {})) ?? 'other';
+            final effective = catalog?.groupFor(item.name, department, profile,
+              placement: (conceptId: selectedConcept, areas: areas)) ??
+                department ?? 'other';
             return Form(
               key: formKey,
               child: Column(
@@ -542,6 +622,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                     key: unitField,
                     initialValue: unit,
                     decoration: InputDecoration(labelText: strings.unit),
+                    onChanged: (_) => automaticUnit = false,
                     onSaved: (value) => unit = (value ?? '').trim(),
                   ),
                   Wrap(
@@ -554,23 +635,74 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                             visualDensity: VisualDensity.compact,
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                           ),
-                          onPressed: () => unitField.currentState!.didChange(
-                            strings.purchaseUnit(hint),
-                          ),
+                          onPressed: () {
+                            automaticUnit = false;
+                            unitField.currentState!.didChange(strings.purchaseUnit(hint));
+                          },
                           child: Text(strings.purchaseUnit(hint)),
                         ),
                     ],
                   ),
+                  if (products.length > 1 || selectedConcept != null)
+                    DropdownButtonFormField<String>(
+                      key: const ValueKey('item-concept'),
+                      initialValue: selectedConcept ?? '',
+                      isExpanded: true,
+                      decoration: InputDecoration(labelText: strings.itemConcept),
+                      items: [
+                        DropdownMenuItem(value: '', child: Text(strings.unresolvedConcept)),
+                        for (final product in products.values)
+                          DropdownMenuItem(value: product.id,
+                            child: Text(strings.catalogName(product))),
+                        if (selectedConcept != null && !products.containsKey(selectedConcept))
+                          DropdownMenuItem(value: selectedConcept,
+                            child: Text(strings.unavailableConcept)),
+                      ],
+                      onChanged: catalog == null ? null : (value) {
+                        setDialogState(() {
+                          selectedConcept = value == '' ? null : value;
+                          changed = true;
+                          if (automaticUnit) {
+                            unitField.currentState!.didChange(strings.purchaseUnit(
+                              unitHints().firstOrNull ?? ShoppingCatalog.quickUnits.first,
+                            ));
+                          }
+                        });
+                      },
+                    ),
                   DropdownButtonFormField<String>(
-                    initialValue: department ?? _departmentOf(item),
+                    key: const ValueKey('item-area'),
+                    initialValue: selectedArea,
                     isExpanded: true,
                     decoration: InputDecoration(labelText: strings.departmentLabel),
                     items: [
-                      for (final id in ShoppingCatalog.departments)
-                        DropdownMenuItem(value: id, child: Text(strings.department(id))),
+                      DropdownMenuItem(value: ShoppingCatalog.automaticArea,
+                        child: Text(strings.automaticGroup(strings.shoppingGroup(automatic, catalog, profile)))),
+                      if (department != null)
+                        DropdownMenuItem(value: 'legacy',
+                          child: Text(strings.legacyGroup(strings.shoppingGroup(department, catalog, profile)))),
+                      for (final id in choices)
+                        DropdownMenuItem(value: id, child: Text(strings.shoppingGroup(id, catalog, profile))),
+                      if (selectedArea != ShoppingCatalog.automaticArea &&
+                          selectedArea != 'legacy' && !choices.contains(selectedArea))
+                        DropdownMenuItem(value: selectedArea,
+                          child: Text('${strings.unavailableArea}: ${strings.shoppingGroup(effective, catalog, profile)}')),
                     ],
-                    onChanged: (value) => setDialogState(() => department = value),
+                    onChanged: catalog == null ? null : (value) {
+                      if (value == null) return;
+                      setDialogState(() {
+                        selectedArea = value;
+                        changed = true;
+                        if (value == 'legacy' ||
+                            (value == ShoppingCatalog.automaticArea && department == null)) {
+                          areas.remove(profile);
+                        } else {
+                          areas[profile] = value;
+                        }
+                      });
+                    },
                   ),
+                  if (_sharedReference != null) Text(strings.localPlacement),
                   TextFormField(
                     key: const ValueKey('item-note'),
                     initialValue: note,
@@ -596,8 +728,11 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
               if (!form.validate()) return;
               form.save();
               Navigator.of(dialogContext).pop((
-                name: item.name, status: item.status,
-                quantity: quantity, unit: unit, department: department, note: note,
+                item: (
+                  name: item.name, status: item.status,
+                  quantity: quantity, unit: unit, department: department, note: note,
+                ),
+                placement: changed ? (conceptId: selectedConcept, areas: areas) : null,
               ));
             },
             child: Text(strings.save),
@@ -610,13 +745,20 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   Future<void> _editDetails(ShoppingItem item) async {
     if (_saving || _items == null) return;
     final generation = _viewGeneration;
-    final edited = await _showDetails(item);
-    if (!mounted || edited == null || _items == null ||
+    final edit = await _showDetails(item);
+    if (!mounted || edit == null || _items == null ||
         generation != _viewGeneration) {
       return;
     }
+    final edited = edit.item;
+    final placement = edit.placement;
     final reference = _sharedReference;
     if (reference != null) {
+      if (!await _saveSharedPlacement(reference, item.name, placement, generation,
+          KeksStrings.of(context).detailsFailed)) {
+        return;
+      }
+      if (!mounted || generation != _viewGeneration || edited == item) return;
       await _writeShared(
         reference,
         () => widget.sharedLists!.updateItem(reference, item, edited),
@@ -632,9 +774,13 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         _listId!, item.name, edited.quantity, edited.unit,
         department: edited.department,
         note: edited.note,
+        placement: placement,
       );
       if (!mounted || generation != _viewGeneration) return;
-      setState(() => _items![index] = edited);
+      setState(() {
+        _rememberPlacement(item.name, placement);
+        _items![index] = edited;
+      });
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -858,8 +1004,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     final createList = _saving || _lists.isEmpty ? null : _createList;
     final shared = _sharedReference != null;
     final sharedSnapshot = _sharedSnapshot;
-    final profile = _lists.where((list) => list.uuid == _listId).singleOrNull?.profile ??
-        ShoppingCatalog.defaultProfile;
+    final profile = _profile;
     final pending = items
         ?.where((item) => item.status == ShoppingItemStatus.visible)
         .toList() ?? <ShoppingItem>[];
@@ -894,8 +1039,8 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
 
     final groups = <String, List<ShoppingItem>>{};
     for (final item in pending) {
-      final group = _catalog?.groupFor(item.name, item.department, profile) ??
-          _departmentOf(item);
+      final group = _catalog?.groupFor(item.name, item.department, profile,
+        placement: _placements[item.name]) ?? _departmentOf(item);
       (groups[group] ??= []).add(item);
     }
 
@@ -1077,17 +1222,23 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                                   horizontal: 20,
                                 ),
                                 title: Text(suggestion.name),
-                                subtitle: Text(strings.shoppingGroup(
-                                  _catalog!.groupFor(suggestion.name,
-                                    ambiguous ? product.department : null, profile),
-                                  _catalog, profile,
-                                )),
+                                subtitle: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (ambiguous) Text(strings.catalogName(product)),
+                                    Text(strings.shoppingGroup(
+                                      _catalog!.groupFor(suggestion.name, null, profile,
+                                        placement: (conceptId: product.id, areas: const {})),
+                                      _catalog, profile,
+                                    )),
+                                  ],
+                                ),
                                 trailing: ConstrainedBox(
                                   constraints: const BoxConstraints(maxWidth: 112),
                                   child: Text(
                                     ambiguous
-                                        ? _catalog!.unitHints(suggestion.name, product.department)
-                                            .map(strings.purchaseUnit).join(' / ')
+                                        ? product.units.map(strings.purchaseUnit).join(' / ')
                                         : strings.purchaseUnit(product.units.first),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -1095,7 +1246,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                                 ),
                                 onTap: _saving ? null : () => _addItem(
                                   suggestion.name,
-                                  department: ambiguous ? product.department : null,
+                                  conceptId: ambiguous ? product.id : null,
                                 ),
                               );
                             },

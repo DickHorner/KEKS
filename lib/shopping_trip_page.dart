@@ -26,6 +26,7 @@ class ShoppingTripPage extends StatefulWidget {
 
 class _ShoppingTripPageState extends State<ShoppingTripPage> {
   ActiveTrip? _active;
+  ItemPlacements _placements = {};
   bool _saving = false;
   Future<ActiveTrip?> Function()? _retry;
 
@@ -35,7 +36,10 @@ class _ShoppingTripPageState extends State<ShoppingTripPage> {
     _load();
   }
 
-  void _load() => _change(() => widget.store.startTrip(widget.listId));
+  void _load() => _change(() async {
+    _placements = await widget.store.loadItemPlacements(widget.listId);
+    return widget.store.startTrip(widget.listId);
+  });
 
   Future<void> _change(Future<ActiveTrip?> Function() action) async {
     if (_saving) return;
@@ -94,7 +98,8 @@ class _ShoppingTripPageState extends State<ShoppingTripPage> {
     final groups = <String, List<ShoppingItem>>{};
     for (final item in active?.pending ?? const <ShoppingItem>[]) {
       final department =
-          widget.catalog?.groupFor(item.name, item.department, widget.profile) ??
+          widget.catalog?.groupFor(item.name, item.department, widget.profile,
+            placement: _placements[item.name]) ??
           item.department ??
           'other';
       (groups[department] ??= []).add(item);

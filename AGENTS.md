@@ -36,10 +36,39 @@ tester.binding.handlePopRoute(), pumpAndSettle(), and assert the
 destination screen and preserved state. When testing an on-screen back
 control, tap its actual localized tooltip, then assert the destination.
 The Flutter CI rejects pageBack calls in widget and integration tests.
+For long dropdowns, open the actual button, scope the finder to the
+popup list, scroll until the item is built and hit-testable, then tap.
+Do not assume off-screen menu items are mounted or widen the test
+viewport just to bypass scrolling. Never implement a test snapshot stream
+as an initial async* yield followed by a broadcast subscription: events
+can be lost in between. Subscribe before queuing the first snapshot,
+forward errors and cancellation, and prove that the correct live row is
+present before injecting a deliberate access error. Assert the error
+source rather than letting an unexpected test exception satisfy the test.
+Record the watched reference and assert it at the test boundary. A
+shared snapshot error must invalidate the view before starting asynchronous
+subscription cancellation; do not use cancelOnError for this fail-closed
+boundary. The regression deliberately holds cancellation incomplete while
+checking the error screen and switching to a private list. Use controlled
+event delivery and assert that the error schedules a frame; do not replace
+this causal check with extra pumps, sleeps or retries. Use expectSync
+where asynchronous fake method assertions are unavoidable.
 For changes to input or transient feedback,
 cover keyboard insets, failed writes and retry while feedback is visible.
-Run the existing analyze and test commands before marking a PR ready;
-when a local Flutter toolchain is unavailable, keep the PR draft until
-the corresponding remote CI run is verified.
+Run `bash tools/check_flutter.sh` with the pinned SDK from the actual
+checkout before opening a PR if possible. It is the same preflight used
+by Flutter CI, not an alternative test suite. If the SDK or checkout
+is unavailable, state that explicitly, open only a draft and use CI as
+the first executable gate. Do not advance to another issue or present a
+merge recommendation while the current head has failed checks. Check the
+full failing stage and logs, fix the root cause, and verify all relevant
+checks on the exact new head. Never turn a failing assertion into a
+retry, skip, swallowed exception or relaxed hit-test. For OS lifecycle
+tests use the actual platform operation and assert its effect before
+checking persisted state; do not make persistence acceptance depend on
+launcher animation. A genuine swipe/launcher UX test is separate.
+CI dependency failures must be distinguished from app test failures;
+resolve the complete dependency graph through the scoped repository
+policy, not one missing coordinate at a time.
 
 Create or update a pull request; the human maintainer merges. Verify the actual remote commit and CI results before claiming readiness. Report DONE / NOT DONE / CHECKS / READY FOR NEXT STEP. Name concrete precedents and unverified checks. Stop when the slice is complete.

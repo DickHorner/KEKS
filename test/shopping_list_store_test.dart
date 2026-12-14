@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keks/shopping_catalog.dart';
 import 'package:keks/shopping_list_store.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -138,6 +139,7 @@ void main() {
     // v7 adds only the reference table. Recreate the exact v6 schema and
     // verify the migration leaves all prior tables and data unchanged.
     final legacy = await databaseFactoryFfi.openDatabase(path);
+    await legacy.execute('DROP TABLE shopping_item_placements');
     await legacy.execute('ALTER TABLE shopping_lists DROP COLUMN profile');
     await legacy.execute('DROP TABLE shopping_catalog_corrections');
     await legacy.execute('DROP TABLE shopping_shared_lists');
@@ -153,7 +155,7 @@ void main() {
     addTearDown(store.close);
     expect(await store.loadSharedListReferences(), isEmpty);
     final migrated = await databaseFactoryFfi.openDatabase(path);
-    expect(await migrated.getVersion(), 9);
+    expect(await migrated.getVersion(), 10);
     for (final table in tables) {
       final expected = table == 'shopping_lists'
           ? [for (final row in before[table]!) {...row, 'profile': 'general'}]
@@ -266,6 +268,7 @@ void main() {
     await first.close();
 
     final legacy = await databaseFactoryFfi.openDatabase(path);
+    await legacy.execute('DROP TABLE shopping_item_placements');
     await legacy.execute('ALTER TABLE shopping_lists DROP COLUMN profile');
     await legacy.execute('DROP TABLE shopping_catalog_corrections');
     await legacy.setVersion(7);
@@ -288,7 +291,7 @@ void main() {
       store.setCatalogCorrection('atlas:milk', {'supermarket': 'UNCLEAR'}), throwsArgumentError,
     );
     final migrated = await databaseFactoryFfi.openDatabase(path);
-    expect(await migrated.getVersion(), 9);
+    expect(await migrated.getVersion(), 10);
     for (final table in tables) {
       final expected = table == 'shopping_lists'
           ? [for (final row in before[table]!) {...row, 'profile': 'general'}]
@@ -334,6 +337,7 @@ void main() {
     await first.close();
 
     final legacy = await databaseFactoryFfi.openDatabase(path);
+    await legacy.execute('DROP TABLE shopping_item_placements');
     await legacy.execute('ALTER TABLE shopping_lists DROP COLUMN profile');
     await legacy.setVersion(8);
     await legacy.close();
@@ -371,6 +375,82 @@ void main() {
     await reopened.setListProfile(list.uuid, 'general');
     expect((await reopened.loadLists()).first, list);
     expect(await reopened.loadItems(list.uuid), original);
+  });
+
+  test('Migrates v9 and saves sparse local placements atomically without changing item identity', () async {
+    final directory = await Directory.systemTemp.createTemp('keks_placements_');
+    addTearDown(() => directory.delete(recursive: true));
+    final path = directory.uri.resolve('keks.db').toFilePath();
+    final first = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(first.close);
+    final list = (await first.loadLists()).single;
+    await first.setListProfile(list.uuid, 'drugstore');
+    final original = await first.addItem(list.uuid, 'Kamm', department: 'hygiene',
+      details: (quantity: 2, unit: 'piece', note: 'Original'));
+    final trip = await first.startTrip(list.uuid);
+    await first.recordOutcome(trip.trip.id, 'Kamm', ShoppingOutcome.bought);
+    await first.finishTrip(trip.trip.id);
+    await first.clearConfirmed(list.uuid);
+    final before = await first.loadItems(list.uuid);
+    final entries = await first.tripEntries(trip.trip.id);
+    final guest = await first.rememberSharedList(remoteId: 'owner_placements',
+      accountUid: 'guest', title: 'Shared');
+    final refs = await first.loadSharedListReferences();
+    await first.close();
+
+    final legacy = await databaseFactoryFfi.openDatabase(path);
+    await legacy.execute('DROP TABLE shopping_item_placements');
+    await legacy.setVersion(9);
+    await legacy.close();
+
+    final store = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(store.close);
+    expect(await store.loadItemPlacements(list.uuid), isEmpty);
+    expect(await store.loadItems(list.uuid), before);
+    expect(await store.tripEntries(trip.trip.id), entries);
+    expect(await store.loadSharedListReferences(), refs);
+    expect((await store.loadLists()).first.profile, 'drugstore');
+    const ItemPlacement choice = (conceptId: 'shopify:hb-3-10-12-2-1',
+      areas: {'drugstore': 'hair_care', 'general': ShoppingCatalog.automaticArea});
+    const ItemPlacement invalid = (conceptId: 'test', areas: {'invalid': 'other'});
+    await expectLater(store.addItem(list.uuid, 'New', placement: invalid), throwsArgumentError);
+    expect(await store.loadItems(list.uuid), before);
+    await expectLater(store.setQuantity(list.uuid, 'Kamm', 99, 'kg',
+      note: 'Changed', placement: invalid), throwsArgumentError);
+    expect(await store.loadItems(list.uuid), before);
+    expect(await store.loadItemPlacements(list.uuid), isEmpty);
+
+    await store.setQuantity(list.uuid, 'Kamm', 2, 'piece', placement: choice);
+    expect(await store.loadItems(list.uuid), before);
+    final restored = await store.addItem(list.uuid, 'Kamm');
+    expect(restored, original);
+    expect((await store.loadItemPlacements(list.uuid))['Kamm']?.conceptId, choice.conceptId);
+    expect((await store.loadItemPlacements(list.uuid))['Kamm']?.areas, choice.areas);
+    await store.setListProfile(list.uuid, 'hardware');
+    final second = await store.createList('Second');
+    await store.addItem(second.uuid, 'Kamm');
+    expect(await store.loadItemPlacements(second.uuid), isEmpty);
+    await store.setSharedItemPlacement(guest.uuid, 'Kamm', choice);
+    await expectLater(store.setSharedItemPlacement(list.uuid, 'Kamm', choice), throwsStateError);
+    await expectLater(store.setQuantity(guest.uuid, 'Kamm', null, '', placement: choice), throwsStateError);
+    await expectLater(store.loadItems(guest.uuid), throwsStateError);
+    await store.close();
+
+    final reopened = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(reopened.close);
+    expect((await reopened.loadItemPlacements(list.uuid))['Kamm']?.areas, choice.areas);
+    expect((await reopened.loadItemPlacements(guest.uuid))['Kamm']?.conceptId, choice.conceptId);
+    expect(await reopened.loadItems(list.uuid), [original]);
+    expect(await reopened.tripEntries(trip.trip.id), entries);
+    expect(await reopened.loadSharedListReferences(), refs);
+    await reopened.setQuantity(list.uuid, 'Kamm', 2, 'piece', placement: emptyItemPlacement);
+    expect(await reopened.loadItemPlacements(list.uuid), isEmpty);
+    expect(await reopened.loadItems(list.uuid), [original]);
+    expect((await reopened.loadItemPlacements(guest.uuid))['Kamm']?.areas, choice.areas);
+    final db = await databaseFactoryFfi.openDatabase(path);
+    expect(await db.getVersion(), 10);
+    expect(await db.query('shopping_items', where: 'list_uuid = ?', whereArgs: [guest.uuid]), isEmpty);
+    expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
   });
 
   test('Persists department corrections through cleanup and reopen', () async {
@@ -598,7 +678,7 @@ void main() {
       ]);
       expect(await store.loadItems('second-list'), [secondRice]);
       final migrated = await databaseFactoryFfi.openDatabase(path);
-      expect(await migrated.getVersion(), 9);
+      expect(await migrated.getVersion(), 10);
       expect(await store.loadSharedListReferences(), isEmpty);
       expect(await migrated.query('shopping_lists', orderBy: 'rowid'), [
         {...listRow, 'profile': 'general'},

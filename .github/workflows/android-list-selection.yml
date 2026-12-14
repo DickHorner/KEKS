@@ -9,6 +9,10 @@ on:
       - 'lib/shopping_list_store.dart'
       - 'pubspec.*'
       - 'tools/check_android_list_selection.py'
+      - 'tools/test_android_list_selection.py'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
@@ -26,10 +30,14 @@ jobs:
             android/**/*.gradle.kts
             android/gradle/wrapper/gradle-wrapper.properties
             .github/gradle/flutter-plugin-resolution.init.gradle
+            pubspec.lock
+            .metadata
+            .github/workflows/android-list-selection.yml
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: '3.50.1'
+          cache: true
       - name: Build x86_64 APK in release mode
         run: |
           init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
