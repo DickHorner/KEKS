@@ -26,6 +26,8 @@ class GermanNumberFormsTest(unittest.TestCase):
         self.assertIsNone(number_forms("Blumenkohl", lexicon))
         self.assertIsNone(number_forms("Magermilch", lexicon))
         self.assertIsNone(number_forms("Äpfel vom Markt", lexicon))
+        for label in ("TK-Pasta", "Gehörschutz", "Baugips", "Silikon", "Limonade"):
+            self.assertIsNone(number_forms(label, lexicon))
 
     def test_shared_alias_is_excluded(self):
         catalog = [

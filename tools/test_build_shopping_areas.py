@@ -113,12 +113,12 @@ class ShoppingAreasTest(unittest.TestCase):
                     self.assertEqual(self.products[identifier][5][i], "KEEP")
 
     def test_restored_products_and_approved_corrections_keep_identity(self):
-        identifier = "shopify:fb-1-5-2"  # excluded lemonade
+        identifier = "shopify:el-13-3-1-6#refill-ink"  # excluded printer refill ink
         self.assertEqual(self.products[identifier][5], ["EXCLUDE"] * 3)
-        self.assertEqual(self.by_id[identifier][0], "drinks")
+        self.assertEqual(self.by_id[identifier][0], "stationery")
         revised = copy.deepcopy(self.rows)
         item = next(row for row in revised if row[0][0] == identifier)
-        item[1][0], item[2][0] = "Zitronenlimonade", "Lemon soda"
+        item[1][0], item[2][0] = "Druckernachfülltinte", "Printer refill"
         item[5][0] = "KEEP"
         areas = build_areas(revised, self.rules, {
             identifier: {"supermarket": "other"},
@@ -127,10 +127,10 @@ class ShoppingAreasTest(unittest.TestCase):
         by_id = {row[0]: row[1:] for row in areas["rows"]}
         self.assertEqual(by_id[identifier],
                          [["other", *self.by_id[identifier][1:]],
-                          [f"override:{identifier}", "department:drinks", "department:drinks"]])
+                          [f"override:{identifier}", "craft_and_office", "craft_and_office"]])
         self.assertEqual(by_id["atlas:egg"][0][0], "chilled_dairy")
         self.assertEqual(self.by_id["atlas:egg"][0], "eggs")
-        self.assertEqual(self.by_id[identifier][0], "drinks")
+        self.assertEqual(self.by_id[identifier][0], "stationery")
 
     def test_rejects_bad_overrides_and_unresolved_source_conflicts(self):
         for overrides in (

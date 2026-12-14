@@ -49,26 +49,26 @@ void main() {
   test('Applies profile corrections by concept identity and retains item metadata', () async {
     final catalog = await ShoppingCatalog.load();
     const milk = 'atlas:milk';
-    const lemonade = 'shopify:fb-1-5-2';
+    const refill = 'shopify:el-13-3-1-6#refill-ink';
     expect(catalog.defaultRelevance(milk), ['KEEP', 'EXCLUDE', 'EXCLUDE']);
-    expect(catalog.defaultRelevance(lemonade), ['EXCLUDE', 'EXCLUDE', 'EXCLUDE']);
-    expect(catalog.reviewProducts('Limonade').first.id, lemonade);
-    expect(catalog.lookup('Limonade'), isNull);
+    expect(catalog.defaultRelevance(refill), ['EXCLUDE', 'EXCLUDE', 'EXCLUDE']);
+    expect(catalog.reviewProducts('Nachfülltinte').first.id, refill);
+    expect(catalog.lookup('Nachfülltinte'), isNull);
     final corrected = catalog.withCorrections({
       milk: {'supermarket': 'EXCLUDE'},
-      lemonade: {'supermarket': 'KEEP'},
+      refill: {'hardware': 'KEEP'},
     });
     expect(corrected.isSuggested(milk), isFalse);
     expect(corrected.lookup('Milk')?.id, milk);
     expect(corrected.suggest('Milk', 'en').any((choice) => choice.product.id == milk), isFalse);
-    expect(corrected.effectiveRelevance(lemonade), ['KEEP', 'EXCLUDE', 'EXCLUDE']);
-    expect(corrected.suggest('Limonade', 'de').first.product.id, lemonade);
-    expect(corrected.suggest('Lemonade', 'en').first.product.id, lemonade);
-    expect(corrected.lookup('Limonade')?.department, 'drinks');
+    expect(corrected.effectiveRelevance(refill), ['EXCLUDE', 'EXCLUDE', 'KEEP']);
+    expect(corrected.suggest('Nachfülltinte', 'de').first.product.id, refill);
+    expect(corrected.suggest('Printer Refill Ink', 'en').first.product.id, refill);
+    expect(corrected.lookup('Nachfülltinte')?.department, 'non_food');
     expect(corrected.reviewProducts('').map((product) => product.id),
-        unorderedEquals([milk, lemonade]));
+        unorderedEquals([milk, refill]));
     expect(corrected.withCorrections({}).isSuggested(milk), isTrue);
-    expect(corrected.withCorrections({}).lookup('Limonade'), isNull);
+    expect(corrected.withCorrections({}).lookup('Nachfülltinte'), isNull);
     expect(catalog.isSuggested(milk), isTrue);
   });
 
@@ -213,6 +213,47 @@ void main() {
     }
     expect(catalog.lookup('Ham')?.id, isNot(catalog.lookup('Cooked Ham')?.id));
     expect(catalog.lookup('Cod')?.id, isNot(catalog.lookup('Cod Fillet')?.id));
+  });
+
+  test('Resolves everyday gap additions and aliases in both languages', () async {
+    final catalog = await ShoppingCatalog.load();
+    final cases = {
+      'Vanillezucker': ('Vanilla Sugar', 'baking', 'sachet'),
+      'Cornflakes': ('Corn Flakes', 'breakfast', 'g'),
+      'Trinkkakao': ('Hot Chocolate Mix', 'coffee_tea', 'g'),
+      'Instantnudeln': ('Instant Noodles', 'grains', 'pack'),
+      'Ravioli (Dose)': ('Canned Ravioli', 'preserved', 'can'),
+      'Frischer Nudelteig': ('Fresh Pasta Dough', 'deli', 'pack'),
+      'Maultaschen': ('Fresh Maultaschen', 'deli', 'pack'),
+      'Gekühlte Fertigsuppe': ('Chilled Soup', 'deli', 'pack'),
+      'TK-Nudeln': ('Frozen Pasta', 'frozen', 'pack'),
+      'TK-Kräuter': ('Frozen Herbs', 'frozen', 'pack'),
+      'Pflaster': ('Adhesive Bandages', 'hygiene', 'pack'),
+      'Mullbinde': ('Gauze Bandage', 'hygiene', 'roll'),
+      'Arbeitshandschuhe': ('Work Gloves', 'non_food', 'pair'),
+      'Mehrfachsteckdose': ('Power Strip', 'non_food', 'piece'),
+      'Dichtungsring': ('O-Ring', 'non_food', 'piece'),
+      'Duschkopf': ('Shower Head', 'non_food', 'piece'),
+      'Limonade': ('Lemonade', 'drinks', 'l'),
+      'Spülung': ('Hair Conditioner', 'hygiene', 'ml'),
+    };
+    for (final entry in cases.entries) {
+      final (english, department, unit) = entry.value;
+      final product = catalog.lookup(entry.key);
+      expect(product, isNotNull, reason: entry.key);
+      expect(catalog.lookup(english)?.id, product!.id, reason: english);
+      expect((product.department, product.units.first), (department, unit),
+          reason: entry.key);
+      expect(catalog.isSuggested(product.id), isTrue);
+    }
+    expect(catalog.lookup('Frische Ravioli')?.id,
+        isNot(catalog.lookup('Ravioli (Dose)')?.id));
+    expect(catalog.lookup('Nudeln')?.id,
+        isNot(catalog.lookup('TK-Nudeln')?.id));
+    expect(catalog.germanName('Maultaschen', plural: false), 'Maultasche');
+    expect(catalog.germanName('TK-Pasta', plural: true), 'TK-Pasta');
+    expect(catalog.germanName('Gehörschutz', plural: true), 'Gehörschutz');
+    expect(catalog.germanName('Baugips', plural: true), 'Baugips');
   });
 
   test('Leaves generic filters open and resolves qualified household supplies',

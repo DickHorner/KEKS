@@ -106,3 +106,11 @@ Namensrevision und die Ablehnung unbekannter Referenzen/Konflikte.
 `tools/test_build_shopping_candidates.py` prüft die Projektion zusätzlich
 gegen den aus gepinnten Quellen neu aufgebauten Bestand. Alte
 Benchmarkdateien und ihre Runtime-Semantik bleiben unverändert.
+
+## Erweiterung durch #39
+
+Die oben genannten Bestandszahlen dokumentieren den abgeschlossenen #38-Slice.
+Die Lückenergänzung erweitert die Projektion auf 2.106 Konzepte und 6.318
+Bereichsentscheidungen; die Zuordnungen der vorherigen 2.058 Konzepte sind
+unverändert. Neue gekühlte Fertiggerichte, Erste Hilfe, Arbeitsschutz und
+Sanitärbedarf erhalten spezifische Regeln. Details: [SHOPPING-GAPS.md](SHOPPING-GAPS.md).
