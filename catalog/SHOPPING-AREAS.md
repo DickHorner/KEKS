@@ -85,9 +85,9 @@ Schreibwaren im Supermarkt/Drogeriemarkt und Klebstoffe im Baumarkt.
   Sonstiges; keine im Supermarkt oder Drogeriemarkt. Diese sind
   ausdrücklich unsichere Defaults, keine neue EXCLUDE-Entscheidung.
 
-## Schnittstelle und Abnahme
+## Historischer Schnittstellenstand und Abnahme von #38
 
-Keine Änderung an Flutter-Code, SQLite, Sync, Aliasauflösung,
+Im fachlichen Slice #38 keine Änderung an Flutter-Code, SQLite, Sync, Aliasauflösung,
 Katalogmitgliedschaft, bisherigen Department-IDs, Kaufmengen oder
 Einheiten. Die Projektion ist Entwicklungsdaten, noch kein neues
 Runtime-Asset; keine APK-/Startkosten. #33 aktiviert die passende
@@ -132,3 +132,9 @@ die nicht im Profil vorkommen, werden vor Sonstiges eingeordnet.
 Unbekannte oder nicht eindeutig aufgelöste freie Texte bleiben sichtbar.
 Planer und Einkaufsmodus verwenden dieselbe Zuordnungslogik. Das Profil
 ist eine gerätelokale Listenpräferenz, keine neue Firestore-Eigenschaft.
+Die Runtime-Integration ist in PR #50 gemergt und technisch abgenommen
+(siehe [#40](https://github.com/DickHorner/KEKS/issues/40)).
+Der Artikeldialog verwendet weiterhin die alten Warengruppen; die
+profilgerechte manuelle Bereichszuordnung und getrennte Konzeptauflösung
+sind ausdrücklich Folgeissue [#51](https://github.com/DickHorner/KEKS/issues/51).
+Die fachlichen Regeln und generierten Daten bleiben unverändert.

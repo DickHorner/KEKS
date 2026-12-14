@@ -1,239 +1,44 @@
-# Smart grocery defaults and store order — proposal
+# Smart grocery defaults and store order
 
-Status: original proposal dated 6 December 2026; parts have since been implemented. The Shopping-first quality contract below records the proposed next milestone as of 12 December 2026.
-This complements [the Agrama reference](agrama-reference.md); it does not
-replace the observed Agrama semantics or the quantity slice in PR #11.
+Status: Shopping-first implementation (#33, #35–#40) merged on 14 December 2026 in [PR #50](https://github.com/DickHorner/KEKS/pull/50). The original design proposals below are retained where useful; proposed future features are not implemented unless explicitly stated. This complements [the Agrama reference](agrama-reference.md).
 
-## Shopping-first quality contract — 12 December 2026
+## Shopping-first quality contract — current
 
-Status: proposed acceptance contract, not implemented or empirically validated. This section supersedes earlier catalog relevance, department placement and implementation-order proposals where they conflict. The older unit-profile table remains a historical unit reference, not an authoritative placement table (notably eggs, UHT milk, fresh yeast and chilled pasta). Issues #35–#40 track execution and approval; this document records their decision rules and acceptance contract. Keep both aligned when an approved criterion changes.
+[#35](https://github.com/DickHorner/KEKS/issues/35) prioritizes everyday shopping relevance and plausible physical shopping areas over taxonomy completeness. The maintainer-approved issue descriptions govern acceptance: plausible defaults, technical regression, reproducible catalog, preserved user data and human merge. No mandatory external shelf evidence, human item-by-item classification, semantic percentage gates, holdout lists, inventory research or claims of empirically measured placement quality. The older quantitative acceptance draft is superseded; it remains available in the [historical document](https://github.com/DickHorner/KEKS/blob/35973e990c172f4da6022722ceb45337c2ba4780/docs/smart-shopping.md). Frozen benchmark files and audit inputs remain unchanged.
 
-### [#35 — Meilenstein: Shopping-first – relevanter Katalog und Einkaufsbereiche](https://github.com/DickHorner/KEKS/issues/35)
+Three decisions remain distinct: relevance to the standard catalog, typical shopping area for a specific purchasable product form and plausible area order. Explicit approved corrections by stable concept ID take precedence over generated defaults. Use pinned sources and respect licenses; preserve free entry, history, manual assignments, quantities, units, notes, list identity and synchronization boundaries. No new runtime AI, dependencies, store detection or route optimization.
 
-#### Ziel
-KEKS erleichtert den stationären Einkauf. Alltagsrelevanz und räumliche Zusammengehörigkeit haben Vorrang vor Vollständigkeit einer Onlinehandelstaxonomie.
+### Completed work packages
 
-#### Reihenfolge / Freigabegates
-1. Relevanzaudit des vollständigen Runtime-Katalogs.
-2. Familienbasierte Bereinigung bei unveränderten gepinnten Quellen.
-3. Einkaufsbereiche nach realer räumlicher Zusammengehörigkeit, nicht Produktontologie.
-4. Fehlende Alltagsprodukte systematisch ergänzen.
-5. Unabhängige Einkaufslistenvalidierung und erst danach produktive Integration.
+- [x] [#36 — Relevance audit](https://github.com/DickHorner/KEKS/issues/36): two complete AI assessments of 2,058 concepts; frozen raw decisions and deterministic KEEP/UNCLEAR/EXCLUDE combination. Model judgments are working assumptions, not measured accuracy.
+- [x] [#37 — Standard catalog and relevance correction](https://github.com/DickHorner/KEKS/issues/37): one KEEP-union catalog, reproducible projection, explicit stable-ID overrides and SQLite v8 local correction UI with reset/export; excluded concepts remain reviewable.
+- [x] [#38 — Shopping areas](https://github.com/DickHorner/KEKS/issues/38): bilingual stable area IDs, profile-specific order, product-form contrasts, explicit compiler overrides and complete assignment. See [SHOPPING-AREAS.md](../catalog/SHOPPING-AREAS.md).
+- [x] [#39 — Everyday gaps](https://github.com/DickHorner/KEKS/issues/39): 48 additional concepts, aliases and approved relevance corrections. See [SHOPPING-GAPS.md](../catalog/SHOPPING-GAPS.md).
+- [x] [#40 — Runtime integration and regression](https://github.com/DickHorner/KEKS/issues/40): same profile grouping in planner and trip, migration, persistence, corrections, offline and shared-list boundaries. See the [acceptance record](https://github.com/DickHorner/KEKS/issues/40#issuecomment-7701575869).
 
-#### Bestandsschutz
-Freie Eingabe, persönliche Historie, manuelle Zuordnungen, Mengen, Einheiten, Listenidentität und Synchronisierung erhalten. Keine neue Runtime-KI, keine neue Abhängigkeit, keine Filialortung oder TSP-Optimierung (#13). Keine fremden Daten ohne Lizenzprüfung. #32/#34 und #33 vor Integration mit diesem Meilenstein abgleichen; keine parallele Weiterentwicklung widersprüchlicher Katalogregeln. #31 und #21 sind unabhängige Arbeitsstränge.
+### Implemented assortment profiles (#33)
 
-#### Definition of Done
-Alle verlinkten Arbeitspakete mit überprüfbaren Ergebnissen abgeschlossen; menschliche Freigabe der Einkaufslogik, grüner CI-Nachweis und Bestandsschutz. Alte Benchmarks unverändert als historische Regression erhalten; neue UX-Validierung separat. Keine Freigabe allein aufgrund hoher Kataloggröße oder alter Klassifikationsquote.
+SQLite v9 stores an independent profile for each list: General, Supermarket, Drugstore or Hardware. General preserves the legacy default order and KEEP-union suggestions for migrated lists. The three explicit profiles use the generated area projection, prioritize relevant suggestions and allow cross-profile fallback; explicit local EXCLUDE decisions for the selected profile remain effective. History and saved manual departments take precedence. Free/unknown or unresolved ambiguous items remain visible. Empty groups are not displayed. Creation and change of profile leave list UUID, title, items, amounts, units, notes and trip history intact.
 
-#### Arbeitspakete
-- [ ] #36
-- [ ] #37
-- [ ] #38
-- [ ] #39
-- [ ] #40
+The same catalog and grouping logic serve planner and shopping trip. Profile selection is a device-local display preference, including for shared lists. A guest starts with General; changing it does not change remote articles or access controls. Production sharing remains a separate milestone (#21); the release entry point is local SQLite.
 
-#### Verbindlicher Qualitätsvertrag (Entwurf zur Maintainer-Freigabe)
-Drei getrennte Entscheidungen: (1) Aufnahme in den Standardkatalog, (2) physischer Einkaufsbereich je Geschäftsart, (3) plausible Reihenfolge. Keine Ableitung von (1) oder (2) allein aus Shopify, semantischer Ähnlichkeit oder Online-Shop-Navigation. Ein Produkt kann relevant für Baumarkt, aber nicht für Supermarkt sein. Freie Eingabe bleibt immer möglich.
-Belege: gewöhnliches stationäres Sortiment, offizielle Sortiments-/Regalhinweise oder unabhängige dokumentierte Einkaufslisten; Onlineangebote nur Indiz, Marketplace und Versand-only kein Nachweis. Keine Vollständigkeitsbehauptung aus Stichproben. Familienbelege nur bei tatsächlich homogener Familie. Unklarheit explizit, keine erfundenen Daten.
-Die konkreten Entscheidungsregeln und messbaren Gates stehen in #36–#40. Numerische Schwellen dort sind vorgeschlagene Engineering-Abnahmegrenzen, keine empirisch ermittelten Marktwerte; Maintainer bestätigt sie vor Audit/Benchmark. Änderungen daran vor Testauswertung begründen und freigeben. Kein produktiver Merge ohne alle Gates.
+Known limitation: the details dialog still exposes the legacy merchandise departments, not the new profile-specific areas. Selecting an ambiguous alias can also store a legacy department rather than retain concept identity for profile grouping. The follow-up [#51](https://github.com/DickHorner/KEKS/issues/51) covers profile-appropriate manual assignments, reset and explicit concept selection without changing existing item identity. No custom per-store ordering, drag-and-drop or learning is implemented.
 
-### [#36 — Shopping-first 1/5: Vollständiger Sortimentsrelevanzaudit](https://github.com/DickHorner/KEKS/issues/36)
+### Integration evidence
 
-Teil von #35. Erstes Arbeitspaket.
+The merged runtime at `35973e990c172f4da6022722ceb45337c2ba4780` has 2,106 known concepts, 1,850 KEEP-union standard concepts and 6,318 area assignments with 43 bilingual area IDs. KEEP counts are 1,499 supermarket, 959 drugstore and 613 hardware; these overlap and are not coverage percentages.
 
-#### Auftrag und Abnahme
-Baseline 2e12a97: 2058 Konzepte; aktuellen Stand vor Beginn neu erfassen. Jede Familie und jedes Konzept nachvollziehbar als relevant je Geschäftsart, Spezialbedarf oder unklar erfassen. Kriterien: übliche Einkaufszettel und stationäres Sortiment; keine pauschale Löschung aufgrund persönlicher Erfahrung. Spezialersatzteile (z.B. Schnellkochtopfventile) ausdrücklich prüfen. Ergebnis: reproduzierbare vollständige Auditliste, Summen, Quellen/Begründungen, offene Fälle und menschliche Freigabe. Noch keine Runtime-Änderung.
+The tested PR #50 head `8a11253` has the same Git tree as the merge. [Flutter CI](https://github.com/DickHorner/KEKS/actions/runs/49299436699): 51 Python tests, 75 Flutter tests, clean analysis, debug and ARM64 release builds, lockfile/scaffold and disposable signing checks. [Android process restart](https://github.com/DickHorner/KEKS/actions/runs/49299436673) and [shared-list emulator](https://github.com/DickHorner/KEKS/actions/runs/49299436731) passed. This is functional evidence, not a real-store or production two-device validation.
 
-Stop nach dokumentiertem Ergebnis; nächster Slice erst nach Freigabe.
-
-#### Entscheidungsregeln
-Bewertung getrennt für Supermarkt, Drogerie, Baumarkt; gemischt ist die Vereinigung relevanter Sortimente, kein Auffangbecken für Spezialteile.
-- KEEP: generischer, eigenständig kaufbarer Artikel des üblichen stationären Sortiments (auch selten benötigte normale Artikel wie Glühbirnen oder Backpulver); nicht bloß eine Oberkategorie, Marke, SKU oder Verpackungsgröße.
-- EXCLUDE: Spezialersatzteile, modellgebundenes Zubehör, Industrie-/Gewerbebedarf, Versand-/Marketplace-only, nicht kaufbare Taxonomieknoten oder redundante Varianten ohne Einkaufsnutzen. Beispiel Schnellkochtopfventil, Wokdeckel als Ersatzteil; ein gewöhnlicher Kochtopf kann dagegen im passenden Sortiment relevant sein. Keine pauschale Entfernung langlebiger Waren.
-- UNCLEAR: widersprüchliche Belege, Aktionsware ohne reguläres Sortiment, nicht trennbare Produktformen. Nicht automatisch KEEP oder EXCLUDE.
-Belegregel: für KEEP reguläres stationäres Sortiment bei mindestens zwei unabhängigen Handelsketten der Geschäftsart oder ein direkter stationärer Sortimentsbeleg plus unabhängiger dokumentierter Alltagsbedarf. Online-Shop ohne stationären Bezug genügt nicht. Für EXCLUDE strukturelle Eigenschaft (z.B. modellgebundenes Ersatzteil) oder dokumentierte fehlende Relevanz nach Prüfung; bloßes Nichtfinden ist UNCLEAR. Familienregel darf Belege vererben, wenn alle Kinder die entscheidende Eigenschaft teilen; Ausnahmen explizit.
-#### Prüfverfahren
-Audit gegen gepinnten Commit; jede Zeile mit stabiler Quellreferenz, Name, Geschäftsart, Status, Regel-ID, Beleg/Begründung und ggf. Ausnahme. Quellen mit URL/Datum/konkretem Befund; keine SKU-Massensammlung. Vor Audit unabhängige Prüfstichprobe festlegen: mindestens 20 Konzepte pro bisheriger Gruppe (oder alle wenn kleiner), zufällig reproduzierbar, zusätzlich alle strittigen und Spezialteil-Familien. Zweite Prüfung durch Maintainer oder unabhängigen Reviewer ohne Übernahme der Erstentscheidung.
-#### Abnahme
-- [ ] 100% der Baseline-Konzepte erfasst, keine doppelte Entscheidung je Konzept/Geschäftsart; Summen stimmen.
-- [ ] Jede Entscheidung nachvollziehbar belegt; alle UNCLEAR separat mit Auflösungsentscheidung oder begründeter Zurückstellung.
-- [ ] Mindestens 95% Übereinstimmung der unabhängigen Stichprobe je Geschäftsart; alle Abweichungen geklärt, keine bekannten Spezialteile fälschlich KEEP. Bei Nichterreichen Regeln überarbeiten und neue unabhängige Stichprobe.
-- [ ] Maintainer bestätigt Regeln und Audit; keine Runtime-Änderung.
-
-### [#37 — Shopping-first 2/5: Standardkatalog familienbasiert bereinigen](https://github.com/DickHorner/KEKS/issues/37)
-
-Teil von #35. Vorgänger: #36.
-
-#### Auftrag und Abnahme
-Blockiert bis Audit freigegeben. Bestehende Compiler/Refinements verwenden; irrelevante Familien ausschließen, begründete Ausnahmen dokumentieren. Gepinnte Quellen, Lizenzen und Identitäten behalten; freie Eingabe und persönliche Historie nicht beschränken. Vorher-nachher-Diff, vollständige Abdeckung der Auditentscheidungen, keine neuen Namenskollisionen, reproduzierbarer Build und Regressionstests. Keine willkürliche Zielgröße.
-
-Stop nach dokumentiertem Ergebnis; nächster Slice erst nach Freigabe.
-
-#### Korrektur aus der Nutzung
-Der Planer öffnet „Katalog korrigieren“ aus dem Suchfeld oder dem Listenmenü.
-Die Suche umfasst auch die bekannten ausgeschlossenen Konzepte. Explizite
-KEEP-/EXCLUDE-Entscheidungen je Profil bleiben lokal unter der stabilen
-Konzept-ID gespeichert; „Standard übernehmen“ entfernt die lokale Entscheidung.
-Ein KEEP in mindestens einem Profil macht das Konzept zum Standardvorschlag.
-Lokales Ausblenden lässt die bisherige Metadatenauflösung für freie Eingabe
-und vorhandene Artikel bestehen; gespeicherte Listen-/Historienwerte und
-Sync bleiben unverändert. Die Zwischenablage enthält ausschließlich
-Konzept-IDs, Profile und Entscheidungen. Freigegebene Korrekturen werden
-in `catalog/relevance-overrides.json` übernommen und vom Compiler vor der
-Standardprojektion angewendet. Der eingefrorene Audit bleibt unverändert.
-Sortierbereich-/Namenskorrekturen und echte Neukonzepte sind separate Slices
-(#38/#39); die vollständige Profilwahl pro Liste bleibt #33.
-
-#### Entscheidungsregeln
-Nur freigegebene KEEP-Konzepte in den jeweiligen Standardumfang; EXCLUDE nicht ausliefern, UNCLEAR nicht automatisch aufnehmen. Ein KEEP in irgendeiner Geschäftsart bleibt im gemeinsamen Katalog; kein Löschen persönlicher Einträge. Familienfilter vor Einzel-Ausnahmen; spezifischere freigegebene Regel gewinnt, Konflikt ohne eindeutige Regel blockiert Generierung/Freigabe. Synonyme nur zusammenführen, wenn dieselbe kaufbare Produktform und Einheitensemantik erhalten bleiben.
-#### Prüfverfahren und Abnahme
-- [ ] Maschinenlesbarer Diff mit Quellreferenz, alter/neuer Entscheidung, Regel-ID; 100% der freigegebenen Auditentscheidungen umgesetzt, null unbegründete Abweichungen.
-- [ ] Null EXCLUDE-only-Konzepte und null ungeklärte UNCLEAR im neuen Standardkatalog; alle KEEP-Konzepte erhalten oder dokumentiert äquivalent zusammengeführt.
-- [ ] Zwei Generierungen aus identischen Inputs bytegleich; keine neuen normalisierten Namenskollisionen, keine Änderung gepinnter Quelldaten.
-- [ ] Regression: Spezialteil frei eingeben, speichern, erneut aus Historie auswählen; bestehende Artikel/Einheiten/Notizen/manuelle Kategorien und geteilte Listen unverändert.
-- [ ] Größen-/Anzahl-Diff berichten, keine Zielgröße; Compiler-/Testnachweis und Maintainer-Freigabe.
-
-### [#38 — Shopping-first 3/5: Einkaufsbereiche statt Produkttaxonomie](https://github.com/DickHorner/KEKS/issues/38)
-
-Teil von #35, nach #37. Der aktuelle Qualitätsvertrag in #35/#38 ersetzt
-die früheren Vorschläge für externe Regalbelege, Prozentgates und
-menschliche Einzelklassifikationsprüfung.
-
-Fachliche, vollständige Zuordnung zu typischen stationären
-Einkaufsbereichen je Profil; Produktform/Lagerzustand vor Taxonomie,
-explizite stabile Korrekturen vor generierten Defaults. Ein Bereich je
-Konzept/Profil; unqualifizierte Namen mit plausibler, dokumentierter
-Zuordnung oder Sonstiges. Zweisprachige IDs und Reihenfolge, Kernkontraste
-(Mehl/Backpulver, Eier/Frischmilch/H-Milch, trockene/frische/TK-Formen)
-technisch regressionsprüfen. Keine neue UI, DB oder Profilpersistenz.
-
-Die fachliche Regeldatei, Override-Datei, vollständige Projektion,
-Default-/Konfliktentscheidungen und Grenzen sind in
-[catalog/SHOPPING-AREAS.md](../catalog/SHOPPING-AREAS.md) dokumentiert.
-#33 übernimmt die spätere Profilwahl und Darstellung; gespeicherte
-manuelle Zuordnungen haben Vorrang. #40 prüft die integrierte
-Runtime-Semantik und Doppelanzeige. Die bisherigen Department-IDs
-und Korrekturfunktionen bleiben bis dahin unverändert.
-Stop nach dokumentiertem Ergebnis und Maintainer-Merge.
-
-### [#39 — Shopping-first 4/5: Alltagslücken im Katalog schließen](https://github.com/DickHorner/KEKS/issues/39)
-
-Teil von #35, nach #38. Die aktuellen Issues #35/#39 ersetzen die früheren
-Vorschläge zu Pflichtlistenanzahlen, Prozentgates und menschlicher
-Einzelklassifikationsprüfung.
-
-Plausible Alltagslisten gegen den vorhandenen Katalog abgleichen. Nur
-tatsächliche kaufbare Lücken ergänzen; Aliase und explizite
-Relevanzkorrekturen vorhandener Konzepte vor neuen IDs bevorzugen.
-Gepinnte Quellfamilien, DE/EN, passende Einheiten, stabile Identitäten,
-Bereichszuordnung und keine neuen Namenskollisionen. Der eingefrorene
-Audit bleibt historisch; neue authored Refinements und Aliase werden vor
-den expliziten Relevanzkorrekturen kompiliert. Freie Eingabe bleibt erhalten.
-
-Vollständige Ergänzungen, Defaults und bewusst verbleibende Unklarheiten
-in [catalog/SHOPPING-GAPS.md](../catalog/SHOPPING-GAPS.md).
-Stop nach reproduzierbarem Build, grüner CI und Maintainer-Merge.
-
-### [#40 — Shopping-first 5/5: Einkaufslistenvalidierung und Integration](https://github.com/DickHorner/KEKS/issues/40)
-
-Teil von #35. Vorgänger: #39.
-
-#### Aktuelle Abnahme (Issues #35/#40, Maintainer-Entscheidung)
-Die Issues #35 und #40 ersetzen die unten historisch dokumentierten
-semantischen Gates. #39 wurde als PR #49 mit erfolgreicher CI in main
-gemergt. #33 wird für den funktionalen Integrationsslice mitgeführt:
-Listentitel und Profil bleiben unabhängig; vorhandene Listen behalten
-mit Allgemein die bisherige Darstellung, drei explizite Ladenprofile
-nutzen die kompilierten Bereiche. Profilrelevanz priorisiert Vorschläge,
-filtert aber keine Listeneinträge und lässt profilfremde Katalogtreffer
-als Fallback zu. Explizite lokale EXCLUDE-Entscheidungen für das gewählte
-Profil bleiben wirksam. Manuelle Warengruppen und Historie haben
-Vorrang. Das Profil ist gerätelokal, auch bei geteilten Listen.
-
-Funktionale Regression in DE/EN, gemischte Warenkörbe, unbekannte und
-mehrdeutige Namen, Korrekturen, freie Eingabe, Historie, Mengen/Einheiten,
-Planer und Einkaufsmodus, Migration/Neustart sowie Shared-List-Grenzen.
-Keine semantischen Prozentgates, Holdout-Pflicht oder menschliche
-Klassifikationsprüfung. Kein Anspruch auf reale Filialpläne. Reproduzierbare
-Katalogdaten, grüne CI, dokumentierte Einschränkungen und menschlicher
-Merge bleiben erforderlich.
-
-#### Historischer Abnahmeentwurf vom 12.12.2026 (nicht mehr verbindlich)
-Blockiert bis Schritte 1–4 freigegeben. Unabhängige vollständige Einkaufslisten vor Auswertung einfrieren; Abdeckung, irrelevante Vorschläge, räumliche Gruppierung und vermeidbare Bereichsrückkehr getrennt messen. Abnahmekriterien vor Test festlegen, keine nachträgliche Schönung alter Benchmarks. Planer/Einkaufsmodus, freie Eingabe, Historie, manuelle Kategorien, Migration, geteilte Listen, DE/EN und Offline prüfen. Reproduzierbarer Katalog, CI grün, menschliche UX-Freigabe; PR statt direktem Merge. Sortimentsprofile #33 separat koordinieren.
-
-Stop nach dokumentiertem Ergebnis; nächster Slice erst nach Freigabe.
-
-#### Unabhängiges Abnahmeverfahren
-Vor Test: Maintainer bestätigt Schwellen, Testlisten, erwartete generische Konzepte, Einkaufsbereiche und Paarbeziehungen anhand unabhängiger stationärer Belege. Mindestens 10 vollständige neue Listen je Geschäftsart mit mindestens 10 unterschiedlichen Artikeln je Liste, DE/EN äquivalente Eingaben getrennt auswerten; zusätzlich mindestens 30 Spezialteil-/unbekannte Eingaben und 30 Lagerform-/Mehrdeutigkeitsfälle insgesamt. Holdout nicht aus Runtime-Katalog oder #39 ableiten; versioniert einfrieren, Reviewer unabhängig von Mapping. Keine Testdaten als Aliasquelle. Bei Fehlschlag nach Korrektur neuer unabhängiger Holdout; alten Ergebnisstand erhalten.
-#### Messgrößen und Gates
-- [ ] Erkennung: korrekt erkanntes generisches Konzept / relevante Eingaben >=95% je Geschäftsart und Sprache; unbekannte Eingaben nicht als falsches bekanntes Konzept erzwingen.
-- [ ] Vorschlagsrelevanz: relevante generische Treffer / angezeigte Standardkatalogtreffer in vorab definierten typischen Suchanfragen >=95% je Geschäftsart; Suchpräfixe und Anzahl betrachteter Treffer vorab festlegen (bis zu 5); persönliche Historie separat. Null bekannte ausgeschlossene Spezialteile als Standardvorschlag.
-- [ ] Einkaufszuordnung: korrekter belegter Bereich / eindeutig bewertbare erkannte relevante Eingaben >=95% je Geschäftsart; zusätzlich End-to-End korrekte Erkennung UND Bereich / alle eindeutig bewertbaren relevanten Eingaben >=90%. Unklare Fälle separat zählen, nicht still aus Nenner entfernen; erwartete zulässige Alternativen vorab festlegen.
-- [ ] Räumliche Zusammengehörigkeit: korrekt gemeinsam bzw. getrennt dargestellte belegte Paare / alle bewertbaren Paare >=95% je Geschäftsart, 100% Kernkontraste #38. Je Liste physische Bereichsblöcke zählen: vermeidbare Rückkehr = Summe über belegte Bereiche max(0, Anzahl getrennter Blöcke minus 1). Neuer Stand insgesamt besser als Baseline, sofern Baseline Rückkehrfehler hat, sonst gleich null; keine Verschlechterung einzelner Listen ohne begründete Freigabe. Keine Behauptung über reale Gehstrecke ohne Filialdaten.
-- [ ] Keine doppelten oder verlorenen Listeneinträge, freie Eingabe/History/Einheiten/manuelle Zuordnung/Offline/Sync und Migration regressionsgeprüft; CI grün, tatsächlicher Android-Einkaufsablauf menschlich geprüft.
-- [ ] Rohdaten, Nenner, Fehler, Baselinevergleich und Einschränkungen veröffentlichen; keine Hochrechnung auf Gesamtpopulation. Alte Benchmarks unverändert, absichtliche Semantikänderungen separat dokumentiert. Maintainer entscheidet Freigabe; kein automatischer Merge.
-
-### Metric definitions and denominators
-
-For each store type and, where specified in #40, each language, let \(N\) be
-the number of relevant test inputs, \(C\) the correctly recognized concepts,
-\(E\) the number of relevant inputs with independently assessable placement,
-\(A\) the correctly recognized inputs among those \(E\), and \(G\) the inputs
-with both correct recognition and acceptable placement among those \(E\).
-Let \(S\) be the number of displayed standard-catalog suggestions in the
-predefined queries, \(S_r\) the relevant suggestions, \(P\) the assessable
-pair relations, and \(P_c\) the correct relations.
-
-$
-q_{\mathrm{recognition}}=\frac{C}{N},\qquad
-q_{\mathrm{suggestion}}=\frac{S_r}{S}
-$
-
-$
-q_{\mathrm{placement}}=\frac{G}{A},\qquad
-q_{\mathrm{end-to-end}}=\frac{G}{E},\qquad
-q_{\mathrm{pair}}=\frac{P_c}{P}
-$
-
-The proposed gates are respectively 95%, 95%, 95%, 90% and 95%.
-For audit agreement use independently matching decisions divided by all
-reviewed decisions, with a proposed 95% gate per store type. For audit
-coverage use audited baseline concepts divided by all baseline concepts
-(100%); for implementation fidelity use correctly implemented approved
-decisions divided by all approved decisions (100%). Report integer
-numerators and denominators; zero denominators are not a pass. Report
-ambiguous/unassessable cases and empty suggestion results separately;
-do not silently discard misses. Compare the same frozen inputs at baseline
-and candidate.
-
-For each list, label the displayed item sequence with independently
-established physical shopping zones (not the application's predicted
-group labels). Let \(Z\) be the set of assessable zones and \(B_z\) the
-number of maximal contiguous runs of zone \(z\) in that sequence.
-
-$
-R=\sum_{z\in Z}\max(0,B_z-1)
-$
-
-For example, baking → pasta → baking → chilled gives \(R=1\);
-baking → baking → pasta → chilled gives \(R=0\). Evaluate each list
-separately and sum across lists. Unknown placement must be reported;
-do not claim a complete route score for an unassessable list. This is a
-proxy for avoidable zone revisits, not distance, elapsed time or a
-universal store route. The #40 baseline comparison gate applies.
-
-All thresholds and sample sizes are proposed engineering gates, not
-empirical population estimates. Maintainer approval is required before
-audit or benchmark execution. Historical frozen fixtures remain unchanged.
+The signed user-facing [alpha.138](https://github.com/DickHorner/KEKS/releases/tag/v0.1.0-alpha.138) is published from that merge. [Release CI](https://github.com/DickHorner/KEKS/actions/runs/49304979316) successfully rebuilt, tested, signed, verified and published the ARM64 APK. It introduces per-list assortment profiles, more relevant bilingual catalog suggestions, finer shopping areas, everyday catalog additions and local relevance corrections. Existing lists retain their previous default display. There is no new production sharing feature in this alpha.
 
 ## Goal
 
-An item can be entered by name alone, immediately appears in a plausible
-department, and has a useful suggested unit. Shopping remains offline and
-registration-free. The same list can be arranged for different stores.
-The user can correct any suggestion and shop without configuration.
-The bundled catalog must be broadly populated before the first release.
+An item can be entered by name alone, reviewed in the details editor
+and saved into a plausible shopping area with a useful suggested unit.
+Local shopping remains offline and registration-free. The same list can
+be arranged for different generic assortment profiles. The user can
+correct suggestions and shop without an initial setup wizard.
 K.E.K.S. is a general shopping list, not a food or recipe app. Food, household,
 personal care, baby, pet, office/school supplies, basic DIY/garden supplies
 and everyday non-food purchases are first-class catalog coverage. A grocery,
@@ -241,8 +46,8 @@ drugstore, hardware-store or mixed list uses the same item-entry workflow.
 Store profiles can select relevant departments without requiring a second
 catalog or blocking items from other departments.
 The user never has to create a catalog record, select a category or choose
-an initial unit in order to add an item. No catalog administration UI or
-initial setup wizard is part of the ordinary shopping flow.
+an initial unit in order to add an item. The optional catalog-correction UI is separate from the ordinary
+shopping flow.
 
 ## Evidence and reuse
 
@@ -411,17 +216,18 @@ Use reusable purchase-unit profiles per product family with specific overrides,
 not a hand-written conditional per article. The profiles are authored
 and validated by the project, never by the end user.
 
-## Proposed data and UX
+## Data and UX design
 
 Maintain one comprehensive, compact bundled catalog of generic grocery
 concepts with stable IDs, localized names/aliases, default department ID
 and ordered unit hints. Aim for thousands of relevant concepts and
 aliases covering everyday food, household, personal care, baby, pet and
 non-food purchases rather than thousands of brand SKUs. The exact count
-is secondary to independently measured useful coverage. Use one canonical
+is secondary to shopping usefulness; no empirical coverage is claimed. Use one canonical
 record per concept and reusable department/unit-profile IDs; keep the
 read-only catalog separate from the user's mutable SQLite shopping lists.
-Group related products by department, not by nutritional classification.
+Group products by plausible profile-specific shopping area, not by
+nutritional classification; preserve existing department overrides.
 Do not enumerate brands or package SKUs. Author German and English labels;
 allow independent aliases (e.g. Paprika/bell pepper, Paprikapulver/paprika
 powder, Quark, Topfen). Preserve the literal user-entered name and existing
@@ -432,14 +238,13 @@ Lookup: exact normalized name/alias first (trim, case normalization,
 whitespace normalization); known specific variants before generic matching.
 Avoid arbitrary substring matching. Support tested common inflections,
 spelling variants and exact aliases without forcing autocomplete selection.
-Unrecognized or ambiguous entries are immediately added as plain text in
-Other, with no fabricated unit and no mandatory catalog creation or
-correction dialogue. Correcting a unit or department, if desired, uses
-the ordinary item edit and remembers the preference automatically. A correction takes priority over the
-catalog; save explicit category overrides and last user-chosen unit locally,
-scoped to the actual product/name and list where appropriate. Current history
-already preserves quantity and unit (PR #11); reuse it rather than add a
-second copy of the user's unit. Keep free-text units.
+Unrecognized or unresolved ambiguous entries can be saved as plain text
+in Other through the normal details editor; no mandatory catalog creation
+or fabricated quantity. The editor offers the piece fallback unit.
+Corrections use ordinary item editing, with existing manual departments
+taking precedence over catalog inference. History preserves previous
+details, including amount and unit; keep free-text units. Profile-specific
+manual area choice and concept disambiguation remain follow-up #51.
 
 A unit suggestion is not a guessed quantity. The revised planner opens
 the details editor before saving a name, catalog choice or history entry.
@@ -552,27 +357,21 @@ valid. The draft is saved as one local transaction or one Firestore
 document merge, not a name-only write followed by a details write.
 Reactivation sends only changed detail fields for a known shared item.
 
-## Store order: start simple, then learn
+## Store order: current defaults and future options
 
-Keep product category independent of store layout and of shopping-list
-identity. A store profile is a named ordered sequence of department IDs,
-not a duplicate shopping list. Start with one configurable generic profile,
-for example produce → bakery → dry grains → baking → breakfast → preserved
-→ seasoning → coffee/tea → snacks → household → hygiene → baby → pet
-→ meat/fish → deli → dairy → frozen → drinks → non-food → other.
-This is a convenience default, not an asserted store layout. Put unknowns
-at the end without hiding them. Keep checkout separate from product
-departments. Provide reorder by drag; preserve the relative order of
-products within a group initially. Hide empty groups and keep purchased
-items out of the remaining route. Do not reorder mid-trip.
+The implemented generic profiles use the compiled area orders, with
+General retaining the legacy department sequence. Empty groups and
+completed trip items are excluded from the remaining route. Unknown
+items remain visible. A profile is independent of list identity and can
+be changed before a trip; no arbitrary store-layout editing or learning
+is implemented. These are plausible defaults, not asserted store layouts.
 
-A user can select a different profile for the same shopping list when
-changing stores. Later allow copying/editing a profile by branch name;
-a chain template is a starting point, not verified coordinates. No GPS,
-indoor map, retailer API, paid service or traveling-salesman solver needed.
-Do not claim an optimal physical path from category order alone.
+Custom per-store order, drag-to-reorder and branch templates are future
+proposals, not part of #33 or #35. No GPS, indoor map, retailer API, paid
+service or traveling-salesman solver is required. Do not claim an
+optimal physical path from category order alone.
 
-### Learning from actual shopping
+### Learning from actual shopping (future proposal, not authorized for implementation)
 
 KitchenOwl proves the feasibility of learning precedence from purchase
 sequences. For K.E.K.S., use category-level observations initially, not a
@@ -630,15 +429,21 @@ and general item model across all lists.
 
 ## Implementation status and remaining work
 
-Completed on main (12 December 2026):
+Completed on main (14 December 2026):
 - [PR #11](https://github.com/DickHorner/KEKS/pull/11): quantity/unit editing and migration.
 - [PR #18](https://github.com/DickHorner/KEKS/pull/18), [milestone #17](https://github.com/DickHorner/KEKS/issues/17): offline bilingual catalog, history-first suggestions, unit hints, automatic merchandise grouping and persistent corrections. Historical benchmark and CI evidence remain in the milestone; independent semantic review is still outstanding.
 - [PR #24](https://github.com/DickHorner/KEKS/pull/24): local shopping sessions, outcomes and undo.
 
-Active catalog work is now #35–#40, in the order and with the gates specified above. The previous catalog's benchmark success does not establish shopping relevance or physical placement quality. Retain the frozen fixtures and report intentional semantic changes separately. Continue measuring catalog bytes and ARM64 APK delta; the original provisional catalog budget was 1 MiB UTF-8. Preserve manual corrections, free entry, explicit amounts and history.
+- [PR #43](https://github.com/DickHorner/KEKS/pull/43), [PRs #46–#50](https://github.com/DickHorner/KEKS/pull/50): Shopping-first (#35–#40) and per-list assortment profiles (#33), as documented above.
 
-Remaining proposals, not implemented:
-- Store/assortment profiles (#33), coordinated with Shopping-first; configurable ordering and profile persistence require their own acceptance tests.
+The previous catalog's benchmark success does not establish shopping
+relevance or physical placement quality. Retain frozen fixtures and
+document intentional semantic changes separately. Continue measuring
+catalog bytes and ARM64 APK delta; the original provisional catalog
+budget was 1 MiB UTF-8.
+
+Remaining work and proposals:
+- [#51](https://github.com/DickHorner/KEKS/issues/51): profile-appropriate manual area assignment and ambiguous concept selection. Not a blocker for the approved #33/#35 scope.
 - Learning from local store-specific sessions only after real-use feedback and explicit authorization; test noise, undo, remote updates, stable ordering, reset and bounded memory. No mid-trip reordering.
 - Shared-list production acceptance remains a separate milestone (#21).
 

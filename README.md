@@ -27,7 +27,9 @@ K.E.K.S. is an independent, open-source project inspired by Agrama, a discontinu
 | Feature | What it means in everyday use |
 | --- | --- |
 | Multiple lists | Keep separate lists for groceries, the hardware store or anything else. |
-| Quick entry | Add items with minimal interaction and suggestions from previous purchases. |
+| Quick entry | Add items with minimal interaction and bilingual offline catalog and history suggestions. |
+| Assortment profiles | Organize each list for supermarket, drugstore, hardware store or the familiar general view. |
+| Shopping mode | Work through the list by shopping area and record purchase outcomes. |
 | Quantities and units | Specify how much you need. |
 | Check off items | Mark items as purchased, restore them or clear completed items. |
 | Share by link | Debug/emulator implementation; production acceptance pending. |
@@ -58,8 +60,9 @@ K.E.K.S. is being developed in small, testable steps.
 - [x] Implement local shopping sessions and outcomes ([#23](https://github.com/DickHorner/KEKS/issues/23)).
 - [x] Integrate shared-list invitation and editing foundations in the debug/emulator entry point ([PR #30](https://github.com/DickHorner/KEKS/pull/30)).
 - [ ] Complete production shared-list management, security and offline acceptance ([#21](https://github.com/DickHorner/KEKS/issues/21)).
-- [ ] Audit catalog relevance and physical shopping groups ([#35](https://github.com/DickHorner/KEKS/issues/35), [quality contract](docs/smart-shopping.md)).
-- [ ] Add assortment profiles ([#33](https://github.com/DickHorner/KEKS/issues/33)).
+- [x] Integrate the Shopping-first catalog and shopping areas ([#35](https://github.com/DickHorner/KEKS/issues/35), [quality contract and evidence](docs/smart-shopping.md)).
+- [x] Add per-list assortment profiles ([#33](https://github.com/DickHorner/KEKS/issues/33)).
+- [ ] Extend manual area selection and ambiguous concept handling ([#51](https://github.com/DickHorner/KEKS/issues/51)).
 
 CI builds debug and optimized ARM64 test APKs. User-facing alpha releases are published only by an explicit maintainer workflow run on main with release notes. See [the build instructions](docs/bootstrap.md) and [alpha release / Obtainium setup](docs/alpha-releases.md). No stable release is available yet.
 
