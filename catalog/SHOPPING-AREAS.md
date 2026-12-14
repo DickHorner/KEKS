@@ -134,7 +134,9 @@ Planer und Einkaufsmodus verwenden dieselbe Zuordnungslogik. Das Profil
 ist eine gerätelokale Listenpräferenz, keine neue Firestore-Eigenschaft.
 Die Runtime-Integration ist in PR #50 gemergt und technisch abgenommen
 (siehe [#40](https://github.com/DickHorner/KEKS/issues/40)).
-Der Artikeldialog verwendet weiterhin die alten Warengruppen; die
-profilgerechte manuelle Bereichszuordnung und getrennte Konzeptauflösung
-sind ausdrücklich Folgeissue [#51](https://github.com/DickHorner/KEKS/issues/51).
-Die fachlichen Regeln und generierten Daten bleiben unverändert.
+Folgeissue [#51](https://github.com/DickHorner/KEKS/issues/51) ergänzt
+profilgerechte manuelle Bereichswahl und getrennte Konzeptauflösung als
+gerätelokale Metadaten (SQLite v10). Alte gespeicherte Warengruppen
+bleiben erhalten; Automatisch kann sie für das gewählte Profil
+ausdrücklich übersteuern. Die fachlichen Regeln und generierten Daten
+bleiben unverändert. Siehe [Datenvertrag](../docs/agrama-reference.md).

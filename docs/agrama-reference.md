@@ -176,6 +176,36 @@ The SQLite reference/selection and archived item boundaries remain
 unchanged; shared items still come exclusively from the remote cache.
 Shared shopping trips remain outside this slice.
 
+Schema v10 introduces sparse device-local item placement metadata
+(`shopping_item_placements`), keyed by the existing list UUID and literal
+item name, with optional selected stable catalog concept ID and a map of
+area choices by assortment profile. This is a KEKS decision (#51), not an
+observed Agrama behavior. The list/item identity and legacy department
+column are unchanged. A valid local area choice wins in its own profile;
+otherwise the legacy department wins, unless the user explicitly selects
+Automatic for that profile. Inference uses the chosen concept independently
+of area choice, or the unique literal alias; unresolved names are Other.
+Absent or stale area IDs fall back without hiding an item. A missing selected
+concept is not silently replaced by a different concept. The dialog offers
+the old saved department and Automatic separately; selecting Automatic does
+not reinterpret old values in other profiles. Unit hints follow the chosen
+concept; saved units and quantities are not recalculated.
+
+Private detail/reactivation saves and their placement changes share one
+SQLite transaction. Empty placement rows are removed. Cleanup and trips do
+not alter the placement; historical trip snapshots remain unchanged. The
+metadata is loaded once per selected list or trip, not per search or row.
+The table has a foreign key only to the list header: a shared list's
+local metadata does not require or create archived item rows. Owner choices
+are not exported to guests. A shared item edit saves the device-local
+preference before queuing any changed remote details; a placement-only
+edit sends no remote write. A rejected or delayed shared-item write can
+leave a local name preference but does not synthesize a shared row. Only
+the existing authorized Firestore snapshot controls shared item visibility,
+and Firestore payloads, security rules and identity mapping are unchanged.
+If the catalog is unavailable the legacy grouping remains usable; saved
+local preferences are retained for the next successful catalog load.
+
 ## Open questions
 
 Verify the original state transitions, name normalization, quantity and

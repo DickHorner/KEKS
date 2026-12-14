@@ -13,6 +13,11 @@ typedef CatalogProduct = ({
 typedef CatalogSuggestion = ({String name, CatalogProduct product});
 typedef CatalogCorrections = Map<String, Map<String, String>>;
 
+// Local item metadata, independent of stored departments and the item name.
+typedef ItemPlacement = ({String? conceptId, Map<String, String> areas});
+typedef ItemPlacements = Map<String, ItemPlacement>;
+const ItemPlacement emptyItemPlacement = (conceptId: null, areas: {});
+
 typedef _ShoppingAreas = ({
   Map<String, List<String>> orders,
   Map<String, (String, String)> labels,
@@ -33,6 +38,7 @@ class ShoppingCatalog {
       validateCorrection(entry.key, entry.value);
     }
     for (final product in _products) {
+      _productsById[product.id] = product;
       final defaults = _defaultRelevance[product.id];
       final suggested = defaults == null || effectiveRelevance(product.id).contains('KEEP');
       if (suggested) _suggestedIds.add(product.id);
@@ -71,6 +77,7 @@ class ShoppingCatalog {
   static const asset = 'catalog/relevance-candidates.json';
   static const relevanceProfiles = ['supermarket', 'drugstore', 'hardware'];
   static const defaultProfile = 'general';
+  static const automaticArea = 'automatic';
   static const assortmentProfiles = [defaultProfile, ...relevanceProfiles];
   static const _numberAsset = 'catalog/german-number-forms.json';
   static const _areaAsset = 'catalog/shopping-areas.json';
@@ -95,6 +102,7 @@ class ShoppingCatalog {
   final String? _numberSource;
   final _ShoppingAreas? _areas;
   final CatalogCorrections corrections;
+  final Map<String, CatalogProduct> _productsById = {};
   final Set<String> _suggestedIds = {};
   final Map<String, List<CatalogProduct>> _aliases = {};
   late final List<String> _sortedAliases;
@@ -307,11 +315,23 @@ class ShoppingCatalog {
     return matches != null && matches.length == 1 ? matches.single : null;
   }
 
-  /// An explicit legacy department always takes precedence. Unknown names
-  /// stay in Other; changing profile never modifies the stored item.
-  String groupFor(String name, String? department, String profile) {
-    if (department != null) return department;
-    final product = lookup(name);
+  List<CatalogProduct> matchingProducts(String name) =>
+      List.unmodifiable(_aliases[normalizeName(name)] ?? const <CatalogProduct>[]);
+
+  CatalogProduct? resolveProduct(String name, {String? conceptId}) =>
+      conceptId == null ? lookup(name) : _productsById[conceptId];
+
+  List<String> areaChoices(String profile) => _areas?.orders[profile] ?? departments;
+
+  /// A valid local area wins in its own profile. Automatic explicitly
+  /// bypasses the legacy department; stale area IDs never hide items.
+  String groupFor(String name, String? department, String profile, {
+    ItemPlacement? placement,
+  }) {
+    final area = placement?.areas[profile];
+    if (area != null && areaChoices(profile).contains(area)) return area;
+    if (area != automaticArea && department != null) return department;
+    final product = resolveProduct(name, conceptId: placement?.conceptId);
     if (product == null) return 'other';
     final index = relevanceProfiles.indexOf(profile);
     if (index >= 0) {
@@ -340,7 +360,8 @@ class ShoppingCatalog {
   }
 
   /// Unit alternatives for an explicit department; no guesses for unresolved names.
-  List<String> unitHints(String name, String? department) {
+  List<String> unitHints(String name, String? department, {String? conceptId}) {
+    if (conceptId != null) return _productsById[conceptId]?.units ?? [];
     if (department == null) return lookup(name)?.units ?? [];
     final matches = _aliases[normalizeName(name)] ?? [];
     return [
@@ -351,8 +372,8 @@ class ShoppingCatalog {
     ];
   }
 
-  /// Exact shared aliases retain their literal name with one choice per
-  /// department. Longer prefixes offer localized, uniquely resolving names.
+  /// Exact shared aliases retain their literal name with explicit concept
+  /// choices. Longer prefixes offer localized, uniquely resolving names.
   List<CatalogSuggestion> suggest(
     String input,
     String languageCode, {
@@ -363,7 +384,6 @@ class ShoppingCatalog {
     final query = normalizeName(input);
     if (query.isEmpty || limit <= 0) return [];
     final seen = <String>{};
-    final displayed = <(String, String)>{};
     final result = <CatalogSuggestion>[];
     final profileIndex = relevanceProfiles.indexOf(profile);
     for (final preferred in profileIndex < 0 ? [false] : [true, false]) {
@@ -387,7 +407,6 @@ class ShoppingCatalog {
           final normalized = normalizeName(name);
           if (name.isEmpty || excludedNames.contains(normalized)) continue;
           seen.add(product.id);
-          if (!displayed.add((normalized, product.department))) continue;
           result.add((name: name, product: product));
           if (result.length == limit) return result;
         }

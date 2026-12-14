@@ -125,6 +125,47 @@ void main() {
     }
   });
 
+  test('Separates explicit concept, local profile areas and legacy departments', () async {
+    final catalog = await ShoppingCatalog.load();
+    final combs = catalog.matchingProducts('Kamm');
+    final hair = combs.singleWhere((product) => product.department == 'hygiene');
+    final pet = combs.singleWhere((product) => product.department == 'pet');
+    final choice = (conceptId: hair.id, areas: const <String, String>{});
+    expect(catalog.lookup('Kamm'), isNull);
+    expect(catalog.resolveProduct('Kamm', conceptId: hair.id), hair);
+    expect(catalog.resolveProduct('Comb', conceptId: pet.id), pet);
+    expect(catalog.unitHints('Kamm', 'household', conceptId: hair.id), hair.units);
+    expect(catalog.groupFor('Kamm', null, 'general', placement: choice), 'hygiene');
+    expect(catalog.groupFor('Kamm', null, 'drugstore', placement: choice), 'hair_care');
+    expect(catalog.groupFor('Kamm', null, 'supermarket', placement: choice), 'personal_care');
+    expect(catalog.groupFor('Kamm', null, 'hardware', placement: choice), 'other');
+    expect(catalog.groupFor('Kamm', 'household', 'drugstore', placement: choice), 'household');
+    final manual = (conceptId: hair.id, areas: const {'drugstore': 'oral_care'});
+    expect(catalog.groupFor('Kamm', 'household', 'drugstore', placement: manual), 'oral_care');
+    expect(catalog.groupFor('Kamm', 'household', 'hardware', placement: manual), 'household');
+    final automatic = (conceptId: hair.id, areas: const {'drugstore': ShoppingCatalog.automaticArea});
+    expect(catalog.groupFor('Kamm', 'household', 'drugstore', placement: automatic), 'hair_care');
+    expect(catalog.groupFor('Kamm', 'household', 'general', placement: automatic), 'household');
+    expect(catalog.groupFor('Unknown', null, 'hardware',
+      placement: (conceptId: null, areas: const {'hardware': 'tools'})), 'tools');
+    expect(catalog.groupFor('Kamm', 'household', 'drugstore',
+      placement: (conceptId: hair.id, areas: const {'drugstore': 'removed_area'})), 'household');
+    expect(catalog.groupFor('Milk', null, 'supermarket',
+      placement: (conceptId: 'removed:id', areas: const {})), 'other');
+    expect(catalog.groupFor('Renamed alias', null, 'drugstore', placement: choice), 'hair_care');
+    for (final profile in ShoppingCatalog.assortmentProfiles) {
+      expect(catalog.groupOrder(profile), containsAll(catalog.areaChoices(profile)));
+      for (final area in catalog.areaChoices(profile)) {
+        expect(catalog.groupFor('Unknown', null, profile,
+          placement: (conceptId: null, areas: {profile: area})), area);
+        if (profile != 'general') {
+          expect(catalog.areaLabel(area, profile, 'de'), isNotEmpty);
+          expect(catalog.areaLabel(area, profile, 'en'), isNotEmpty);
+        }
+      }
+    }
+  });
+
   test('Prefers profile relevance without removing cross-profile items or overrides', () async {
     final catalog = await ShoppingCatalog.load();
     final choices = catalog.suggest('Kamm', 'de', profile: 'hardware', limit: 50);

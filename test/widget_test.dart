@@ -16,6 +16,7 @@ class TestStore implements ShoppingListStore {
   bool failWrites = false;
   String? failLoadFor;
   final CatalogCorrections corrections = {};
+  final placementsByList = <String, ItemPlacements>{};
 
   @override
   Future<CatalogCorrections> loadCatalogCorrections() async => {
@@ -29,6 +30,21 @@ class TestStore implements ShoppingListStore {
       corrections.remove(productId);
     } else {
       corrections[productId] = Map.of(decisions);
+    }
+  }
+
+  @override
+  Future<ItemPlacements> loadItemPlacements(String listId) async =>
+      Map.of(placementsByList[listId] ?? {});
+
+  @override
+  Future<void> setSharedItemPlacement(String listId, String name, ItemPlacement placement) async {
+    if (failWrites) throw StateError('Write failed');
+    final placements = placementsByList.putIfAbsent(listId, () => {});
+    if (placement.conceptId == null && placement.areas.isEmpty) {
+      placements.remove(name);
+    } else {
+      placements[name] = placement;
     }
   }
 
@@ -141,7 +157,9 @@ class TestStore implements ShoppingListStore {
 
   @override
   Future<ShoppingItem> addItem(
-    String listId, String name, {String? department, ShoppingItemDetails? details}
+    String listId, String name, {
+    String? department, ShoppingItemDetails? details, ItemPlacement? placement,
+  }
   ) async {
     if (failWrites) throw StateError('Write failed');
     final items = itemsByList[listId]!;
@@ -159,6 +177,9 @@ class TestStore implements ShoppingListStore {
       items.add(item);
     } else {
       items[index] = item;
+    }
+    if (placement != null) {
+      await setSharedItemPlacement(listId, name, placement);
     }
     return item;
   }
@@ -186,6 +207,7 @@ class TestStore implements ShoppingListStore {
     String unit, {
     String? department,
     String? note,
+    ItemPlacement? placement,
   }) async {
     if (failWrites) throw StateError('Write failed');
     final items = itemsByList[listId]!;
@@ -194,6 +216,9 @@ class TestStore implements ShoppingListStore {
       name: name, status: items[index].status, quantity: quantity, unit: unit.trim(), department: department ?? items[index].department,
       note: note?.trim() ?? items[index].note,
     );
+    if (placement != null) {
+      await setSharedItemPlacement(listId, name, placement);
+    }
   }
 
   @override
@@ -380,7 +405,7 @@ void main() {
     await tester.ensureVisible(pack);
     await tester.tap(pack);
     await tester.pumpAndSettle();
-    final department = find.byType(DropdownButtonFormField<String>);
+    final department = find.byKey(const ValueKey('item-area'));
     await tester.ensureVisible(department);
     await tester.tap(department);
     await tester.pumpAndSettle();
@@ -390,10 +415,13 @@ void main() {
     await confirmItem(tester);
     expect(store.items.single, (
       name: 'Unknown custom article', status: ShoppingItemStatus.visible,
-      quantity: 3, unit: 'pack', department: 'hygiene', note: '',
+      quantity: 3, unit: 'pack', department: null, note: '',
     ));
     expect(itemRow('Unknown custom article'), findsOneWidget);
     expect(find.text('3 packs'), findsOneWidget);
+    expect((await store.loadItemPlacements('default'))['Unknown custom article']?.areas,
+      {'general': 'hygiene'});
+    expect(find.text('Personal care'), findsOneWidget);
   });
 
   testWidgets('Offers catalog units and fallback choices without inventing an amount', (tester) async {
@@ -562,7 +590,7 @@ void main() {
     expect(store.items.single.name, 'Nachfülltinte');
   });
 
-  testWidgets('Chooses and corrects a department without changing a literal name', (tester) async {
+  testWidgets('Chooses a concept and corrects its area without changing a literal name', (tester) async {
     binding.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
@@ -572,13 +600,15 @@ void main() {
     await tester.tap(find.widgetWithText(ListTile, 'Haushalt'));
     await confirmItem(tester, label: 'Speichern');
     expect(store.items.single.name, 'Zange');
-    expect(store.items.single.department, 'household');
+    expect(store.items.single.department, isNull);
+    expect((await store.loadItemPlacements('default'))['Zange']?.conceptId,
+      'shopify:hg-11-8-76');
     expect(store.items.single.unit, 'Stück');
     expect(itemRow('Zange'), findsOneWidget);
     expect(find.text('Haushalt'), findsOneWidget);
     await tester.tap(find.byTooltip('Details für Zange ändern'));
     await tester.pumpAndSettle();
-    final department = find.byType(DropdownButtonFormField<String>);
+    final department = find.byKey(const ValueKey('item-area'));
     expect(department, findsOneWidget);
     await tester.ensureVisible(department);
     await tester.tap(department);
@@ -586,9 +616,11 @@ void main() {
     await tester.tap(find.text('Drogerie und Pflege').last);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('unit:piece')), findsOneWidget);
-    await tester.tap(find.text('Speichern'));
-    await tester.pumpAndSettle();
-    expect(store.items.single.department, 'hygiene');
+    await confirmItem(tester, label: 'Speichern');
+    expect(store.items.single.department, isNull);
+    final placement = (await store.loadItemPlacements('default'))['Zange']!;
+    expect(placement.conceptId, 'shopify:hg-11-8-76');
+    expect(placement.areas, {'general': 'hygiene'});
     expect(store.items.single.name, 'Zange');
     expect(store.items.single.quantity, isNull);
     expect(store.items.single.unit, 'Stück');
@@ -666,6 +698,119 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Haarpflege'), findsOneWidget);
     expect(store.items, original);
+  });
+
+  testWidgets('Selects profile areas, resets legacy overrides and retains concept through history', (tester) async {
+    binding.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await store.setListProfile('default', 'drugstore');
+    const bandage = (name: 'Pflaster', status: ShoppingItemStatus.visible,
+      quantity: 2, unit: 'Packung', department: 'household', note: 'Wasserfest');
+    store.items.add(bandage);
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+
+    Future<void> chooseArea(String label) async {
+      final area = find.byKey(const ValueKey('item-area'));
+      await tester.ensureVisible(area);
+      await tester.pumpAndSettle();
+      await tester.tap(area);
+      await tester.pumpAndSettle();
+      final option = find.text(label).last;
+      await tester.ensureVisible(option);
+      await tester.pumpAndSettle();
+      await tester.tap(option);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> switchProfile(String label) async {
+      await tester.tap(find.byKey(const ValueKey('list-actions')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sortimentsprofil'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('Haushalt'), findsOneWidget);
+    await tester.tap(find.byTooltip('Details für Pflaster ändern'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gespeichert: Haushalt'), findsOneWidget);
+    await chooseArea('Automatisch: Gesundheit und Erste Hilfe');
+    await confirmItem(tester, label: 'Speichern');
+    expect(store.items.single, bandage);
+    expect(find.text('Gesundheit und Erste Hilfe'), findsOneWidget);
+    expect((await store.loadItemPlacements('default'))['Pflaster']?.areas,
+      {'drugstore': ShoppingCatalog.automaticArea});
+
+    await tester.enterText(find.byType(TextField), 'Kamm');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('catalog:shopify:hb-3-10-12-2-1')));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byKey(const ValueKey('item-concept')),
+      matching: find.text('Haarkamm')), findsOneWidget);
+    expect(find.text('Automatisch: Haarpflege'), findsOneWidget);
+    await confirmItem(tester, label: 'Speichern');
+    expect(itemRow('Kamm'), findsOneWidget);
+    expect(find.text('Haarpflege'), findsOneWidget);
+    final comb = store.items.last;
+    expect(comb.name, 'Kamm');
+    expect(comb.department, isNull);
+    expect(comb.unit, 'Stück');
+
+    await tester.tap(find.byTooltip('Details für Kamm ändern'));
+    await tester.pumpAndSettle();
+    await chooseArea('Zahnpflege');
+    await confirmItem(tester, label: 'Speichern');
+    expect(find.text('Zahnpflege'), findsOneWidget);
+    expect(find.text('Haarpflege'), findsNothing);
+    final placement = (await store.loadItemPlacements('default'))['Kamm']!;
+    expect(placement.conceptId, 'shopify:hb-3-10-12-2-1');
+    expect(placement.areas, {'drugstore': 'oral_care'});
+    expect(store.items.last, comb);
+
+    await switchProfile('Baumarkt');
+    expect(find.text('Sonstiges'), findsOneWidget);
+    expect(find.text('Haushalt'), findsOneWidget);
+    await switchProfile('Supermarkt');
+    expect(find.text('Körperpflege und Hygiene'), findsOneWidget);
+    await switchProfile('Allgemein (Standard)');
+    expect(find.text('Drogerie und Pflege'), findsOneWidget);
+    await switchProfile('Drogeriemarkt');
+    expect(find.text('Zahnpflege'), findsOneWidget);
+
+    await tester.tap(checkboxFor('Kamm'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Erledigte Artikel entfernen'));
+    await tester.pumpAndSettle();
+    expect(store.items.last.status, ShoppingItemStatus.hidden);
+    await tester.enterText(find.byType(TextField), 'Kamm');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('history:Kamm')));
+    await confirmItem(tester, label: 'Speichern');
+    expect(store.items.last, comb);
+    expect((await store.loadItemPlacements('default'))['Kamm']?.areas,
+      {'drugstore': 'oral_care'});
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    expect(find.text('Zahnpflege'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('list-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jetzt einkaufen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Einkaufsliste'));
+    await tester.pumpAndSettle();
+    expect(find.text('Zahnpflege'), findsOneWidget);
+    expect(find.text('Gesundheit und Erste Hilfe'), findsOneWidget);
+    expect(find.byKey(const ValueKey('Kamm')), findsOneWidget);
+    expect(find.byKey(const ValueKey('Pflaster')), findsOneWidget);
+    expect(store.items, [bandage, comb]);
   });
 
   testWidgets('Groups pending rows by department, then Other, then completed', (tester) async {
@@ -803,6 +948,25 @@ void main() {
     expect(sharing.updates, isEmpty);
     expect(itemRow('Milk'), findsOneWidget);
     expect(find.text('Archived item'), findsNothing);
+
+    await tester.tap(find.byTooltip('Edit details for Milk'));
+    await tester.pumpAndSettle();
+    final area = find.byKey(const ValueKey('item-area'));
+    await tester.ensureVisible(area);
+    await tester.pumpAndSettle();
+    await tester.tap(area);
+    await tester.pumpAndSettle();
+    final food = find.text('Food and drinks').last;
+    await tester.ensureVisible(food);
+    await tester.pumpAndSettle();
+    await tester.tap(food);
+    await confirmItem(tester);
+    expect(find.text('Food and drinks'), findsOneWidget);
+    expect(sharing.updates, isEmpty);
+    expect(sharing.additions, isEmpty);
+    expect((await store.loadItemPlacements(shared.uuid))['Milk']?.areas,
+      {'drugstore': 'food'});
+    expect(await store.loadItemPlacements('default'), isEmpty);
 
     await tester.enterText(find.byType(TextField), 'Rice');
     await tester.pumpAndSettle();

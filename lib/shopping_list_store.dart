@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
@@ -43,9 +45,13 @@ abstract interface class ShoppingListStore {
   Future<List<ShoppingItem>> selectList(String listId);
   Future<ShoppingList> createList(String title, {String profile = ShoppingCatalog.defaultProfile});
   Future<void> setListProfile(String listId, String profile);
+  Future<ItemPlacements> loadItemPlacements(String listId);
+  Future<void> setSharedItemPlacement(String listId, String name, ItemPlacement placement);
   Future<List<ShoppingItem>> loadItems(String listId);
   Future<ShoppingItem> addItem(
-    String listId, String name, {String? department, ShoppingItemDetails? details}
+    String listId, String name, {
+    String? department, ShoppingItemDetails? details, ItemPlacement? placement,
+  }
   );
   Future<void> setStatus(String listId, String name, ShoppingItemStatus status);
   Future<void> setQuantity(
@@ -55,6 +61,7 @@ abstract interface class ShoppingListStore {
     String unit, {
     String? department,
     String? note,
+    ItemPlacement? placement,
   });
   Future<void> clearConfirmed(String listId);
   Future<ActiveTrip> startTrip(String listId);
@@ -74,7 +81,7 @@ class LocalShoppingListStore implements ShoppingListStore {
   late final Future<Database> _database = _factory.openDatabase(
     _path,
     options: OpenDatabaseOptions(
-      version: 9,
+      version: 10,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await db.execute('''
@@ -106,6 +113,7 @@ class LocalShoppingListStore implements ShoppingListStore {
         await _createTripTables(db);
         await _createSharedListTable(db);
         await _createCatalogCorrectionsTable(db);
+        await _createItemPlacementsTable(db);
         await db.insert('shopping_lists', {
           'uuid': Uuid().v4(),
           'title': 'Shopping list',
@@ -136,9 +144,67 @@ class LocalShoppingListStore implements ShoppingListStore {
             profile TEXT NOT NULL DEFAULT 'general'
               CHECK(profile IN ('general', 'supermarket', 'drugstore', 'hardware'))''');
         }
+        if (oldVersion < 10) await _createItemPlacementsTable(db);
       },
     ),
   );
+
+  static Future<void> _createItemPlacementsTable(Database db) => db.execute('''
+    CREATE TABLE shopping_item_placements (
+      list_uuid TEXT NOT NULL REFERENCES shopping_lists(uuid) ON DELETE CASCADE,
+      name TEXT NOT NULL CHECK(length(trim(name)) > 0),
+      concept_id TEXT CHECK(length(trim(concept_id)) > 0),
+      areas TEXT NOT NULL,
+      PRIMARY KEY (list_uuid, name)
+    )
+  ''');
+
+  @override
+  Future<ItemPlacements> loadItemPlacements(String listId) async {
+    final db = await _database;
+    final rows = await db.query('shopping_item_placements',
+      where: 'list_uuid = ?', whereArgs: [listId]);
+    return {
+      for (final row in rows)
+        row['name'] as String: (
+          conceptId: row['concept_id'] as String?,
+          areas: Map<String, String>.from(jsonDecode(row['areas'] as String) as Map),
+        ),
+    };
+  }
+
+  Future<void> _saveItemPlacement(Transaction txn, String listId, String name,
+      ItemPlacement placement) async {
+    final id = placement.conceptId;
+    if (name.isEmpty || name != name.trim() ||
+        (id != null && (id.isEmpty || id != id.trim())) ||
+        placement.areas.keys.any((key) => !ShoppingCatalog.assortmentProfiles.contains(key)) ||
+        placement.areas.values.any((area) => !RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(area))) {
+      throw ArgumentError('Invalid item placement');
+    }
+    if (id == null && placement.areas.isEmpty) {
+      await txn.delete('shopping_item_placements',
+        where: 'list_uuid = ? AND name = ?', whereArgs: [listId, name]);
+      return;
+    }
+    await txn.insert('shopping_item_placements', {
+      'list_uuid': listId,
+      'name': name,
+      'concept_id': id,
+      'areas': jsonEncode(placement.areas),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  @override
+  Future<void> setSharedItemPlacement(String listId, String name, ItemPlacement placement) async {
+    final db = await _database;
+    await db.transaction((txn) async {
+      final refs = await txn.query('shopping_shared_lists',
+        columns: ['list_uuid'], where: 'list_uuid = ?', whereArgs: [listId]);
+      if (refs.isEmpty) throw StateError('Shared list not found');
+      await _saveItemPlacement(txn, listId, name, placement);
+    });
+  }
 
   static Future<void> _createCatalogCorrectionsTable(Database db) => db.execute('''
     CREATE TABLE shopping_catalog_corrections (
@@ -431,7 +497,9 @@ class LocalShoppingListStore implements ShoppingListStore {
 
   @override
   Future<ShoppingItem> addItem(
-    String listId, String name, {String? department, ShoppingItemDetails? details}
+    String listId, String name, {
+    String? department, ShoppingItemDetails? details, ItemPlacement? placement,
+  }
   ) async {
     final quantity = details?.quantity;
     if (quantity != null && quantity <= 0) {
@@ -477,6 +545,9 @@ class LocalShoppingListStore implements ShoppingListStore {
           where: 'list_uuid = ? AND name = ?',
           whereArgs: [listId, name],
         );
+      }
+      if (placement != null) {
+        await _saveItemPlacement(txn, listId, name, placement);
       }
       final rows = await txn.query(
         'shopping_items',
@@ -528,6 +599,7 @@ class LocalShoppingListStore implements ShoppingListStore {
     String unit, {
     String? department,
     String? note,
+    ItemPlacement? placement,
   }) async {
     if (department != null && !ShoppingCatalog.departments.contains(department)) {
       throw ArgumentError.value(department, 'department', 'Unknown department');
@@ -552,6 +624,9 @@ class LocalShoppingListStore implements ShoppingListStore {
         whereArgs: [listId, name],
       );
       if (count != 1) throw StateError('Shopping item not found');
+      if (placement != null) {
+        await _saveItemPlacement(txn, listId, name, placement);
+      }
     });
   }
 
