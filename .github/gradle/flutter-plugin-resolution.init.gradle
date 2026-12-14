@@ -1,25 +1,45 @@
-// Flutter's included Gradle build uses the Plugin Portal by default. Resolve
-// its Kotlin artifacts from Maven Central before the Plugin Portal; keep
-// the alternate official Central endpoint for an unavailable marker.
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+// Scope CI repository policy to the pinned SDK's included build and KEKS.
+// Both canonical Maven Central hostnames share the same service; use the
+// Google-hosted Central mirror first for Flutter's Kotlin plugin artifacts.
 def flutterRoot = System.getenv('FLUTTER_ROOT')
+def workspace = System.getenv('GITHUB_WORKSPACE')
 if (flutterRoot) {
     def flutterGradle = new File(flutterRoot, 'packages/flutter_tools/gradle').canonicalFile
+    def android = workspace ? new File(workspace, 'android').canonicalFile : null
     gradle.settingsEvaluated { settings ->
         if (settings.settingsDir.canonicalFile == flutterGradle) {
             settings.pluginManagement.repositories {
+                maven {
+                    name = 'GoogleCentralForFlutterKotlin'
+                    url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+                    content {
+                        includeGroupByRegex('org[.]jetbrains[.]kotlin(x)?([.].*)?')
+                    }
+                }
                 mavenCentral {
                     content {
                         includeGroupByRegex('org[.]jetbrains[.]kotlin(x)?([.].*)?')
                     }
                 }
-                maven {
-                    name = 'SonatypeCentralForFlutterKotlin'
-                    url = uri('https://repo1.maven.org/maven2')
-                    content {
-                        includeGroupByRegex('org[.]jetbrains[.]kotlin(x)?([.].*)?')
+                gradlePluginPortal()
+            }
+        }
+        if (android != null && settings.settingsDir.canonicalFile == android) {
+            // Flutter adds its engine repository to every project, including
+            // plugin subprojects. Public Central/Google repositories must
+            // not be queried for io.flutter before Gradle reaches that repo.
+            gradle.beforeProject { project ->
+                project.repositories.withType(MavenArtifactRepository).configureEach { repository ->
+                    def path = repository.url?.path
+                    if (!(path?.endsWith('/download.flutter.io') ||
+                          path?.endsWith('/download.flutter.io/'))) {
+                        repository.content {
+                            excludeGroup('io.flutter')
+                        }
                     }
                 }
-                gradlePluginPortal()
             }
         }
     }
