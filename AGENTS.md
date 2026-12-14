@@ -36,6 +36,11 @@ tester.binding.handlePopRoute(), pumpAndSettle(), and assert the
 destination screen and preserved state. When testing an on-screen back
 control, tap its actual localized tooltip, then assert the destination.
 The Flutter CI rejects pageBack calls in widget and integration tests.
+For long dropdowns, open the actual button, scope the finder to the
+popup list, scroll until the item is built and hit-testable, then tap.
+Do not assume off-screen menu items are mounted or widen the test
+viewport just to bypass scrolling. Use expectSync for assertions inside
+asynchronous fake stream callbacks, not guarded top-level expect calls.
 For changes to input or transient feedback,
 cover keyboard insets, failed writes and retry while feedback is visible.
 Run the existing analyze and test commands before marking a PR ready;

@@ -265,7 +265,7 @@ class TestSharedLists extends SharedListAccess {
 
   @override
   Stream<SharedListSnapshot> watch(SharedListReference ref) async* {
-    expect(ref, reference);
+    expectSync(ref, reference);
     yield snapshot;
     yield* _events.stream;
   }
@@ -321,6 +321,28 @@ Future<void> confirmItem(WidgetTester tester, {String label = 'Save'}) async {
   await tester.pumpAndSettle();
   expect(find.byType(AlertDialog), findsOneWidget);
   await tester.tap(find.widgetWithText(TextButton, label));
+  await tester.pumpAndSettle();
+}
+
+Future<void> chooseItemArea(WidgetTester tester, String label) async {
+  final button = find.descendant(
+    of: find.byKey(const ValueKey('item-area')),
+    matching: find.byType(DropdownButton<String>),
+  );
+  await tester.ensureVisible(button);
+  await tester.pumpAndSettle();
+  expect(button.hitTestable(), findsOneWidget);
+  await tester.tap(button);
+  await tester.pumpAndSettle();
+  // material_ui renders long dropdowns in a lazily laid out ListView.
+  final menu = find.byType(ListView);
+  expect(menu, findsOneWidget);
+  final option = find.descendant(of: menu, matching: find.text(label));
+  final scrollable = find.descendant(of: menu, matching: find.byType(Scrollable));
+  await tester.scrollUntilVisible(option, 160, scrollable: scrollable);
+  await tester.pumpAndSettle();
+  expect(option.hitTestable(), findsOneWidget);
+  await tester.tap(option);
   await tester.pumpAndSettle();
 }
 
@@ -405,12 +427,7 @@ void main() {
     await tester.ensureVisible(pack);
     await tester.tap(pack);
     await tester.pumpAndSettle();
-    final department = find.byKey(const ValueKey('item-area'));
-    await tester.ensureVisible(department);
-    await tester.tap(department);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Personal care').last);
-    await tester.pumpAndSettle();
+    await chooseItemArea(tester, 'Personal care');
     expect(store.items, isEmpty);
     await confirmItem(tester);
     expect(store.items.single, (
@@ -608,13 +625,7 @@ void main() {
     expect(find.text('Haushalt'), findsOneWidget);
     await tester.tap(find.byTooltip('Details für Zange ändern'));
     await tester.pumpAndSettle();
-    final department = find.byKey(const ValueKey('item-area'));
-    expect(department, findsOneWidget);
-    await tester.ensureVisible(department);
-    await tester.tap(department);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Drogerie und Pflege').last);
-    await tester.pumpAndSettle();
+    await chooseItemArea(tester, 'Drogerie und Pflege');
     expect(find.byKey(const ValueKey('unit:piece')), findsOneWidget);
     await confirmItem(tester, label: 'Speichern');
     expect(store.items.single.department, isNull);
@@ -713,19 +724,6 @@ void main() {
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
 
-    Future<void> chooseArea(String label) async {
-      final area = find.byKey(const ValueKey('item-area'));
-      await tester.ensureVisible(area);
-      await tester.pumpAndSettle();
-      await tester.tap(area);
-      await tester.pumpAndSettle();
-      final option = find.text(label).last;
-      await tester.ensureVisible(option);
-      await tester.pumpAndSettle();
-      await tester.tap(option);
-      await tester.pumpAndSettle();
-    }
-
     Future<void> switchProfile(String label) async {
       await tester.tap(find.byKey(const ValueKey('list-actions')));
       await tester.pumpAndSettle();
@@ -739,7 +737,7 @@ void main() {
     await tester.tap(find.byTooltip('Details für Pflaster ändern'));
     await tester.pumpAndSettle();
     expect(find.text('Gespeichert: Haushalt'), findsOneWidget);
-    await chooseArea('Automatisch: Gesundheit und Erste Hilfe');
+    await chooseItemArea(tester, 'Automatisch: Gesundheit und Erste Hilfe');
     await confirmItem(tester, label: 'Speichern');
     expect(store.items.single, bandage);
     expect(find.text('Gesundheit und Erste Hilfe'), findsOneWidget);
@@ -763,7 +761,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Details für Kamm ändern'));
     await tester.pumpAndSettle();
-    await chooseArea('Zahnpflege');
+    await chooseItemArea(tester, 'Zahnpflege');
     await confirmItem(tester, label: 'Speichern');
     expect(find.text('Zahnpflege'), findsOneWidget);
     expect(find.text('Haarpflege'), findsNothing);
@@ -951,15 +949,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Edit details for Milk'));
     await tester.pumpAndSettle();
-    final area = find.byKey(const ValueKey('item-area'));
-    await tester.ensureVisible(area);
-    await tester.pumpAndSettle();
-    await tester.tap(area);
-    await tester.pumpAndSettle();
-    final food = find.text('Food and drinks').last;
-    await tester.ensureVisible(food);
-    await tester.pumpAndSettle();
-    await tester.tap(food);
+    await chooseItemArea(tester, 'Food and drinks');
     await confirmItem(tester);
     expect(find.text('Food and drinks'), findsOneWidget);
     expect(sharing.updates, isEmpty);
