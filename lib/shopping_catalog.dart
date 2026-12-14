@@ -32,7 +32,7 @@ class ShoppingCatalog {
       if (suggested) _suggestedIds.add(product.id);
       // A local relevance correction affects standard suggestions, not the
       // metadata of an already known item or its manually saved details.
-      if (!suggested && !(defaults?.contains('KEEP') ?? false)) continue;
+      if (!suggested && !defaults.contains('KEEP')) continue;
       final names = {
         ...product.german.map(normalizeName),
         ...product.english.map(normalizeName),
