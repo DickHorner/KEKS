@@ -128,13 +128,16 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       onError: (Object error) {
         if (!mounted || generation != _viewGeneration) return;
         debugPrint('Could not open shared shopping list: $error');
+        // cancelOnError can defer this callback until async cleanup finishes.
+        // Invalidate the view and hide the failed snapshot before cleanup.
         setState(() {
           _items = null;
           _sharedSnapshot = null;
           _loadFailed = true;
+          _saving = false;
         });
+        _stopWatching();
       },
-      cancelOnError: true,
     );
   }
 

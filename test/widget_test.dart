@@ -245,10 +245,11 @@ class TestSharedLists extends SharedListAccess {
 
   final TestStore store;
   final SharedListReference reference;
-  final _events = StreamController<SharedListSnapshot>.broadcast();
+  final _events = StreamController<SharedListSnapshot>.broadcast(sync: true);
   final watchedReferences = <SharedListReference>[];
   SharedListSnapshot snapshot;
   Completer<void>? addAcknowledgement;
+  Completer<void>? cancelAcknowledgement;
   bool failAdd = false;
   final additions = <({
     String name, String? department, ShoppingItemDetails? details, ShoppingItem? before,
@@ -272,8 +273,13 @@ class TestSharedLists extends SharedListAccess {
       // Register before queuing the first snapshot: a broadcast stream
       // does not buffer events for a listener that has not subscribed.
       final subscription = _events.stream.listen(controller.add,
-        onError: controller.addError, onDone: controller.close);
-      controller.onCancel = subscription.cancel;
+        onError: controller.addErrorSync, onDone: controller.close);
+      controller.onCancel = () async {
+        await subscription.cancel();
+        await cancelAcknowledgement?.future;
+      };
+      // The initial snapshot stays asynchronous. Explicit error injection
+      // is synchronous once that snapshot has been delivered.
       controller.add(snapshot);
     });
   }
@@ -1108,8 +1114,20 @@ void main() {
     expect(itemRow('Live item'), findsOneWidget);
     expect(find.text('Shared list unavailable. Check your connection and access.'), findsNothing);
     expect(find.text('Archived item'), findsNothing);
+
+    // Cleanup is intentionally blocked. Revocation must hide the snapshot
+    // and schedule its replacement frame independently of cancellation.
+    final cleanup = Completer<void>();
+    sharing.cancelAcknowledgement = cleanup;
+    addTearDown(() {
+      if (!cleanup.isCompleted) cleanup.complete();
+    });
+    expect(tester.binding.hasScheduledFrame, isFalse);
     sharing.rejectAccess();
+    expect(tester.binding.hasScheduledFrame, isTrue);
+    expect(sharing.rejectAccess, throwsStateError);
     await tester.pumpAndSettle();
+    expect(cleanup.isCompleted, isFalse);
     expect(find.text('Shared list unavailable. Check your connection and access.'), findsOneWidget);
     expect(itemRow('Live item'), findsNothing);
     expect(find.text('Archived item'), findsNothing);
@@ -1119,6 +1137,13 @@ void main() {
     await tester.tap(find.text('Shopping list').last);
     await tester.pumpAndSettle();
     expect(itemRow('Private item'), findsOneWidget);
+    expect(store.selection, 'default');
+    expect(cleanup.isCompleted, isFalse);
+    cleanup.complete();
+    await tester.pumpAndSettle();
+    expect(itemRow('Private item'), findsOneWidget);
+    expect(itemRow('Live item'), findsNothing);
+    expect(find.text('Archived item'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

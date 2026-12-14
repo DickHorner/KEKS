@@ -45,8 +45,14 @@ can be lost in between. Subscribe before queuing the first snapshot,
 forward errors and cancellation, and prove that the correct live row is
 present before injecting a deliberate access error. Assert the error
 source rather than letting an unexpected test exception satisfy the test.
-Record the watched reference and assert it at the test boundary. Use
-expectSync where asynchronous fake method assertions are unavoidable.
+Record the watched reference and assert it at the test boundary. A
+shared snapshot error must invalidate the view before starting asynchronous
+subscription cancellation; do not use cancelOnError for this fail-closed
+boundary. The regression deliberately holds cancellation incomplete while
+checking the error screen and switching to a private list. Use controlled
+event delivery and assert that the error schedules a frame; do not replace
+this causal check with extra pumps, sleeps or retries. Use expectSync
+where asynchronous fake method assertions are unavoidable.
 For changes to input or transient feedback,
 cover keyboard insets, failed writes and retry while feedback is visible.
 Run `bash tools/check_flutter.sh` with the pinned SDK from the actual

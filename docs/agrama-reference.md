@@ -203,6 +203,11 @@ edit sends no remote write. A rejected or delayed shared-item write can
 leave a local name preference but does not synthesize a shared row. Only
 the existing authorized Firestore snapshot controls shared item visibility,
 and Firestore payloads, security rules and identity mapping are unchanged.
+A snapshot error clears the displayed items, invalidates the view
+generation and stops watching without waiting for asynchronous subscription
+cleanup. Private list selection remains available during that cleanup.
+The regression deliberately blocks cancellation to prove this ordering;
+no local archive or delayed snapshot may replace the failed shared view.
 If the catalog is unavailable the legacy grouping remains usable; saved
 local preferences are retained for the next successful catalog load.
 
