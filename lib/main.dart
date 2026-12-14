@@ -4,15 +4,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'catalog_correction_page.dart';
+import 'firestore_configuration.dart';
+import 'firestore_shared_list_access.dart';
 import 'keks_strings.dart';
 import 'shared_list_access.dart';
+import 'shared_list_invites.dart';
+import 'sharing_page.dart';
 import 'shopping_catalog.dart';
 import 'shopping_list_store.dart';
 import 'shopping_trip_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(KeksApp(store: LocalShoppingListStore(databaseFactory, 'keks.db')));
+  final store = LocalShoppingListStore(databaseFactory, 'keks.db');
+  runApp(KeksApp.configured(
+    store, const String.fromEnvironment('KEKS_FIREBASE_CONFIG'),
+  ));
 }
 
 class KeksApp extends StatelessWidget {
@@ -24,6 +31,38 @@ class KeksApp extends StatelessWidget {
     this.onGenerateRoute,
   });
 
+  factory KeksApp.configured(LocalShoppingListStore store, String config) {
+    final options = cloudFirebaseOptions(config);
+    if (options == null) return KeksApp(store: store);
+    return KeksApp.withSharing(
+      store: store,
+      sharing: FirestoreSharedListAccess(store, () => connectCloudFirestore(options)),
+    );
+  }
+
+  factory KeksApp.withSharing({
+    required LocalShoppingListStore store,
+    required FirestoreSharedListAccess sharing,
+  }) => KeksApp(
+    store: store,
+    sharedLists: sharing,
+    openSharing: (context, list) => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SharingPage(list: list, sharing: sharing),
+      ),
+    ),
+    onGenerateRoute: (settings) {
+      final link = settings.name;
+      if (link == null || SharedListInvites.tokenFrom(link) == null) {
+        return null;
+      }
+      return MaterialPageRoute<void>(
+        settings: settings,
+        builder: (_) => SharingPage(invitation: link, sharing: sharing),
+      );
+    },
+  );
+
   final ShoppingListStore store;
   final SharedListAccess? sharedLists;
   final void Function(BuildContext, ShoppingList)? openSharing;
@@ -31,21 +70,32 @@ class KeksApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final home = ShoppingListPage(
+      store: store,
+      sharedLists: sharedLists,
+      openSharing: openSharing,
+    );
     return MaterialApp(
       title: 'K.E.K.S.',
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('en'), Locale('de')],
       onGenerateRoute: onGenerateRoute,
+      onGenerateInitialRoutes: onGenerateRoute == null ? null : (initialRoute) {
+        final invitation = onGenerateRoute!(RouteSettings(name: initialRoute));
+        return [
+          MaterialPageRoute<void>(
+            settings: const RouteSettings(name: '/'),
+            builder: (_) => home,
+          ),
+          if (invitation != null) invitation,
+        ];
+      },
       theme: ThemeData(colorSchemeSeed: const Color(0xFF2D6A4F)),
       darkTheme: ThemeData(
         colorSchemeSeed: const Color(0xFF2D6A4F),
         brightness: Brightness.dark,
       ),
-      home: ShoppingListPage(
-        store: store,
-        sharedLists: sharedLists,
-        openSharing: openSharing,
-      ),
+      home: home,
     );
   }
 }

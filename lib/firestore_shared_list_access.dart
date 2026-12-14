@@ -1,14 +1,27 @@
-import 'package:keks/shared_list_access.dart';
-import 'package:keks/shopping_list_store.dart';
+import 'shared_list_access.dart';
+import 'shopping_list_store.dart';
 
 import 'shared_list_invites.dart';
 import 'shared_list_items.dart';
 
-class DemoSharedListAccess extends SharedListAccess {
-  DemoSharedListAccess(this._local, this._connect);
+class FirestoreSharedListAccess extends SharedListAccess {
+  FirestoreSharedListAccess(this._local, this._open);
 
   final LocalShoppingListStore _local;
-  final Future<SharedListInvites> Function() _connect;
+  final Future<SharedListInvites> Function() _open;
+  Future<SharedListInvites>? _connection;
+
+  Future<SharedListInvites> _connect() async {
+    final connection = _connection ??= _open();
+    try {
+      return await connection;
+    } catch (_) {
+      if (identical(_connection, connection)) {
+        _connection = null;
+      }
+      rethrow;
+    }
+  }
 
   @override
   Future<List<SharedListReference>> loadReferences() =>

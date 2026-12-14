@@ -23,10 +23,12 @@ manual area selection remains [#51](https://github.com/DickHorner/KEKS/issues/51
 See [smart shopping design and acceptance evidence](smart-shopping.md).
 
 The [reference data model](agrama-reference.md) records the
-Agrama evidence and deliberate K.E.K.S. decisions. Firebase sharing foundations
-are integrated in the debug/emulator entry point (PR #30), not the production
-release entry point. Production acceptance remains open in #21; see
-[shared-list emulator](shared-list-emulator.md).
+Agrama evidence and deliberate K.E.K.S. decisions. Firebase sharing foundations (PR #30) are shared between the
+debug/emulator entry point and the configurable Android app. The usual
+build without an explicit project configuration remains local-only.
+Production acceptance remains open in #21; see
+[shared-list emulator](shared-list-emulator.md) and
+[cloud setup and live-test plan](firestore-live-test.md).
 
 Use Flutter 3.50.1 and JDK 17. The Android scaffold and application dependency
 lockfile are versioned. From a clean checkout run:
