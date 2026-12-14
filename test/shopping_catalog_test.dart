@@ -89,6 +89,70 @@ void main() {
         throwsArgumentError);
   });
 
+  test('Uses the generated profile areas for mixed baskets in both locales', () async {
+    final catalog = await ShoppingCatalog.load();
+    const cases = [
+      ('Milch', 'Milk', 'supermarket', 'chilled_dairy'),
+      ('Eier', 'Eggs', 'supermarket', 'eggs'),
+      ('Maultaschen', 'Maultaschen', 'supermarket', 'chilled_convenience'),
+      ('TK-Nudeln', 'Frozen Pasta', 'supermarket', 'frozen'),
+      ('Shampoo', 'Shampoo', 'drugstore', 'hair_care'),
+      ('Zahnpasta', 'Toothpaste', 'drugstore', 'oral_care'),
+      ('Pflaster', 'Adhesive Bandages', 'drugstore', 'health'),
+      ('Schraube', 'Screw', 'hardware', 'fasteners'),
+      ('Bohrmaschine', 'Drill', 'hardware', 'tools'),
+      ('Steckdosenleiste', 'Power Strip', 'hardware', 'electrical'),
+      ('Milch', 'Milk', 'hardware', 'other'),
+    ];
+    for (final (de, en, profile, expected) in cases) {
+      expect(catalog.groupFor(de, null, profile), expected, reason: de);
+      expect(catalog.groupFor(en, null, profile), expected, reason: en);
+      expect(catalog.groupOrder(profile), contains(expected));
+      expect(catalog.areaLabel(expected, profile, 'de'), isNotEmpty);
+      expect(catalog.areaLabel(expected, profile, 'en'), isNotEmpty);
+    }
+    expect(catalog.groupFor('Milk', null, 'general'), 'dairy');
+    expect(catalog.groupFor('Milk', 'household', 'drugstore'), 'household');
+    expect(catalog.groupFor('Zange', null, 'hardware'), 'other');
+    expect(catalog.groupFor('Zange', 'non_food', 'hardware'), 'non_food');
+    expect(catalog.groupFor('Spezialteil XYZ', null, 'drugstore'), 'other');
+    expect(catalog.groupOrder('general'), ShoppingCatalog.departments);
+    for (final profile in ShoppingCatalog.assortmentProfiles) {
+      final order = catalog.groupOrder(profile);
+      expect(order, orderedEquals(order.toSet()));
+      expect(order.last, 'other');
+      expect(order, containsAll(ShoppingCatalog.departments));
+    }
+  });
+
+  test('Prefers profile relevance without removing cross-profile items or overrides', () async {
+    final catalog = await ShoppingCatalog.load();
+    final choices = catalog.suggest('Kamm', 'de', profile: 'hardware', limit: 50);
+    expect(choices.first.product.department, 'pet');
+    expect(choices.where((choice) => choice.name == 'Kamm')
+        .map((choice) => choice.product.department), unorderedEquals(['pet', 'hygiene']));
+    expect(catalog.suggest('Milk', 'en', profile: 'hardware')
+        .any((choice) => choice.product.id == 'atlas:milk'), isTrue);
+    final corrected = catalog.withCorrections({
+      'atlas:milk': {'hardware': 'EXCLUDE'},
+      'shopify:el-13-3-1-6#refill-ink': {'hardware': 'KEEP'},
+    });
+    expect(corrected.suggest('Milk', 'en', profile: 'hardware')
+        .any((choice) => choice.product.id == 'atlas:milk'), isFalse);
+    expect(corrected.lookup('Milk')?.id, 'atlas:milk');
+    expect(corrected.groupFor('Nachfülltinte', null, 'hardware'), 'stationery');
+    expect(corrected.withCorrections({}).lookup('Nachfülltinte'), isNull);
+  });
+
+  test('Rejects an incomplete area projection rather than silently dropping items', () {
+    final source = File('catalog/relevance-candidates.json').readAsStringSync();
+    final areas = jsonDecode(File('catalog/shopping-areas.json').readAsStringSync())
+        as Map<String, dynamic>;
+    (areas['rows'] as List).removeLast();
+    expect(() => ShoppingCatalog.fromJson(source, shoppingAreas: jsonEncode(areas)),
+        throwsFormatException);
+  });
+
   test('Offers literal comb choices for personal and pet care', () async {
     final catalog = await ShoppingCatalog.load();
     for (final name in ['Kamm', 'Kämme', 'Comb', 'Combs']) {

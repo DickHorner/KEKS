@@ -66,7 +66,7 @@ class ShoppingListPage extends StatefulWidget {
   State<ShoppingListPage> createState() => _ShoppingListPageState();
 }
 
-enum _ListAction { startTrip, tripHistory, correctCatalog }
+enum _ListAction { startTrip, tripHistory, correctCatalog, assortmentProfile }
 
 class _ShoppingListPageState extends State<ShoppingListPage> {
   final _controller = TextEditingController();
@@ -237,19 +237,36 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     final strings = KeksStrings.of(context);
     final formKey = GlobalKey<FormState>();
     var title = '';
+    var profile = ShoppingCatalog.defaultProfile;
     final name = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(strings.newList),
+        scrollable: true,
         content: Form(
           key: formKey,
-          child: TextFormField(
-            autofocus: true,
-            decoration: InputDecoration(labelText: strings.listName),
-            validator: (value) => (value ?? '').trim().isEmpty
-                ? strings.enterListName
-                : null,
-            onSaved: (value) => title = value!.trim(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                autofocus: true,
+                decoration: InputDecoration(labelText: strings.listName),
+                validator: (value) => (value ?? '').trim().isEmpty
+                    ? strings.enterListName
+                    : null,
+                onSaved: (value) => title = value!.trim(),
+              ),
+              DropdownButtonFormField<String>(
+                initialValue: profile,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: strings.assortmentProfile),
+                items: [
+                  for (final id in ShoppingCatalog.assortmentProfiles)
+                    DropdownMenuItem(value: id, child: Text(strings.relevanceProfile(id))),
+                ],
+                onChanged: (value) => profile = value!,
+              ),
+            ],
           ),
         ),
         actions: [
@@ -272,7 +289,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     if (!mounted || name == null || generation != _viewGeneration) return;
     setState(() => _saving = true);
     try {
-      final list = await widget.store.createList(name);
+      final list = await widget.store.createList(name, profile: profile);
       if (!mounted || generation != _viewGeneration) return;
       _stopWatching();
       setState(() {
@@ -288,6 +305,54 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(KeksStrings.of(context).createFailed)),
+        );
+      }
+    } finally {
+      if (mounted && generation == _viewGeneration) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  Future<void> _changeProfile() async {
+    if (_saving || _listId == null) return;
+    _inputFocus.unfocus();
+    final list = _lists.singleWhere((list) => list.uuid == _listId);
+    final generation = _viewGeneration;
+    final strings = KeksStrings.of(context);
+    final profile = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(title: Text(strings.assortmentProfile)),
+            for (final id in ShoppingCatalog.assortmentProfiles)
+              ListTile(
+                title: Text(strings.relevanceProfile(id)),
+                trailing: id == list.profile ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(context, id),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || profile == null || profile == list.profile ||
+        generation != _viewGeneration) {
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await widget.store.setListProfile(list.uuid, profile);
+      if (!mounted || generation != _viewGeneration) return;
+      setState(() {
+        final index = _lists.indexWhere((entry) => entry.uuid == list.uuid);
+        _lists[index] = (uuid: list.uuid, title: list.title, profile: profile);
+      });
+    } catch (_) {
+      if (mounted && generation == _viewGeneration) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(strings.saveFailed)),
         );
       }
     } finally {
@@ -692,6 +757,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         listId: list.uuid,
         title: _listTitle(list, KeksStrings.of(context)),
         catalog: _catalog,
+        profile: list.profile,
       ),
     ));
     if (!mounted) return;
@@ -792,6 +858,8 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     final createList = _saving || _lists.isEmpty ? null : _createList;
     final shared = _sharedReference != null;
     final sharedSnapshot = _sharedSnapshot;
+    final profile = _lists.where((list) => list.uuid == _listId).singleOrNull?.profile ??
+        ShoppingCatalog.defaultProfile;
     final pending = items
         ?.where((item) => item.status == ShoppingItemStatus.visible)
         .toList() ?? <ShoppingItem>[];
@@ -817,6 +885,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       _controller.text,
       Localizations.localeOf(context).languageCode,
       limit: 5 - suggestions.length,
+      profile: profile,
       excludedNames: {
         for (final item in items ?? <ShoppingItem>[])
           ShoppingCatalog.normalizeName(item.name),
@@ -825,7 +894,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
 
     final groups = <String, List<ShoppingItem>>{};
     for (final item in pending) {
-      (groups[_departmentOf(item)] ??= []).add(item);
+      final group = _catalog?.groupFor(item.name, item.department, profile) ??
+          _departmentOf(item);
+      (groups[group] ??= []).add(item);
     }
 
     Widget sectionTitle(String title) => Padding(
@@ -892,6 +963,8 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                   _openTripHistory();
                 case _ListAction.correctCatalog:
                   _openCatalogCorrections();
+                case _ListAction.assortmentProfile:
+                  _changeProfile();
               }
             },
             itemBuilder: (context) => [
@@ -901,6 +974,10 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                 child: Text(strings.startTrip),
               ),
               PopupMenuItem(value: _ListAction.tripHistory, child: Text(strings.tripHistory)),
+              PopupMenuItem(
+                value: _ListAction.assortmentProfile,
+                child: Text(strings.assortmentProfile),
+              ),
               PopupMenuItem(
                 value: _ListAction.correctCatalog,
                 enabled: _catalog != null,
@@ -1000,7 +1077,11 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                                   horizontal: 20,
                                 ),
                                 title: Text(suggestion.name),
-                                subtitle: Text(strings.department(product.department)),
+                                subtitle: Text(strings.shoppingGroup(
+                                  _catalog!.groupFor(suggestion.name,
+                                    ambiguous ? product.department : null, profile),
+                                  _catalog, profile,
+                                )),
                                 trailing: ConstrainedBox(
                                   constraints: const BoxConstraints(maxWidth: 112),
                                   child: Text(
@@ -1044,10 +1125,11 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                               ),
                             ),
                           ),
-                        for (final department in ShoppingCatalog.departments)
+                        for (final department in _catalog?.groupOrder(profile) ??
+                            ShoppingCatalog.departments)
                           if (groups.containsKey(department)) ...[
                             SliverToBoxAdapter(
-                              child: sectionTitle(strings.department(department)),
+                              child: sectionTitle(strings.shoppingGroup(department, _catalog, profile)),
                             ),
                             SliverList.builder(
                               itemCount: groups[department]!.length,

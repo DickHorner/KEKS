@@ -5,7 +5,7 @@ import 'shopping_catalog.dart';
 
 enum ShoppingItemStatus { visible, confirmed, hidden }
 
-typedef ShoppingList = ({String uuid, String title});
+typedef ShoppingList = ({String uuid, String title, String profile});
 typedef SharedListReference = ({
   String localId,
   String remoteId,
@@ -41,7 +41,8 @@ abstract interface class ShoppingListStore {
   Future<void> setCatalogCorrection(String productId, Map<String, String> decisions);
   Future<String?> selectedListId();
   Future<List<ShoppingItem>> selectList(String listId);
-  Future<ShoppingList> createList(String title);
+  Future<ShoppingList> createList(String title, {String profile = ShoppingCatalog.defaultProfile});
+  Future<void> setListProfile(String listId, String profile);
   Future<List<ShoppingItem>> loadItems(String listId);
   Future<ShoppingItem> addItem(
     String listId, String name, {String? department, ShoppingItemDetails? details}
@@ -73,13 +74,15 @@ class LocalShoppingListStore implements ShoppingListStore {
   late final Future<Database> _database = _factory.openDatabase(
     _path,
     options: OpenDatabaseOptions(
-      version: 8,
+      version: 9,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE shopping_lists (
             uuid TEXT NOT NULL PRIMARY KEY,
             title TEXT NOT NULL,
+            profile TEXT NOT NULL DEFAULT 'general'
+              CHECK(profile IN ('general', 'supermarket', 'drugstore', 'hardware')),
             timestamp INTEGER NOT NULL
           )
         ''');
@@ -128,6 +131,11 @@ class LocalShoppingListStore implements ShoppingListStore {
         if (oldVersion < 6) await _createTripTables(db);
         if (oldVersion < 7) await _createSharedListTable(db);
         if (oldVersion < 8) await _createCatalogCorrectionsTable(db);
+        if (oldVersion < 9) {
+          await db.execute('''ALTER TABLE shopping_lists ADD COLUMN
+            profile TEXT NOT NULL DEFAULT 'general'
+              CHECK(profile IN ('general', 'supermarket', 'drugstore', 'hardware'))''');
+        }
       },
     ),
   );
@@ -246,12 +254,13 @@ class LocalShoppingListStore implements ShoppingListStore {
     final db = await _database;
     final rows = await db.query(
       'shopping_lists',
-      columns: ['uuid', 'title'],
+      columns: ['uuid', 'title', 'profile'],
       orderBy: 'rowid',
     );
     return [
       for (final row in rows)
-        (uuid: row['uuid'] as String, title: row['title'] as String),
+        (uuid: row['uuid'] as String, title: row['title'] as String,
+          profile: row['profile'] as String),
     ];
   }
 
@@ -313,10 +322,12 @@ class LocalShoppingListStore implements ShoppingListStore {
         final rows = await txn.query('shopping_lists',
           where: 'uuid = ?', whereArgs: [existing['list_uuid']]);
         final row = rows.single;
-        return (uuid: row['uuid'] as String, title: row['title'] as String);
+        return (uuid: row['uuid'] as String, title: row['title'] as String,
+          profile: row['profile'] as String);
       }
 
       final id = localId ?? const Uuid().v4();
+      var profile = ShoppingCatalog.defaultProfile;
       if (localId != null) {
         final attached = await txn.query('shopping_shared_lists',
           columns: ['list_uuid'], where: 'list_uuid = ?', whereArgs: [id]);
@@ -329,6 +340,7 @@ class LocalShoppingListStore implements ShoppingListStore {
         }
         // Keep the original local title, rows and trip history intact.
         title = rows.single['title'] as String;
+        profile = rows.single['profile'] as String;
       } else {
         await txn.insert('shopping_lists', {
           'uuid': id,
@@ -341,7 +353,7 @@ class LocalShoppingListStore implements ShoppingListStore {
         'remote_id': remoteId,
         'account_uid': accountUid,
       });
-      return (uuid: id, title: title);
+      return (uuid: id, title: title, profile: profile);
     });
   }
 
@@ -357,20 +369,37 @@ class LocalShoppingListStore implements ShoppingListStore {
   }
 
   @override
-  Future<ShoppingList> createList(String title) async {
+  Future<ShoppingList> createList(String title, {String profile = ShoppingCatalog.defaultProfile}) async {
     title = title.trim();
     if (title.isEmpty) throw ArgumentError.value(title, 'title', 'Empty title');
     final db = await _database;
-    final list = (uuid: Uuid().v4(), title: title);
+    if (!ShoppingCatalog.assortmentProfiles.contains(profile)) {
+      throw ArgumentError.value(profile, 'profile', 'Invalid assortment profile');
+    }
+    final list = (uuid: Uuid().v4(), title: title, profile: profile);
     await db.transaction((txn) async {
       await txn.insert('shopping_lists', {
         'uuid': list.uuid,
         'title': list.title,
+        'profile': list.profile,
         'timestamp': DateTime.now().millisecondsSinceEpoch,
       });
       await _saveSelection(txn, list.uuid);
     });
     return list;
+  }
+
+  @override
+  Future<void> setListProfile(String listId, String profile) async {
+    if (!ShoppingCatalog.assortmentProfiles.contains(profile)) {
+      throw ArgumentError.value(profile, 'profile', 'Invalid assortment profile');
+    }
+    final db = await _database;
+    // This is a device-local display preference, including for shared lists.
+    // Never read or write shared item rows here.
+    final updated = await db.update('shopping_lists', {'profile': profile},
+      where: 'uuid = ?', whereArgs: [listId]);
+    if (updated != 1) throw StateError('Shopping list not found');
   }
 
   @override

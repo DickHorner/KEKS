@@ -138,6 +138,7 @@ void main() {
     // v7 adds only the reference table. Recreate the exact v6 schema and
     // verify the migration leaves all prior tables and data unchanged.
     final legacy = await databaseFactoryFfi.openDatabase(path);
+    await legacy.execute('ALTER TABLE shopping_lists DROP COLUMN profile');
     await legacy.execute('DROP TABLE shopping_catalog_corrections');
     await legacy.execute('DROP TABLE shopping_shared_lists');
     await legacy.setVersion(6);
@@ -152,9 +153,12 @@ void main() {
     addTearDown(store.close);
     expect(await store.loadSharedListReferences(), isEmpty);
     final migrated = await databaseFactoryFfi.openDatabase(path);
-    expect(await migrated.getVersion(), 8);
+    expect(await migrated.getVersion(), 9);
     for (final table in tables) {
-      expect(await migrated.query(table), before[table], reason: table);
+      final expected = table == 'shopping_lists'
+          ? [for (final row in before[table]!) {...row, 'profile': 'general'}]
+          : before[table];
+      expect(await migrated.query(table), expected, reason: table);
     }
     final remoteId = 'owner_${owner.uuid}';
     final ref = await store.rememberSharedList(
@@ -262,6 +266,7 @@ void main() {
     await first.close();
 
     final legacy = await databaseFactoryFfi.openDatabase(path);
+    await legacy.execute('ALTER TABLE shopping_lists DROP COLUMN profile');
     await legacy.execute('DROP TABLE shopping_catalog_corrections');
     await legacy.setVersion(7);
     final tables = [
@@ -283,9 +288,12 @@ void main() {
       store.setCatalogCorrection('atlas:milk', {'supermarket': 'UNCLEAR'}), throwsArgumentError,
     );
     final migrated = await databaseFactoryFfi.openDatabase(path);
-    expect(await migrated.getVersion(), 8);
+    expect(await migrated.getVersion(), 9);
     for (final table in tables) {
-      expect(await migrated.query(table), before[table], reason: table);
+      final expected = table == 'shopping_lists'
+          ? [for (final row in before[table]!) {...row, 'profile': 'general'}]
+          : before[table];
+      expect(await migrated.query(table), expected, reason: table);
     }
     await store.close();
 
@@ -302,6 +310,67 @@ void main() {
     });
     expect(await reopened.loadItems(list.uuid), original);
     expect(await reopened.loadSharedListReferences(), hasLength(1));
+  });
+
+  test('Migrates v8 and persists per-list profiles without changing items or shared identity', () async {
+    final directory = await Directory.systemTemp.createTemp('keks_profiles_');
+    addTearDown(() => directory.delete(recursive: true));
+    final path = directory.uri.resolve('keks.db').toFilePath();
+    final first = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(first.close);
+    final list = (await first.loadLists()).single;
+    await first.addItem(list.uuid, 'Milk', department: 'dairy',
+      details: (quantity: 2, unit: 'l', note: 'Whole'));
+    final trip = await first.startTrip(list.uuid);
+    await first.recordOutcome(trip.trip.id, 'Milk', ShoppingOutcome.bought);
+    await first.finishTrip(trip.trip.id);
+    await first.clearConfirmed(list.uuid);
+    final original = await first.loadItems(list.uuid);
+    final entries = await first.tripEntries(trip.trip.id);
+    final shared = await first.rememberSharedList(remoteId: 'owner_profiles',
+      accountUid: 'guest', title: 'Shared');
+    final refs = await first.loadSharedListReferences();
+    await first.setCatalogCorrection('atlas:milk', {'supermarket': 'EXCLUDE'});
+    await first.close();
+
+    final legacy = await databaseFactoryFfi.openDatabase(path);
+    await legacy.execute('ALTER TABLE shopping_lists DROP COLUMN profile');
+    await legacy.setVersion(8);
+    await legacy.close();
+
+    final store = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(store.close);
+    expect(await store.loadLists(), [list, shared]);
+    expect(await store.loadItems(list.uuid), original);
+    expect(await store.tripEntries(trip.trip.id), entries);
+    expect(await store.loadSharedListReferences(), refs);
+    expect(await store.loadCatalogCorrections(), {
+      'atlas:milk': {'supermarket': 'EXCLUDE'},
+    });
+    final hardware = await store.createList('Weekend', profile: 'hardware');
+    expect(hardware.profile, 'hardware');
+    await store.setListProfile(list.uuid, 'drugstore');
+    await store.setListProfile(shared.uuid, 'supermarket');
+    await expectLater(store.setListProfile(list.uuid, 'unknown'), throwsArgumentError);
+    await expectLater(store.setListProfile('missing', 'hardware'), throwsStateError);
+    await expectLater(store.createList('Invalid', profile: 'unknown'), throwsArgumentError);
+    await expectLater(store.loadItems(shared.uuid), throwsStateError);
+    await store.close();
+
+    final reopened = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(reopened.close);
+    expect(await reopened.loadLists(), [
+      (uuid: list.uuid, title: list.title, profile: 'drugstore'),
+      (uuid: shared.uuid, title: shared.title, profile: 'supermarket'),
+      hardware,
+    ]);
+    expect(await reopened.loadItems(list.uuid), original);
+    expect(await reopened.tripEntries(trip.trip.id), entries);
+    expect(await reopened.loadSharedListReferences(), refs);
+    await expectLater(reopened.loadItems(shared.uuid), throwsStateError);
+    await reopened.setListProfile(list.uuid, 'general');
+    expect((await reopened.loadLists()).first, list);
+    expect(await reopened.loadItems(list.uuid), original);
   });
 
   test('Persists department corrections through cleanup and reopen', () async {
@@ -512,8 +581,8 @@ void main() {
       final oldDepartment = oldVersion >= 3 ? 'household' : null;
       final oldNote = oldVersion >= 5 ? 'Legacy note' : '';
       final lists = [
-        (uuid: 'old-list', title: 'Groceries'),
-        (uuid: 'second-list', title: 'Pantry'),
+        (uuid: 'old-list', title: 'Groceries', profile: 'general'),
+        (uuid: 'second-list', title: 'Pantry', profile: 'general'),
       ];
       final legacyOne = (name: 'Legacy one', status: ShoppingItemStatus.visible,
           quantity: 1, unit: '', department: oldDepartment, note: oldNote);
@@ -529,11 +598,11 @@ void main() {
       ]);
       expect(await store.loadItems('second-list'), [secondRice]);
       final migrated = await databaseFactoryFfi.openDatabase(path);
-      expect(await migrated.getVersion(), 8);
+      expect(await migrated.getVersion(), 9);
       expect(await store.loadSharedListReferences(), isEmpty);
       expect(await migrated.query('shopping_lists', orderBy: 'rowid'), [
-        listRow,
-        secondListRow,
+        {...listRow, 'profile': 'general'},
+        {...secondListRow, 'profile': 'general'},
       ]);
       expect(await migrated.query('shopping_items', orderBy: 'rowid'), [
         {...itemRow, 'unit': oldUnit, 'department': oldDepartment, 'quantity_set': 1, 'note': oldNote},

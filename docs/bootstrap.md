@@ -44,4 +44,22 @@ using a persistent key and publishes it with user-facing release notes;
 see [alpha release setup](alpha-releases.md). Automatic CI runs do not publish. Stable production distribution
 is not configured.
 
+### CI dependency repositories
+
+All three Android CI workflows install the same
+`.github/gradle/flutter-plugin-resolution.init.gradle` and use the Gradle
+cache. Flutter's pinned included Gradle build resolves Kotlin plugin
+artifacts through [Google's Maven Central mirror](https://docs.cloud.google.com/docs/buildpacks/java#google-cloud-hosted-maven-central-mirror)
+before Maven Central and the Plugin Portal. The two canonical Central
+hostnames are not independent mirrors; see
+[Sonatype's shared-egress guidance](https://central.sonatype.org/faq/429-shared-egress/).
+KEKS's Android CI project repositories exclude the `io.flutter` group
+unless their URL is Flutter's own SDK-configured `download.flutter.io`
+repository, including repositories registered by plugin subprojects.
+This avoids querying Central for engine artifacts it does not host.
+No SDK version, lockfile, Flutter SDK file or local developer
+configuration is changed. The real debug, ARM64 release, x86_64 release
+and shared-emulator builds remain the verification gate; outages at
+the actual artifact source can still fail a build.
+
 The app uses the standalone material_ui package.

@@ -169,7 +169,7 @@ void main() {
     addTearDown(guestAccess.dispose);
     final privateList = (await ownerStore.loadLists()).single;
     final privateItem = await ownerStore.addItem(privateList.uuid, 'Private');
-    final list = await ownerStore.createList('Weekend');
+    final list = await ownerStore.createList('Weekend', profile: 'supermarket');
     await ownerStore.addItem(list.uuid, 'Eggs', department: 'dairy');
     await ownerStore.setQuantity(list.uuid, 'Eggs', null, 'pack', note: 'Free range');
     final item = (
@@ -209,6 +209,8 @@ void main() {
 
     final guestList = await guestAccess.join(link).timeout(_timeout);
     expect(guestList.title, list.title);
+    expect(guestList.profile, 'general');
+    expect((await ownerStore.loadLists()).last.profile, 'supermarket');
     final guestRef = (await guestAccess.loadReferences()).single;
     expect(guestRef.localId, guestList.uuid);
     expect(guestRef.remoteId, ownerRef.remoteId);
@@ -229,6 +231,16 @@ void main() {
 
     final ownerItems = SharedListItems(owner.firestore, joined.listId);
     final guestItems = SharedListItems(guest.firestore, joined.listId);
+    await guest.firestore.disableNetwork();
+    try {
+      await guestStore.setListProfile(guestList.uuid, 'drugstore');
+      expect((await guestStore.loadLists()).last.profile, 'drugstore');
+      expect((await ownerStore.loadLists()).last.profile, 'supermarket');
+      await expectLater(guestStore.loadItems(guestList.uuid), throwsStateError);
+    } finally {
+      await guest.firestore.enableNetwork();
+    }
+    expect(await guestItems.loadItems(options: _server).timeout(_timeout), [item]);
     final outsiderItems = SharedListItems(outsider.firestore, joined.listId);
     expect(joined.listId, '${owner.uid}_${list.uuid}');
     await expectLater(

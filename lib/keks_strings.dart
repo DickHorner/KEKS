@@ -111,7 +111,13 @@ class KeksStrings {
   String catalogName(CatalogProduct product) => (_de ? product.german : product.english).first;
   String catalogAlternateName(CatalogProduct product) => (_de ? product.english : product.german).first;
 
+  String get assortmentProfile => _de ? 'Sortimentsprofil' : 'Assortment profile';
+
+  String shoppingGroup(String id, ShoppingCatalog? catalog, String profile) =>
+      catalog?.areaLabel(id, profile, _de ? 'de' : 'en') ?? department(id);
+
   String relevanceProfile(String id) => switch (id) {
+    ShoppingCatalog.defaultProfile => _de ? 'Allgemein (Standard)' : 'General (default)',
     'supermarket' => _de ? 'Supermarkt' : 'Supermarket',
     'drugstore' => _de ? 'Drogeriemarkt' : 'Drugstore',
     'hardware' => _de ? 'Baumarkt' : 'Hardware store',

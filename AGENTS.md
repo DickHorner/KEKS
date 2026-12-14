@@ -29,7 +29,14 @@ actual item rows and persistence, not text that could still be in the
 input field. Assert disabled controls instead of tapping them. Hit-test
 warnings are fatal in test/flutter_test_config.dart; do not suppress them.
 Set and restore the platform locale preference list (localesTestValue),
-not just the singular locale. For changes to input or transient feedback,
+not just the singular locale. Do not use WidgetTester.pageBack(): its
+hard-coded Flutter back-button types are not a reliable navigation
+contract for material_ui. When testing system back, use
+tester.binding.handlePopRoute(), pumpAndSettle(), and assert the
+destination screen and preserved state. When testing an on-screen back
+control, tap its actual localized tooltip, then assert the destination.
+The Flutter CI rejects pageBack calls in widget and integration tests.
+For changes to input or transient feedback,
 cover keyboard insets, failed writes and retry while feedback is visible.
 Run the existing analyze and test commands before marking a PR ready;
 when a local Flutter toolchain is unavailable, keep the PR draft until
