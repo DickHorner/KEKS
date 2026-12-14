@@ -338,7 +338,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       ),
     );
     if (!mounted || profile == null || profile == list.profile ||
-        generation != _viewGeneration) return;
+        generation != _viewGeneration) {
+      return;
+    }
     setState(() => _saving = true);
     try {
       await widget.store.setListProfile(list.uuid, profile);
