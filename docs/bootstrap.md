@@ -14,9 +14,13 @@ image tiles or bottom navigation are used.
 
 Offline catalog lookup, unit hints and merchandise grouping are implemented
 (PR #18). Local shopping sessions and outcomes are implemented (PR #24).
-Catalog relevance and physical shopping grouping are being revised under
-[#35](https://github.com/DickHorner/KEKS/issues/35); configurable assortment
-profiles remain open (#33). See [smart shopping design](smart-shopping.md).
+Shopping-first catalog relevance and physical shopping grouping
+([#35](https://github.com/DickHorner/KEKS/issues/35)) and per-list assortment
+profiles ([#33](https://github.com/DickHorner/KEKS/issues/33)) are implemented
+in PR #50. General preserves the old default; the other profiles use
+their own area order in planner and shopping mode. Profile-appropriate
+manual area selection remains [#51](https://github.com/DickHorner/KEKS/issues/51).
+See [smart shopping design and acceptance evidence](smart-shopping.md).
 
 The [reference data model](agrama-reference.md) records the
 Agrama evidence and deliberate K.E.K.S. decisions. Firebase sharing foundations

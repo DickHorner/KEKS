@@ -10,7 +10,7 @@ No speculative architecture, helpers, flags, dependencies, formatting waves or s
 
 Use GitHub milestone issues (for example #21 and #35) as the durable source of truth for development goals, ordered work packages and acceptance gates. Before implementation, inspect the current milestone, linked issues and open PRs; identify the authorized slice, prerequisites, non-goals and stop condition. Do not start a dependent slice before its predecessor has documented evidence and maintainer approval. Independent workstreams may proceed only within their own authorized scope. Record new discoveries, scope changes and blockers in the relevant issue; do not silently expand the implementation. Link each implementation PR to its work package and report evidence against its acceptance criteria. The human maintainer approves scope changes, merges and milestone completion. Do not treat a green build alone as product acceptance.
 
-For catalog work, shopping relevance and physical shopping usefulness precede taxonomy completeness. Preserve free entry, personal history and existing user data. The Shopping-first milestone #35 defines the current catalog work sequence.
+For catalog work, shopping relevance and physical shopping usefulness precede taxonomy completeness. Preserve free entry, personal history and existing user data. The completed Shopping-first milestone #35 and docs/smart-shopping.md define the catalog baseline and approved quality contract. Do not revive superseded percentage gates, holdout requirements or human item-by-item classification. Future catalog/profile work needs an explicitly scoped issue (currently #51 for manual shopping-area selection and ambiguity).
 
 ## Agrama reference
 
