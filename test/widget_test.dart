@@ -544,7 +544,7 @@ void main() {
       'shopify:fb-1-5-2': {'supermarket': 'KEEP'},
     });
     expect(store.items, isEmpty);
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Zurück'));
     await tester.pumpAndSettle();
     expect(suggestion, findsOneWidget);
     await tester.tap(suggestion);
