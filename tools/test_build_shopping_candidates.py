@@ -7,6 +7,7 @@ from build_shopping_candidates import (
     label_collisions, refine_candidates, review_candidates, unfiltered_candidates,
     RELEVANCE, RELEVANCE_CANDIDATES, RELEVANCE_OVERRIDES, PROFILES,
 )
+from build_shopping_areas import AREAS, RULES, OVERRIDES, build_areas, encode_areas
 from import_ingredient_atlas import DESTINATION, encode_vocabulary, git_blob_hash
 
 
@@ -317,6 +318,9 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(sum("KEEP" in row[5] for row in baseline), 1801)
         reviewed = review_candidates(rows, audit, json.loads(RELEVANCE_OVERRIDES.read_bytes()))
         self.assertEqual(RELEVANCE_CANDIDATES.read_bytes(), encode_vocabulary(reviewed))
+        areas = build_areas(reviewed, json.loads(RULES.read_bytes()),
+                            json.loads(OVERRIDES.read_bytes()), PROFILES)
+        self.assertEqual(AREAS.read_bytes(), encode_areas(areas))
         filtered = [row[:5] for row in reviewed if "KEEP" in row[5]]
         self.assertEqual(payload, encode_vocabulary(filtered))
         for locale, names in label_collisions(filtered).items():

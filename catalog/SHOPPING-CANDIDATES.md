@@ -5,6 +5,10 @@ remain the reproducible default projection, while the app bundles
 `relevance-candidates.json` for local corrections; see
 [RELEVANCE-AUDIT.md](RELEVANCE-AUDIT.md). This is not a claim of semantic accuracy.
 
+Physical shopping areas for #38 are compiled separately; see
+[SHOPPING-AREAS.md](SHOPPING-AREAS.md). The existing department column
+remains unchanged for stored user decisions and the current runtime.
+
 ## Inputs and provenance
 
 - [Shopify candidate projection](shopify/SHOPPING-CANDIDATES.md),
