@@ -41,6 +41,16 @@ jobs:
               for key, value in [('native', native), ('flutter', flutter), ('python', python)]:
                   print(f'{key}={str(value).lower()}', file=out)
           PY
+      - name: Reject type-dependent widget back navigation
+        if: steps.scope.outputs.flutter == 'true'
+        shell: bash
+        run: |
+          if git grep -nF '.pageBack' -- ':(glob)test/**/*.dart' ':(glob)integration_test/**/*.dart'; then
+            echo 'Use platform back or tap the actual back control; see AGENTS.md.' >&2
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
       - uses: actions/setup-java@v5
         if: steps.scope.outputs.native == 'true'
         with:

@@ -503,8 +503,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(jsonDecode(exported!), hidden);
     expect(store.items, original);
-    await tester.pageBack();
+    expect(await tester.binding.handlePopRoute(), isTrue);
     await tester.pumpAndSettle();
+    expect(find.byType(ShoppingListPage), findsOneWidget);
     expect(suggestion, findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -521,8 +522,9 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Use defaults'));
     await tester.pumpAndSettle();
     expect(store.corrections, isEmpty);
-    await tester.pageBack();
+    expect(await tester.binding.handlePopRoute(), isTrue);
     await tester.pumpAndSettle();
+    expect(find.byType(ShoppingListPage), findsOneWidget);
     expect(suggestion, findsOneWidget);
     expect(store.items, original);
   });
@@ -646,9 +648,11 @@ void main() {
     }
     expect(tester.getTopLeft(find.text('Shampoo')).dy,
       lessThan(tester.getTopLeft(find.text('Zahnpasta')).dy));
-    await tester.pageBack();
+    expect(await tester.binding.handlePopRoute(), isTrue);
     await tester.pumpAndSettle();
+    expect(find.byType(ShoppingListPage), findsOneWidget);
     expect(store.items, original);
+    expect(store.trips.single.trip.finishedAt, isNull);
     await menu('Sortimentsprofil');
     store.failWrites = true;
     await tester.tap(find.text('Baumarkt'));
