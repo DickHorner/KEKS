@@ -28,6 +28,7 @@ flutter:
   assets:
     - catalog/relevance-candidates.json
     - catalog/german-number-forms.json
+    - catalog/shopping-areas.json
     - catalog/GERMAN-NUMBER-SOURCE.md
     - catalog/GERMAN-NUMBER-LICENSE.txt
     - catalog/shopify/LICENSE

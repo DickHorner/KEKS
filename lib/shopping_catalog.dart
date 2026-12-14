@@ -13,10 +13,16 @@ typedef CatalogProduct = ({
 typedef CatalogSuggestion = ({String name, CatalogProduct product});
 typedef CatalogCorrections = Map<String, Map<String, String>>;
 
+typedef _ShoppingAreas = ({
+  Map<String, List<String>> orders,
+  Map<String, (String, String)> labels,
+  Map<String, List<String>> products,
+});
+
 /// Bundled read-only shopping metadata; never changes a stored item name.
 class ShoppingCatalog {
   ShoppingCatalog._(
-    this._products, this._defaultRelevance, this._numberSource,
+    this._products, this._defaultRelevance, this._numberSource, this._areas,
     CatalogCorrections corrections,
   ) : corrections = Map<String, Map<String, String>>.unmodifiable({
         for (final entry in corrections.entries)
@@ -64,7 +70,10 @@ class ShoppingCatalog {
 
   static const asset = 'catalog/relevance-candidates.json';
   static const relevanceProfiles = ['supermarket', 'drugstore', 'hardware'];
+  static const defaultProfile = 'general';
+  static const assortmentProfiles = [defaultProfile, ...relevanceProfiles];
   static const _numberAsset = 'catalog/german-number-forms.json';
+  static const _areaAsset = 'catalog/shopping-areas.json';
 
   static const departments = [
     'produce', 'bakery', 'grains', 'baking', 'breakfast', 'preserved',
@@ -84,6 +93,7 @@ class ShoppingCatalog {
   final List<CatalogProduct> _products;
   final Map<String, List<String>> _defaultRelevance;
   final String? _numberSource;
+  final _ShoppingAreas? _areas;
   final CatalogCorrections corrections;
   final Set<String> _suggestedIds = {};
   final Map<String, List<CatalogProduct>> _aliases = {};
@@ -111,7 +121,7 @@ class ShoppingCatalog {
   bool isSuggested(String id) => _suggestedIds.contains(id);
 
   ShoppingCatalog withCorrections(CatalogCorrections corrections) =>
-      ShoppingCatalog._(_products, _defaultRelevance, _numberSource, corrections);
+      ShoppingCatalog._(_products, _defaultRelevance, _numberSource, _areas, corrections);
 
   /// Review the complete audited catalog, including excluded concepts.
   /// With no search, only concepts with personal corrections are shown.
@@ -138,12 +148,16 @@ class ShoppingCatalog {
   static Future<ShoppingCatalog> load({CatalogCorrections corrections = const {}}) async {
     final catalogBytes = await rootBundle.load(asset);
     final numberBytes = await rootBundle.load(_numberAsset);
+    final areaBytes = await rootBundle.load(_areaAsset);
     return ShoppingCatalog.fromJson(
       utf8.decode(catalogBytes.buffer.asUint8List(
         catalogBytes.offsetInBytes, catalogBytes.lengthInBytes,
       )),
       germanNumberForms: utf8.decode(numberBytes.buffer.asUint8List(
         numberBytes.offsetInBytes, numberBytes.lengthInBytes,
+      )),
+      shoppingAreas: utf8.decode(areaBytes.buffer.asUint8List(
+        areaBytes.offsetInBytes, areaBytes.lengthInBytes,
       )),
       corrections: corrections,
     );
@@ -168,6 +182,7 @@ class ShoppingCatalog {
   factory ShoppingCatalog.fromJson(
     String source, {
     String? germanNumberForms,
+    String? shoppingAreas,
     CatalogCorrections corrections = const {},
   }) {
     final decoded = jsonDecode(source);
@@ -217,7 +232,67 @@ class ShoppingCatalog {
         relevance[refs.first] = statuses;
       }
     }
-    return ShoppingCatalog._(products, relevance, germanNumberForms, corrections);
+    _ShoppingAreas? areas;
+    if (shoppingAreas != null) {
+      final data = jsonDecode(shoppingAreas);
+      if (data is! Map<String, dynamic> ||
+          data['labels'] is! Map<String, dynamic> ||
+          data['profiles'] is! Map<String, dynamic> ||
+          data['rows'] is! List) {
+        throw const FormatException('Invalid shopping area data');
+      }
+      final rawLabels = data['labels'] as Map<String, dynamic>;
+      final rawOrders = data['profiles'] as Map<String, dynamic>;
+      if (rawOrders.keys.join(',') != relevanceProfiles.join(',')) {
+        throw const FormatException('Invalid shopping area profiles');
+      }
+      final labels = <String, (String, String)>{};
+      for (final entry in rawLabels.entries) {
+        final names = strings(entry.value);
+        if (names.length != 2 || entry.key.trim().isEmpty) {
+          throw const FormatException('Invalid shopping area label');
+        }
+        labels[entry.key] = (names[0], names[1]);
+      }
+      final orders = <String, List<String>>{};
+      for (final profile in relevanceProfiles) {
+        final order = strings(rawOrders[profile]);
+        if (order.last != 'other' || order.toSet().length != order.length ||
+            !labels.keys.toSet().containsAll(order)) {
+          throw FormatException('Invalid shopping area order: $profile');
+        }
+        orders[profile] = order;
+      }
+      if (orders.values.expand((order) => order).toSet().length != labels.length) {
+        throw const FormatException('Unused shopping area label');
+      }
+      final productIds = products.map((product) => product.id).toSet();
+      final assignments = <String, List<String>>{};
+      for (final row in data['rows'] as List) {
+        if (row is! List || row.length != 3 || row[0] is! String) {
+          throw const FormatException('Invalid shopping area row');
+        }
+        final id = row[0] as String;
+        final choices = strings(row[1]);
+        final reasons = strings(row[2]);
+        if (!productIds.contains(id) || assignments.containsKey(id) ||
+            choices.length != relevanceProfiles.length ||
+            reasons.length != relevanceProfiles.length) {
+          throw FormatException('Invalid shopping area identity: $id');
+        }
+        for (var i = 0; i < relevanceProfiles.length; i++) {
+          if (!orders[relevanceProfiles[i]]!.contains(choices[i])) {
+            throw FormatException('Invalid shopping area assignment: $id');
+          }
+        }
+        assignments[id] = choices;
+      }
+      if (assignments.length != products.length) {
+        throw const FormatException('Incomplete shopping area data');
+      }
+      areas = (orders: orders, labels: labels, products: assignments);
+    }
+    return ShoppingCatalog._(products, relevance, germanNumberForms, areas, corrections);
   }
 
   String germanName(String name, {required bool plural}) {
@@ -230,6 +305,38 @@ class ShoppingCatalog {
   CatalogProduct? lookup(String name) {
     final matches = _aliases[normalizeName(name)];
     return matches != null && matches.length == 1 ? matches.single : null;
+  }
+
+  /// An explicit legacy department always takes precedence. Unknown names
+  /// stay in Other; changing profile never modifies the stored item.
+  String groupFor(String name, String? department, String profile) {
+    if (department != null) return department;
+    final product = lookup(name);
+    if (product == null) return 'other';
+    final index = relevanceProfiles.indexOf(profile);
+    if (index >= 0) {
+      final areas = _areas?.products[product.id];
+      if (areas != null) return areas[index];
+    }
+    return product.department;
+  }
+
+  List<String> groupOrder(String profile) {
+    final order = _areas?.orders[profile];
+    if (order == null) return departments;
+    // Explicit legacy categories absent from this profile remain visible.
+    return [
+      ...order.take(order.length - 1),
+      for (final department in departments)
+        if (!order.contains(department)) department,
+      'other',
+    ];
+  }
+
+  String? areaLabel(String id, String profile, String languageCode) {
+    if (_areas?.orders[profile]?.contains(id) != true) return null;
+    final label = _areas!.labels[id]!;
+    return languageCode == 'de' ? label.$1 : label.$2;
   }
 
   /// Unit alternatives for an explicit department; no guesses for unresolved names.
@@ -251,29 +358,39 @@ class ShoppingCatalog {
     String languageCode, {
     int limit = 5,
     Set<String> excludedNames = const {},
+    String profile = defaultProfile,
   }) {
     final query = normalizeName(input);
     if (query.isEmpty || limit <= 0) return [];
     final seen = <String>{};
     final displayed = <(String, String)>{};
     final result = <CatalogSuggestion>[];
-    for (final alias in _sortedAliases) {
-      if (alias.compareTo(query) < 0) continue;
-      if (!alias.startsWith(query)) break;
-      for (final product in _aliases[alias]!) {
-        if (!_suggestedIds.contains(product.id) || seen.contains(product.id)) continue;
-        final names = languageCode == 'de' ? product.german : product.english;
-        final sharedExact = alias == query && _aliases[alias]!.length > 1;
-        final name = sharedExact ? input.trim() : names.firstWhere(
-          (name) => lookup(name)?.id == product.id,
-          orElse: () => '',
-        );
-        final normalized = normalizeName(name);
-        if (name.isEmpty || excludedNames.contains(normalized)) continue;
-        seen.add(product.id);
-        if (!displayed.add((normalized, product.department))) continue;
-        result.add((name: name, product: product));
-        if (result.length == limit) return result;
+    final profileIndex = relevanceProfiles.indexOf(profile);
+    for (final preferred in profileIndex < 0 ? [false] : [true, false]) {
+      for (final alias in _sortedAliases) {
+        if (alias.compareTo(query) < 0) continue;
+        if (!alias.startsWith(query)) break;
+        for (final product in _aliases[alias]!) {
+          if (!_suggestedIds.contains(product.id) || seen.contains(product.id)) continue;
+          if (profileIndex >= 0) {
+            final correction = corrections[product.id]?[profile];
+            if (correction == 'EXCLUDE') continue;
+            final status = correction ?? _defaultRelevance[product.id]?[profileIndex];
+            if ((status == null || status == 'KEEP') != preferred) continue;
+          }
+          final names = languageCode == 'de' ? product.german : product.english;
+          final sharedExact = alias == query && _aliases[alias]!.length > 1;
+          final name = sharedExact ? input.trim() : names.firstWhere(
+            (name) => lookup(name)?.id == product.id,
+            orElse: () => '',
+          );
+          final normalized = normalizeName(name);
+          if (name.isEmpty || excludedNames.contains(normalized)) continue;
+          seen.add(product.id);
+          if (!displayed.add((normalized, product.department))) continue;
+          result.add((name: name, product: product));
+          if (result.length == limit) return result;
+        }
       }
     }
     return result;

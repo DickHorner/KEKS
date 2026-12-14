@@ -158,6 +158,24 @@ decision restores the bundled default. The user can explicitly copy only
 these decisions as JSON for maintainer review; nothing is sent to a service.
 This is a KEKS decision, not a claim about Agrama.
 
+Schema v9 adds a constrained profile to the local list header. The
+default `general` preserves the old department order, labels and union
+of standard suggestions for all migrated lists; `supermarket`,
+`drugstore` and `hardware` opt into the compiled shopping areas.
+The list name and UUID are independent of this preference. Changing it
+updates only the local header, never shopping_items, trip history or
+catalog corrections. Explicit stored departments (including Other) win
+over inferred areas; unrecognized or ambiguous names stay in Other unless
+the user has chosen a department. Legacy categories absent from the area
+order remain available before Other. This is a KEKS decision.
+
+The preference is device-local for shared lists too: the owner keeps
+their preference when sharing, a guest starts with general, and changing
+either preference does not touch Firestore or its authorization model.
+The SQLite reference/selection and archived item boundaries remain
+unchanged; shared items still come exclusively from the remote cache.
+Shared shopping trips remain outside this slice.
+
 ## Open questions
 
 Verify the original state transitions, name normalization, quantity and

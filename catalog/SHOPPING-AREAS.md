@@ -114,3 +114,21 @@ Die Lückenergänzung erweitert die Projektion auf 2.106 Konzepte und 6.318
 Bereichsentscheidungen; die Zuordnungen der vorherigen 2.058 Konzepte sind
 unverändert. Neue gekühlte Fertiggerichte, Erste Hilfe, Arbeitsschutz und
 Sanitärbedarf erhalten spezifische Regeln. Details: [SHOPPING-GAPS.md](SHOPPING-GAPS.md).
+
+## Runtime-Integration (#33/#40)
+
+Das vorhandene Projektionsasset wird zusammen mit dem Review-Katalog
+gebündelt und beim Laden einmalig auf vollständige IDs, gültige Profile,
+Bereiche und zweisprachige Labels geprüft. Die Indizes werden bei einer
+lokalen Relevanzkorrektur wiederverwendet. Keine neue Datenquelle oder
+zusätzliche generierte Katalogkopie. Der ungepackte Projektionsumfang
+am Integrations-Ausgangsstand beträgt 277.150 Byte; APK-Größe und
+Startzeit sind nicht aus dieser Dateigröße ableitbar.
+
+Allgemein erhält die bisherige Standarddarstellung. Bei den drei
+expliziten Profilen bestimmen Bereichsfolge und Bereichslabels dieses
+Asset. Gespeicherte Warengruppen behalten Vorrang; vorhandene Gruppen,
+die nicht im Profil vorkommen, werden vor Sonstiges eingeordnet.
+Unbekannte oder nicht eindeutig aufgelöste freie Texte bleiben sichtbar.
+Planer und Einkaufsmodus verwenden dieselbe Zuordnungslogik. Das Profil
+ist eine gerätelokale Listenpräferenz, keine neue Firestore-Eigenschaft.

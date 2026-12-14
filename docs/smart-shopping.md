@@ -139,7 +139,27 @@ Stop nach reproduzierbarem Build, grüner CI und Maintainer-Merge.
 
 Teil von #35. Vorgänger: #39.
 
-#### Auftrag und Abnahme
+#### Aktuelle Abnahme (Issues #35/#40, Maintainer-Entscheidung)
+Die Issues #35 und #40 ersetzen die unten historisch dokumentierten
+semantischen Gates. #39 wurde als PR #49 mit erfolgreicher CI in main
+gemergt. #33 wird für den funktionalen Integrationsslice mitgeführt:
+Listentitel und Profil bleiben unabhängig; vorhandene Listen behalten
+mit Allgemein die bisherige Darstellung, drei explizite Ladenprofile
+nutzen die kompilierten Bereiche. Profilrelevanz priorisiert Vorschläge,
+filtert aber keine Listeneinträge und lässt profilfremde Katalogtreffer
+als Fallback zu. Explizite lokale EXCLUDE-Entscheidungen für das gewählte
+Profil bleiben wirksam. Manuelle Warengruppen und Historie haben
+Vorrang. Das Profil ist gerätelokal, auch bei geteilten Listen.
+
+Funktionale Regression in DE/EN, gemischte Warenkörbe, unbekannte und
+mehrdeutige Namen, Korrekturen, freie Eingabe, Historie, Mengen/Einheiten,
+Planer und Einkaufsmodus, Migration/Neustart sowie Shared-List-Grenzen.
+Keine semantischen Prozentgates, Holdout-Pflicht oder menschliche
+Klassifikationsprüfung. Kein Anspruch auf reale Filialpläne. Reproduzierbare
+Katalogdaten, grüne CI, dokumentierte Einschränkungen und menschlicher
+Merge bleiben erforderlich.
+
+#### Historischer Abnahmeentwurf vom 12.12.2026 (nicht mehr verbindlich)
 Blockiert bis Schritte 1–4 freigegeben. Unabhängige vollständige Einkaufslisten vor Auswertung einfrieren; Abdeckung, irrelevante Vorschläge, räumliche Gruppierung und vermeidbare Bereichsrückkehr getrennt messen. Abnahmekriterien vor Test festlegen, keine nachträgliche Schönung alter Benchmarks. Planer/Einkaufsmodus, freie Eingabe, Historie, manuelle Kategorien, Migration, geteilte Listen, DE/EN und Offline prüfen. Reproduzierbarer Katalog, CI grün, menschliche UX-Freigabe; PR statt direktem Merge. Sortimentsprofile #33 separat koordinieren.
 
 Stop nach dokumentiertem Ergebnis; nächster Slice erst nach Freigabe.

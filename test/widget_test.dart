@@ -10,7 +10,7 @@ import 'package:keks/shopping_catalog.dart';
 import 'package:keks/shopping_list_store.dart';
 
 class TestStore implements ShoppingListStore {
-  final lists = <ShoppingList>[(uuid: 'default', title: 'Shopping list')];
+  final lists = <ShoppingList>[(uuid: 'default', title: 'Shopping list', profile: ShoppingCatalog.defaultProfile)];
   final itemsByList = <String, List<ShoppingItem>>{'default': []};
   List<ShoppingItem> get items => itemsByList['default']!;
   bool failWrites = false;
@@ -116,13 +116,21 @@ class TestStore implements ShoppingListStore {
   Future<List<ShoppingList>> loadLists() async => List.of(lists);
 
   @override
-  Future<ShoppingList> createList(String title) async {
+  Future<ShoppingList> createList(String title, {String profile = ShoppingCatalog.defaultProfile}) async {
     if (failWrites) throw StateError('Write failed');
-    final list = (uuid: 'list-${lists.length}', title: title.trim());
+    final list = (uuid: 'list-${lists.length}', title: title.trim(), profile: profile);
     lists.add(list);
     itemsByList[list.uuid] = [];
     selection = list.uuid;
     return list;
+  }
+
+  @override
+  Future<void> setListProfile(String listId, String profile) async {
+    if (failWrites) throw StateError('Write failed');
+    final index = lists.indexWhere((list) => list.uuid == listId);
+    final list = lists[index];
+    lists[index] = (uuid: list.uuid, title: list.title, profile: profile);
   }
 
   @override
@@ -585,6 +593,77 @@ void main() {
     expect(find.text('Drogerie und Pflege'), findsOneWidget);
   });
 
+  testWidgets('Uses one profile in planner and trip, preserving manual and unknown items', (tester) async {
+    binding.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const original = [
+      (name: 'Zahnpasta', status: ShoppingItemStatus.visible, quantity: null, unit: 'Tube', department: null, note: ''),
+      (name: 'Shampoo', status: ShoppingItemStatus.visible, quantity: null, unit: 'ml', department: null, note: 'Ohne Duft'),
+      (name: 'Milch', status: ShoppingItemStatus.visible, quantity: 2, unit: 'l', department: null, note: ''),
+      (name: 'Pflaster', status: ShoppingItemStatus.visible, quantity: null, unit: '', department: 'household', note: ''),
+      (name: 'Spezialteil XYZ', status: ShoppingItemStatus.visible, quantity: null, unit: '', department: null, note: ''),
+    ];
+    store.items.addAll(original);
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+
+    Future<void> menu(String name) async {
+      await tester.tap(find.byKey(const ValueKey('list-actions')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('Drogerie und Pflege'), findsOneWidget);
+    await menu('Sortimentsprofil');
+    await tester.tap(find.text('Drogeriemarkt'));
+    await tester.pumpAndSettle();
+    expect(store.lists.single.profile, 'drugstore');
+    expect(store.items, original);
+    for (final group in ['Haarpflege', 'Zahnpflege', 'Lebensmittel und Getränke', 'Haushalt', 'Sonstiges']) {
+      expect(find.text(group), findsOneWidget);
+    }
+    expect(find.text('Gesundheit und Erste Hilfe'), findsNothing);
+    for (final item in original) {
+      expect(itemRow(item.name), findsOneWidget);
+    }
+    expect(tester.getTopLeft(find.text('Shampoo')).dy,
+      lessThan(tester.getTopLeft(find.text('Zahnpasta')).dy));
+
+    await menu('Jetzt einkaufen');
+    await tester.tap(find.widgetWithText(ListTile, 'Einkaufsliste'));
+    await tester.pumpAndSettle();
+    expect(find.text('Haarpflege'), findsOneWidget);
+    expect(find.text('Zahnpflege'), findsOneWidget);
+    expect(find.text('Haushalt'), findsOneWidget);
+    expect(find.text('Sonstiges'), findsOneWidget);
+    expect(find.text('Gesundheit und Erste Hilfe'), findsNothing);
+    for (final item in original) {
+      expect(find.byKey(ValueKey(item.name)), findsOneWidget);
+    }
+    expect(tester.getTopLeft(find.text('Shampoo')).dy,
+      lessThan(tester.getTopLeft(find.text('Zahnpasta')).dy));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(store.items, original);
+    await menu('Sortimentsprofil');
+    store.failWrites = true;
+    await tester.tap(find.text('Baumarkt'));
+    await tester.pumpAndSettle();
+    expect(store.lists.single.profile, 'drugstore');
+    expect(find.text('Haarpflege'), findsOneWidget);
+    store.failWrites = false;
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    expect(find.text('Haarpflege'), findsOneWidget);
+    expect(store.items, original);
+  });
+
   testWidgets('Groups pending rows by department, then Other, then completed', (tester) async {
     tester.view.physicalSize = const Size(800, 900);
     tester.view.devicePixelRatio = 1;
@@ -706,6 +785,18 @@ void main() {
     await tester.pumpWidget(KeksApp(store: store, sharedLists: sharing));
     await tester.pumpAndSettle();
     expect(find.text('Weekend (shared)'), findsOneWidget);
+    expect(itemRow('Milk'), findsOneWidget);
+    expect(find.text('Archived item'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('list-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Assortment profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Drugstore'));
+    await tester.pumpAndSettle();
+    expect(store.lists.last.profile, 'drugstore');
+    expect(sharing.additions, isEmpty);
+    expect(sharing.updates, isEmpty);
     expect(itemRow('Milk'), findsOneWidget);
     expect(find.text('Archived item'), findsNothing);
 
@@ -893,9 +984,17 @@ void main() {
     expect(store.lists, hasLength(1));
 
     await tester.enterText(find.byType(TextFormField), 'Hardware');
+    await tester.pumpAndSettle();
+    final profile = find.byType(DropdownButtonFormField<String>);
+    await tester.ensureVisible(profile);
+    await tester.tap(profile);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hardware store').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
     expect(find.text('Hardware'), findsOneWidget);
+    expect(store.lists.last.profile, 'hardware');
     expect(find.text('Milk'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'Screws');
@@ -905,6 +1004,7 @@ void main() {
     await tester.tap(addButton);
     await confirmItem(tester);
     expect(itemRow('Screws'), findsOneWidget);
+    expect(find.text('Fasteners and fittings'), findsOneWidget);
     expect(store.itemsByList[store.lists.last.uuid]!.single.name, 'Screws');
 
     await tester.tap(find.byType(DropdownButton<String>));

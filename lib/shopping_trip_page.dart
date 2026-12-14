@@ -11,12 +11,14 @@ class ShoppingTripPage extends StatefulWidget {
     required this.listId,
     required this.title,
     required this.catalog,
+    required this.profile,
   });
 
   final ShoppingListStore store;
   final String listId;
   final String title;
   final ShoppingCatalog? catalog;
+  final String profile;
 
   @override
   State<ShoppingTripPage> createState() => _ShoppingTripPageState();
@@ -92,8 +94,8 @@ class _ShoppingTripPageState extends State<ShoppingTripPage> {
     final groups = <String, List<ShoppingItem>>{};
     for (final item in active?.pending ?? const <ShoppingItem>[]) {
       final department =
+          widget.catalog?.groupFor(item.name, item.department, widget.profile) ??
           item.department ??
-          widget.catalog?.lookup(item.name)?.department ??
           'other';
       (groups[department] ??= []).add(item);
     }
@@ -134,7 +136,8 @@ class _ShoppingTripPageState extends State<ShoppingTripPage> {
                     : ListView(
                         padding: const EdgeInsets.only(bottom: 8),
                         children: [
-                          for (final department in ShoppingCatalog.departments)
+                          for (final department in widget.catalog?.groupOrder(widget.profile) ??
+                              ShoppingCatalog.departments)
                             if (groups[department] case final items?) ...[
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(
@@ -144,7 +147,7 @@ class _ShoppingTripPageState extends State<ShoppingTripPage> {
                                   4,
                                 ),
                                 child: Text(
-                                  strings.department(department),
+                                  strings.shoppingGroup(department, widget.catalog, widget.profile),
                                   style: Theme.of(context).textTheme.titleSmall,
                                 ),
                               ),
