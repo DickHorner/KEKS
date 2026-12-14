@@ -246,6 +246,7 @@ class TestSharedLists extends SharedListAccess {
   final TestStore store;
   final SharedListReference reference;
   final _events = StreamController<SharedListSnapshot>.broadcast();
+  final watchedReferences = <SharedListReference>[];
   SharedListSnapshot snapshot;
   Completer<void>? addAcknowledgement;
   bool failAdd = false;
@@ -264,10 +265,17 @@ class TestSharedLists extends SharedListAccess {
   }
 
   @override
-  Stream<SharedListSnapshot> watch(SharedListReference ref) async* {
+  Stream<SharedListSnapshot> watch(SharedListReference ref) {
     expectSync(ref, reference);
-    yield snapshot;
-    yield* _events.stream;
+    watchedReferences.add(ref);
+    return Stream.multi((controller) {
+      // Register before queuing the first snapshot: a broadcast stream
+      // does not buffer events for a listener that has not subscribed.
+      final subscription = _events.stream.listen(controller.add,
+        onError: controller.addError, onDone: controller.close);
+      controller.onCancel = subscription.cancel;
+      controller.add(snapshot);
+    });
   }
 
   void emit(List<ShoppingItem> items, {bool pending = false, bool cached = false}) {
@@ -275,7 +283,12 @@ class TestSharedLists extends SharedListAccess {
     _events.add(snapshot);
   }
 
-  void rejectAccess() => _events.addError(StateError('Access revoked'));
+  void rejectAccess() {
+    if (!_events.hasListener) {
+      throw StateError('Cannot revoke access before a shared-list subscription');
+    }
+    _events.addError(StateError('Access revoked'));
+  }
 
   void refreshReferences() => notifyListeners();
 
@@ -1048,12 +1061,39 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  test('Shared test stream queues an immediate revocation after its initial snapshot', () async {
+    final ref = (localId: 'local', remoteId: 'owner_remote', accountUid: 'guest');
+    final sharing = TestSharedLists(store, ref, []);
+    addTearDown(sharing.dispose);
+    expect(sharing.rejectAccess, throwsStateError);
+    final events = <Object>[];
+    final revoked = Completer<void>();
+    final subscription = sharing.watch(ref).listen(events.add,
+      onError: (Object error) {
+        events.add(error);
+        revoked.complete();
+      });
+    addTearDown(subscription.cancel);
+    // No pump, sleep or yield between listen and the injected error.
+    sharing.rejectAccess();
+    await revoked.future;
+    expect(events, [
+      sharing.snapshot,
+      isA<StateError>().having((error) => error.message, 'message', 'Access revoked'),
+    ]);
+    expect(sharing.watchedReferences, [ref]);
+    await subscription.cancel();
+    expect(sharing.rejectAccess, throwsStateError);
+  });
+
   testWidgets('Shared errors never reopen the local archive and private lists remain available', (tester) async {
     final list = await store.createList('Weekend');
     await store.addItem(list.uuid, 'Archived item');
     await store.addItem('default', 'Private item');
     final ref = (localId: list.uuid, remoteId: 'owner_remote', accountUid: 'guest');
-    final sharing = TestSharedLists(store, ref, []);
+    const remote = (name: 'Live item', status: ShoppingItemStatus.visible,
+      quantity: null, unit: '', department: null, note: '');
+    final sharing = TestSharedLists(store, ref, [remote]);
     addTearDown(sharing.dispose);
     store.selection = 'default';
     await tester.pumpWidget(KeksApp(store: store, sharedLists: sharing));
@@ -1064,10 +1104,14 @@ void main() {
     sharing.refreshReferences();
     await tester.pumpAndSettle();
     expect(find.text('Weekend (shared)'), findsOneWidget);
+    expect(sharing.watchedReferences, [ref]);
+    expect(itemRow('Live item'), findsOneWidget);
+    expect(find.text('Shared list unavailable. Check your connection and access.'), findsNothing);
     expect(find.text('Archived item'), findsNothing);
     sharing.rejectAccess();
     await tester.pumpAndSettle();
     expect(find.text('Shared list unavailable. Check your connection and access.'), findsOneWidget);
+    expect(itemRow('Live item'), findsNothing);
     expect(find.text('Archived item'), findsNothing);
     expect(find.byType(TextField), findsNothing);
     await tester.tap(find.byType(DropdownButton<String>));

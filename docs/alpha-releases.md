@@ -1,8 +1,9 @@
 # Alpha releases and Obtainium
 
 The Flutter workflow selects checks by changed paths on pull requests:
-Python tests for catalog and tools, Flutter analysis and tests for Dart
-and assets, full APK checks for native Android, dependency and build
+Python tests for catalog and tools, the shared Python/Flutter preflight
+(`bash tools/check_flutter.sh`) for Dart and bundled runtime catalog
+assets, full APK checks for native Android, dependency and build
 workflow changes. Documentation-only changes do not build APKs.
 Targeted Android emulator workflows retain their own path filters.
 Manual dispatch runs the full checks and builds. Merging to main does

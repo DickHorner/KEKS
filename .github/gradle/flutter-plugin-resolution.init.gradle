@@ -1,42 +1,59 @@
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 
-// Scope CI repository policy to the pinned SDK's included build and KEKS.
-// Both canonical Maven Central hostnames share the same service; use the
-// Google-hosted Central mirror first for Flutter's Kotlin plugin artifacts.
+// CI-only repository policy for KEKS and the pinned Flutter included build.
+// Route the entire Central dependency graph, not just Kotlin coordinates:
+// plugin classpaths also depend on annotations, ASM and other libraries.
 def flutterRoot = System.getenv('FLUTTER_ROOT')
 def workspace = System.getenv('GITHUB_WORKSPACE')
 if (flutterRoot) {
     def flutterGradle = new File(flutterRoot, 'packages/flutter_tools/gradle').canonicalFile
     def android = workspace ? new File(workspace, 'android').canonicalFile : null
-    gradle.settingsEvaluated { settings ->
-        if (settings.settingsDir.canonicalFile == flutterGradle) {
+    def centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+    def mirrorCentral = { repositories ->
+        repositories.withType(MavenArtifactRepository).configureEach { repository ->
+            def url = repository.url
+            if (url?.host in ['repo.maven.apache.org', 'repo1.maven.org'] &&
+                url.path in ['/maven2', '/maven2/']) {
+                repository.setUrl(centralMirror)
+            }
+        }
+    }
+
+    // Register before the settings plugins resolve. The pinned Flutter
+    // included build has no explicit pluginManagement repositories.
+    gradle.beforeSettings { settings ->
+        def directory = settings.settingsDir.canonicalFile
+        if (directory == flutterGradle) {
             settings.pluginManagement.repositories {
                 maven {
-                    name = 'GoogleCentralForFlutterKotlin'
-                    url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
-                    content {
-                        includeGroupByRegex('org[.]jetbrains[.]kotlin(x)?([.].*)?')
-                    }
-                }
-                mavenCentral {
-                    content {
-                        includeGroupByRegex('org[.]jetbrains[.]kotlin(x)?([.].*)?')
-                    }
+                    name = 'GoogleCentralForFlutterPlugins'
+                    url = uri(centralMirror)
                 }
                 gradlePluginPortal()
             }
         }
-        if (android != null && settings.settingsDir.canonicalFile == android) {
-            // Flutter adds its engine repository to every project, including
-            // plugin subprojects. Public Central/Google repositories must
-            // not be queried for io.flutter before Gradle reaches that repo.
+        if (directory == flutterGradle || directory == android) {
+            mirrorCentral(settings.pluginManagement.repositories)
+            mirrorCentral(settings.dependencyResolutionManagement.repositories)
+        }
+    }
+
+    gradle.settingsEvaluated { settings ->
+        def directory = settings.settingsDir.canonicalFile
+        if (directory == flutterGradle || directory == android) {
             gradle.beforeProject { project ->
-                project.repositories.withType(MavenArtifactRepository).configureEach { repository ->
-                    def path = repository.url?.path
-                    if (!(path?.endsWith('/download.flutter.io') ||
-                          path?.endsWith('/download.flutter.io/'))) {
-                        repository.content {
-                            excludeGroup('io.flutter')
+                mirrorCentral(project.buildscript.repositories)
+                mirrorCentral(project.repositories)
+                if (directory == android) {
+                    // Flutter registers its engine repository in each app
+                    // and plugin project. Never query Central for io.flutter.
+                    project.repositories.withType(MavenArtifactRepository).configureEach { repository ->
+                        def path = repository.url?.path
+                        if (!(path?.endsWith('/download.flutter.io') ||
+                              path?.endsWith('/download.flutter.io/'))) {
+                            repository.content {
+                                excludeGroup('io.flutter')
+                            }
                         }
                     }
                 }

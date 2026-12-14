@@ -32,14 +32,19 @@ Use Flutter 3.50.1 and JDK 17. The Android scaffold and application dependency
 lockfile are versioned. From a clean checkout run:
 
 ```sh
-flutter pub get --enforce-lockfile
-flutter analyze --no-pub
-flutter test --no-pub
+bash tools/check_flutter.sh
 flutter build apk --debug --no-pub
 ```
 
-The CI workflow runs the same commands, verifies that the versioned Android
-scaffold and lockfile did not change, and uploads a debug APK on success.
+The preflight runs the Python tool suite, locked pub resolution, Flutter
+analysis and the full Flutter test suite, stopping at the first failure.
+Flutter CI runs the same script for Dart and bundled runtime catalog
+changes; Python-only changes retain the lightweight path. Native APK
+checks also verify that the versioned scaffold and lockfile did not
+change. SDK/pub and Gradle dependency caches are enabled; Gradle cache
+keys include the lockfile and the workflow for each build graph.
+Superseded PR runs are canceled per workflow and PR; manual release
+runs retain their separate publication gate.
 Flutter manages ignored local build files, including its Gradle wrapper
 bootstrap files. Do not regenerate the project in routine CI.
 The generated template uses debug signing for test artifacts. The separate
@@ -52,10 +57,15 @@ is not configured.
 
 All three Android CI workflows install the same
 `.github/gradle/flutter-plugin-resolution.init.gradle` and use the Gradle
-cache. Flutter's pinned included Gradle build resolves Kotlin plugin
-artifacts through [Google's Maven Central mirror](https://docs.cloud.google.com/docs/buildpacks/java#google-cloud-hosted-maven-central-mirror)
-before Maven Central and the Plugin Portal. The two canonical Central
-hostnames are not independent mirrors; see
+cache. Before settings evaluation, Flutter's pinned included Gradle
+build receives [Google's Maven Central mirror](https://docs.cloud.google.com/docs/buildpacks/java#google-cloud-hosted-maven-central-mirror)
+for the entire plugin dependency graph, followed by the Plugin Portal
+for portal-only markers. Canonical Central repository declarations in
+the included build and KEKS settings, buildscript and project
+repositories are redirected to the same mirror, including non-Kotlin
+transitive dependencies such as JetBrains annotations. Google Maven
+and the actual Flutter engine repository keep their own URLs. The
+two canonical Central hostnames are not independent mirrors; see
 [Sonatype's shared-egress guidance](https://central.sonatype.org/faq/429-shared-egress/).
 KEKS's Android CI project repositories exclude the `io.flutter` group
 unless their URL is Flutter's own SDK-configured `download.flutter.io`
@@ -65,5 +75,16 @@ No SDK version, lockfile, Flutter SDK file or local developer
 configuration is changed. The real debug, ARM64 release, x86_64 release
 and shared-emulator builds remain the verification gate; outages at
 the actual artifact source can still fail a build.
+
+### Android restart check
+
+The Android 13 emulator verifies three force-stop cold launches, Back
+to the launcher and OS task removal from Recents. The latter uses
+`am stack remove <task-id>` (Android 13 delegates it to
+ActivityTaskManager.removeTask), with the exact app task identified from
+recent-task headers. The check requires the task to disappear before
+relaunch and still requires the last selected list after every path.
+It tests the app lifecycle, not Launcher3's coordinate-sensitive
+swipe animation; launcher gesture UX remains a real-device check.
 
 The app uses the standalone material_ui package.

@@ -7,13 +7,16 @@ on:
       - "android/**"
       - "firebase/**"
       - "integration_test/**"
-      - "lib/main.dart"
-      - "lib/shared_list_access.dart"
-      - "lib/shopping_list_store.dart"
-      - "lib/shopping_trip_page.dart"
+      - "lib/**"
+      - "catalog/relevance-candidates.json"
+      - "catalog/german-number-forms.json"
+      - "catalog/shopping-areas.json"
       - "pubspec.yaml"
       - "pubspec.lock"
       - "tools/check_shared_list_rules.py"
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 
@@ -32,10 +35,14 @@ jobs:
             android/**/*.gradle.kts
             android/gradle/wrapper/gradle-wrapper.properties
             .github/gradle/flutter-plugin-resolution.init.gradle
+            pubspec.lock
+            .metadata
+            .github/workflows/shared-list-emulator.yml
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: '3.50.1'
+          cache: true
       - run: flutter pub get --enforce-lockfile
       - name: Configure Flutter Gradle plugin resolution
         run: |
