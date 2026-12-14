@@ -25,4 +25,6 @@ python3 -B tools/build_german_number_forms.py /tmp/keks-german-nouns/german_noun
 The bundled file contains distinct forms for 982 of 1,801 products across
 all 19 departments (70,232 bytes). This is a coverage count. Names without a
 generated pair include invariant forms, mass nouns and labels whose
-inflection the generator cannot establish.
+inflection the generator cannot establish. Locally restored concepts may
+use the literal-name fallback until an approved catalog rebuild supplies
+their generated forms.

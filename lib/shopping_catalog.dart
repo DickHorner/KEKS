@@ -11,13 +11,59 @@ typedef CatalogProduct = ({
 });
 
 typedef CatalogSuggestion = ({String name, CatalogProduct product});
+typedef CatalogCorrections = Map<String, Map<String, String>>;
 
 /// Bundled read-only shopping metadata; never changes a stored item name.
 class ShoppingCatalog {
-  ShoppingCatalog._(this._aliases, this._germanNumberForms)
-      : _sortedAliases = _aliases.keys.toList()..sort();
+  ShoppingCatalog._(
+    this._products, this._defaultRelevance, this._numberSource,
+    CatalogCorrections corrections,
+  ) : corrections = Map<String, Map<String, String>>.unmodifiable({
+        for (final entry in corrections.entries)
+          if (entry.value.isNotEmpty)
+            entry.key: Map<String, String>.unmodifiable(entry.value),
+      }) {
+    for (final entry in corrections.entries) {
+      validateCorrection(entry.key, entry.value);
+    }
+    for (final product in _products) {
+      final defaults = _defaultRelevance[product.id];
+      final suggested = defaults == null || effectiveRelevance(product.id).contains('KEEP');
+      if (suggested) _suggestedIds.add(product.id);
+      // A local relevance correction affects standard suggestions, not the
+      // metadata of an already known item or its manually saved details.
+      if (!suggested && !defaults.contains('KEEP')) continue;
+      final names = {
+        ...product.german.map(normalizeName),
+        ...product.english.map(normalizeName),
+      };
+      for (final name in names) {
+        (_aliases[name] ??= []).add(product);
+      }
+    }
+    _sortedAliases = _aliases.keys.toList()..sort();
+    final numberSource = _numberSource;
+    if (numberSource != null) {
+      final rows = jsonDecode(numberSource) as List;
+      for (final row in rows) {
+        final id = row[0] as String;
+        for (final pair in row[1] as List) {
+          final singular = pair[0] as String;
+          final plural = pair[1] as String;
+          for (final form in [singular, plural]) {
+            final key = normalizeName(form);
+            final matches = _aliases[key];
+            if (matches != null && matches.length == 1 && matches.single.id == id) {
+              _germanNumberForms[key] = (singular, plural);
+            }
+          }
+        }
+      }
+    }
+  }
 
-  static const asset = 'catalog/shopping-candidates.json';
+  static const asset = 'catalog/relevance-candidates.json';
+  static const relevanceProfiles = ['supermarket', 'drugstore', 'hardware'];
   static const _numberAsset = 'catalog/german-number-forms.json';
 
   static const departments = [
@@ -35,11 +81,61 @@ class ShoppingCatalog {
     'bunch', 'pot', 'cube',
   };
 
-  final Map<String, List<CatalogProduct>> _aliases;
-  final List<String> _sortedAliases;
-  final Map<String, (String, String)> _germanNumberForms;
+  final List<CatalogProduct> _products;
+  final Map<String, List<String>> _defaultRelevance;
+  final String? _numberSource;
+  final CatalogCorrections corrections;
+  final Set<String> _suggestedIds = {};
+  final Map<String, List<CatalogProduct>> _aliases = {};
+  late final List<String> _sortedAliases;
+  final Map<String, (String, String)> _germanNumberForms = {};
 
-  static Future<ShoppingCatalog> load() async {
+  static void validateCorrection(String id, Map<String, String> decisions) {
+    if (id.isEmpty || id != id.trim() ||
+        decisions.keys.any((profile) => !relevanceProfiles.contains(profile)) ||
+        decisions.values.any((decision) => decision != 'KEEP' && decision != 'EXCLUDE')) {
+      throw ArgumentError.value(id, 'id', 'Invalid catalog correction');
+    }
+  }
+
+  List<String> defaultRelevance(String id) => _defaultRelevance[id]!;
+
+  List<String> effectiveRelevance(String id) {
+    final defaults = defaultRelevance(id);
+    return [
+      for (var i = 0; i < relevanceProfiles.length; i++)
+        corrections[id]?[relevanceProfiles[i]] ?? defaults[i],
+    ];
+  }
+
+  bool isSuggested(String id) => _suggestedIds.contains(id);
+
+  ShoppingCatalog withCorrections(CatalogCorrections corrections) =>
+      ShoppingCatalog._(_products, _defaultRelevance, _numberSource, corrections);
+
+  /// Review the complete audited catalog, including excluded concepts.
+  /// With no search, only concepts with personal corrections are shown.
+  List<CatalogProduct> reviewProducts(String input) {
+    final query = normalizeName(input);
+    final exact = <CatalogProduct>[];
+    final other = <CatalogProduct>[];
+    for (final product in _products) {
+      if (!_defaultRelevance.containsKey(product.id)) continue;
+      if (query.isEmpty) {
+        if (corrections.containsKey(product.id)) exact.add(product);
+        continue;
+      }
+      final names = [...product.german, ...product.english].map(normalizeName);
+      if (names.contains(query)) {
+        exact.add(product);
+      } else if (names.any((name) => name.contains(query))) {
+        other.add(product);
+      }
+    }
+    return [...exact, ...other];
+  }
+
+  static Future<ShoppingCatalog> load({CatalogCorrections corrections = const {}}) async {
     final catalogBytes = await rootBundle.load(asset);
     final numberBytes = await rootBundle.load(_numberAsset);
     return ShoppingCatalog.fromJson(
@@ -49,6 +145,7 @@ class ShoppingCatalog {
       germanNumberForms: utf8.decode(numberBytes.buffer.asUint8List(
         numberBytes.offsetInBytes, numberBytes.lengthInBytes,
       )),
+      corrections: corrections,
     );
   }
 
@@ -68,11 +165,16 @@ class ShoppingCatalog {
     return normalized;
   }
 
-  factory ShoppingCatalog.fromJson(String source, {String? germanNumberForms}) {
+  factory ShoppingCatalog.fromJson(
+    String source, {
+    String? germanNumberForms,
+    CatalogCorrections corrections = const {},
+  }) {
     final decoded = jsonDecode(source);
     if (decoded is! List) throw const FormatException('Expected catalog rows');
     final ids = <String>{};
-    final aliases = <String, List<CatalogProduct>>{};
+    final products = <CatalogProduct>[];
+    final relevance = <String, List<String>>{};
 
     List<String> strings(Object? value) {
       if (value is! List || value.isEmpty ||
@@ -83,7 +185,7 @@ class ShoppingCatalog {
     }
 
     for (final row in decoded) {
-      if (row is! List || row.length != 5) {
+      if (row is! List || (row.length != 5 && row.length != 6)) {
         throw const FormatException('Invalid catalog row');
       }
       final refs = strings(row[0]);
@@ -99,37 +201,23 @@ class ShoppingCatalog {
           !units.containsAll(profile) || profile.toSet().length != profile.length) {
         throw FormatException('Invalid purchase metadata: ${refs.first}');
       }
-      final product = (
+      products.add((
         id: refs.first,
         german: german,
         english: english,
         department: department,
         units: profile,
-      );
-      final names = {...german.map(normalizeName), ...english.map(normalizeName)};
-      for (final name in names) {
-        (aliases[name] ??= []).add(product);
-      }
-    }
-    final forms = <String, (String, String)>{};
-    if (germanNumberForms != null) {
-      final rows = jsonDecode(germanNumberForms) as List;
-      for (final row in rows) {
-        final id = row[0] as String;
-        for (final pair in row[1] as List) {
-          final singular = pair[0] as String;
-          final plural = pair[1] as String;
-          for (final form in [singular, plural]) {
-            final key = normalizeName(form);
-            final matches = aliases[key];
-            if (matches != null && matches.length == 1 && matches.single.id == id) {
-              forms[key] = (singular, plural);
-            }
-          }
+      ));
+      if (row.length == 6) {
+        final statuses = strings(row[5]);
+        if (statuses.length != relevanceProfiles.length ||
+            statuses.any((status) => !const {'KEEP', 'EXCLUDE', 'UNCLEAR'}.contains(status))) {
+          throw FormatException('Invalid relevance: ${refs.first}');
         }
+        relevance[refs.first] = statuses;
       }
     }
-    return ShoppingCatalog._(aliases, forms);
+    return ShoppingCatalog._(products, relevance, germanNumberForms, corrections);
   }
 
   String germanName(String name, {required bool plural}) {
@@ -173,7 +261,7 @@ class ShoppingCatalog {
       if (alias.compareTo(query) < 0) continue;
       if (!alias.startsWith(query)) break;
       for (final product in _aliases[alias]!) {
-        if (seen.contains(product.id)) continue;
+        if (!_suggestedIds.contains(product.id) || seen.contains(product.id)) continue;
         final names = languageCode == 'de' ? product.german : product.english;
         final sharedExact = alias == query && _aliases[alias]!.length > 1;
         final name = sharedExact ? input.trim() : names.firstWhere(

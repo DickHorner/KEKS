@@ -37,6 +37,8 @@ typedef ActiveTrip = ({
 
 abstract interface class ShoppingListStore {
   Future<List<ShoppingList>> loadLists();
+  Future<CatalogCorrections> loadCatalogCorrections();
+  Future<void> setCatalogCorrection(String productId, Map<String, String> decisions);
   Future<String?> selectedListId();
   Future<List<ShoppingItem>> selectList(String listId);
   Future<ShoppingList> createList(String title);
@@ -71,7 +73,7 @@ class LocalShoppingListStore implements ShoppingListStore {
   late final Future<Database> _database = _factory.openDatabase(
     _path,
     options: OpenDatabaseOptions(
-      version: 7,
+      version: 8,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await db.execute('''
@@ -100,6 +102,7 @@ class LocalShoppingListStore implements ShoppingListStore {
         ''');
         await _createTripTables(db);
         await _createSharedListTable(db);
+        await _createCatalogCorrectionsTable(db);
         await db.insert('shopping_lists', {
           'uuid': Uuid().v4(),
           'title': 'Shopping list',
@@ -124,9 +127,49 @@ class LocalShoppingListStore implements ShoppingListStore {
         }
         if (oldVersion < 6) await _createTripTables(db);
         if (oldVersion < 7) await _createSharedListTable(db);
+        if (oldVersion < 8) await _createCatalogCorrectionsTable(db);
       },
     ),
   );
+
+  static Future<void> _createCatalogCorrectionsTable(Database db) => db.execute('''
+    CREATE TABLE shopping_catalog_corrections (
+      product_id TEXT NOT NULL CHECK(length(trim(product_id)) > 0),
+      profile TEXT NOT NULL CHECK(profile IN ('supermarket', 'drugstore', 'hardware')),
+      decision TEXT NOT NULL CHECK(decision IN ('KEEP', 'EXCLUDE')),
+      PRIMARY KEY (product_id, profile)
+    )
+  ''');
+
+  @override
+  Future<CatalogCorrections> loadCatalogCorrections() async {
+    final db = await _database;
+    final rows = await db.query('shopping_catalog_corrections',
+      orderBy: 'product_id, profile');
+    final corrections = <String, Map<String, String>>{};
+    for (final row in rows) {
+      (corrections[row['product_id'] as String] ??= {})[row['profile'] as String] =
+          row['decision'] as String;
+    }
+    return corrections;
+  }
+
+  @override
+  Future<void> setCatalogCorrection(String productId, Map<String, String> decisions) async {
+    ShoppingCatalog.validateCorrection(productId, decisions);
+    final db = await _database;
+    await db.transaction((txn) async {
+      await txn.delete('shopping_catalog_corrections',
+        where: 'product_id = ?', whereArgs: [productId]);
+      for (final entry in decisions.entries) {
+        await txn.insert('shopping_catalog_corrections', {
+          'product_id': productId,
+          'profile': entry.key,
+          'decision': entry.value,
+        });
+      }
+    });
+  }
 
   static Future<void> _createSharedListTable(Database db) => db.execute('''
     CREATE TABLE shopping_shared_lists (

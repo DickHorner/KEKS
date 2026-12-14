@@ -46,6 +46,49 @@ void main() {
         containsAll(['household', 'non_food']));
   });
 
+  test('Applies profile corrections by concept identity and retains item metadata', () async {
+    final catalog = await ShoppingCatalog.load();
+    const milk = 'atlas:milk';
+    const lemonade = 'shopify:fb-1-5-2';
+    expect(catalog.defaultRelevance(milk), ['KEEP', 'EXCLUDE', 'EXCLUDE']);
+    expect(catalog.defaultRelevance(lemonade), ['EXCLUDE', 'EXCLUDE', 'EXCLUDE']);
+    expect(catalog.reviewProducts('Limonade').first.id, lemonade);
+    expect(catalog.lookup('Limonade'), isNull);
+    final corrected = catalog.withCorrections({
+      milk: {'supermarket': 'EXCLUDE'},
+      lemonade: {'supermarket': 'KEEP'},
+    });
+    expect(corrected.isSuggested(milk), isFalse);
+    expect(corrected.lookup('Milk')?.id, milk);
+    expect(corrected.suggest('Milk', 'en').any((choice) => choice.product.id == milk), isFalse);
+    expect(corrected.effectiveRelevance(lemonade), ['KEEP', 'EXCLUDE', 'EXCLUDE']);
+    expect(corrected.suggest('Limonade', 'de').first.product.id, lemonade);
+    expect(corrected.suggest('Lemonade', 'en').first.product.id, lemonade);
+    expect(corrected.lookup('Limonade')?.department, 'drinks');
+    expect(corrected.reviewProducts('').map((product) => product.id),
+        unorderedEquals([milk, lemonade]));
+    expect(corrected.withCorrections({}).isSuggested(milk), isTrue);
+    expect(corrected.withCorrections({}).lookup('Limonade'), isNull);
+    expect(catalog.isSuggested(milk), isTrue);
+  });
+
+  test('Keeps explicit decisions through a revised catalog with the same stable ID', () {
+    const corrections = {
+      'atlas:one': {'supermarket': 'KEEP', 'hardware': 'EXCLUDE'},
+    };
+    final revised = ShoppingCatalog.fromJson(jsonEncode([
+      [['atlas:one'], ['Neuer Name'], ['New name'], 'dairy', ['l'],
+        ['EXCLUDE', 'UNCLEAR', 'KEEP']],
+    ]), corrections: corrections);
+    expect(revised.effectiveRelevance('atlas:one'), ['KEEP', 'UNCLEAR', 'EXCLUDE']);
+    expect(revised.suggest('New name', 'en').single.product.id, 'atlas:one');
+    expect(revised.corrections, corrections);
+    expect(revised.withCorrections({}).effectiveRelevance('atlas:one'),
+        ['EXCLUDE', 'UNCLEAR', 'KEEP']);
+    expect(() => revised.withCorrections({'atlas:one': {'other': 'KEEP'}}),
+        throwsArgumentError);
+  });
+
   test('Offers literal comb choices for personal and pet care', () async {
     final catalog = await ShoppingCatalog.load();
     for (final name in ['Kamm', 'Kämme', 'Comb', 'Combs']) {
@@ -103,8 +146,16 @@ void main() {
     expect(catalog.suggest('aquarellbl', 'de').first.name, 'Aquarellblock');
     expect(catalog.suggest('watercolor pa', 'en').first.name, 'Watercolor Pad');
 
-    final toner = catalog.lookup('Toner Cartridge');
-    final ink = catalog.lookup('Nachfülltinte');
+    // #37 intentionally excludes these stationery concepts by default.
+    // Their original identities and purchase metadata remain correctable.
+    expect(catalog.lookup('Toner Cartridge'), isNull);
+    expect(catalog.lookup('Nachfülltinte'), isNull);
+    final restored = catalog.withCorrections({
+      'shopify:el-13-3-1-7#toner': {'hardware': 'KEEP'},
+      'shopify:el-13-3-1-6#refill-ink': {'hardware': 'KEEP'},
+    });
+    final toner = restored.lookup('Toner Cartridge');
+    final ink = restored.lookup('Nachfülltinte');
     expect(toner?.units.first, 'piece');
     expect(ink?.units.first, 'bottle');
     expect(toner?.id, isNot(ink?.id));
@@ -119,7 +170,11 @@ void main() {
     expect(art?.units.first, 'ml');
     expect(art?.id, isNot(coating?.id));
     expect(catalog.lookup('Acrylic Sealant')?.units.first, 'tube');
-    expect(catalog.suggest('acryltin', 'de').first.name, 'Acryltinte');
+    expect(catalog.suggest('acryltin', 'de'), isEmpty);
+    final restored = catalog.withCorrections({
+      'shopify:ae-2-1-2-3-3-1': {'hardware': 'KEEP'},
+    });
+    expect(restored.suggest('acryltin', 'de').first.name, 'Acryltinte');
     expect(catalog.lookup('Woodworking Glue')?.units,
         ['bottle', 'g', 'ml']);
   });
