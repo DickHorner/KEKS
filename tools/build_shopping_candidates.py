@@ -6,6 +6,7 @@ import unicodedata
 from collections import defaultdict
 
 from build_shopify_candidates import CANDIDATES as SHOPIFY, DEPARTMENTS, UNITS
+from build_shopping_areas import AREAS, RULES, OVERRIDES, build_areas, encode_areas
 from import_ingredient_atlas import (
     DESTINATION, ROOT, encode_vocabulary, git_blob_hash,
 )
@@ -179,6 +180,9 @@ def unfiltered_candidates():
 def main():
     reviewed = review_candidates(unfiltered_candidates(), json.loads(RELEVANCE.read_bytes()),
                                  json.loads(RELEVANCE_OVERRIDES.read_bytes()))
+    areas = build_areas(reviewed, json.loads(RULES.read_bytes()),
+                        json.loads(OVERRIDES.read_bytes()), PROFILES)
+    AREAS.write_bytes(encode_areas(areas))
     RELEVANCE_CANDIDATES.write_bytes(encode_vocabulary(reviewed))
     rows = [row[:5] for row in reviewed if "KEEP" in row[5]]
     payload = encode_vocabulary(rows)

@@ -96,32 +96,26 @@ Nur freigegebene KEEP-Konzepte in den jeweiligen Standardumfang; EXCLUDE nicht a
 
 ### [#38 — Shopping-first 3/5: Einkaufsbereiche statt Produkttaxonomie](https://github.com/DickHorner/KEKS/issues/38)
 
-Teil von #35. Vorgänger: #37.
+Teil von #35, nach #37. Der aktuelle Qualitätsvertrag in #35/#38 ersetzt
+die früheren Vorschläge für externe Regalbelege, Prozentgates und
+menschliche Einzelklassifikationsprüfung.
 
-#### Auftrag und Abnahme
-Blockiert bis Bereinigung freigegeben. Familien/Varianten systematisch auf räumlich zusammengehörige Bereiche abbilden. Eier getrennt von Kühlmilch; H-Milch, Backbedarf, gekühlte Convenience, Trockenware und TK differenzieren. Mehrdeutigkeit explizit dokumentieren; plausible Standardreihenfolge genügt, keine Grundrissstudie. #32/#34 und #33 berücksichtigen. Vollständiges Mapping mit Konfliktliste, stabilen IDs, DE/EN-Bezeichnungen und menschlicher Freigabe; keine neue Runtime-Architektur.
+Fachliche, vollständige Zuordnung zu typischen stationären
+Einkaufsbereichen je Profil; Produktform/Lagerzustand vor Taxonomie,
+explizite stabile Korrekturen vor generierten Defaults. Ein Bereich je
+Konzept/Profil; unqualifizierte Namen mit plausibler, dokumentierter
+Zuordnung oder Sonstiges. Zweisprachige IDs und Reihenfolge, Kernkontraste
+(Mehl/Backpulver, Eier/Frischmilch/H-Milch, trockene/frische/TK-Formen)
+technisch regressionsprüfen. Keine neue UI, DB oder Profilpersistenz.
 
-Stop nach dokumentiertem Ergebnis; nächster Slice erst nach Freigabe.
-
-#### Sortiervertrag
-Primär: Ort, an dem die konkret bezeichnete Produktform im typischen stationären Einkauf gefunden wird. Nicht botanische Herkunft, Zutaten, Ernährungsform oder Shopify-Elternkategorie. Eine sichtbare Gruppe entspricht einem zusammenhängenden typischen Einkaufsbereich; Untergruppen nur wenn ein separater Gang/Regalbereich plausibel belegt ist. Reihenfolge sekundär, kein Anspruch auf universelle Filialroute.
-Priorität: gespeicherte Nutzerzuordnung > explizite Produktform/Lagerzustand > spezifische homogene Quellfamilie > übergeordnete homogene Familie > belegter Standard für unqualifizierten Namen > Sonstiges/Prüffall. Konflikte zwischen Quellen nicht still auflösen. Kühlzustand nicht aus bloßer Produktart erfinden. Mehrdeutige Produkte mit begründetem Default und Korrekturmöglichkeit; keine Mehrfachanzeige desselben Listeneintrags.
-#### Zielbereiche Supermarkt (verbindliche Ausgangsregeln, Zusammenlegung/Split nur begründet)
-- Obst/Gemüse: frische unverarbeitete Ware; Konserven/TK getrennt.
-- Brot/Backwaren: kaufbares fertiges Brot/Brötchen; Backzutaten: Mehl, Backpulver, Trockenhefe, Backmischung, Backdekor; frische Hefe zum belegten Kühlbereich.
-- Trockenware: trockene Nudeln, Reis, Hülsenfrüchte; Konserven/Gläser: haltbar eingelegte Ware, Dosentomaten; haltbare Fertiggerichte: Instantgerichte und verzehrfertige ungekühlte Mahlzeiten, sofern separater Bereich belegt.
-- Würzen/Öle: Gewürze, Speiseöle, Essig, Würzsaucen; Frühstück: Müsli, Marmelade, Brotaufstrich; Kaffee/Tee/Kakao; Süßwaren/Knabberartikel.
-- Eier: Schaleneier separat von Kühlmilch; haltbare Milch/Pflanzendrinks separat von gekühlter Milch. Kühlmilchprodukte: Frischmilch, Joghurt, Quark, Butter; Käse und Aufschnitt nur separat, wenn räumlich sinnvoll. Fleisch/Fisch: frische Ware; geräucherte/konservierte Formen nach tatsächlichem Regal.
-- Gekühlte Convenience: frische Ravioli/Tortellini, Fertigteige, gekühlte Fertiggerichte; gekühlte Feinkost: z.B. fertige Salate/Dips, falls eigener Bereich; To-go: Sandwiches/ready-to-eat nur bei belegtem separatem Bereich, sonst passende Kühlgruppe.
-- TK: alle ausdrücklich tiefgekühlten Formen, auch Pizza, Gemüse und Eis; Getränke: übliche ungekühlte Getränke, Alkohol separat sofern eigener Bereich.
-- Haushaltspapier/Folien/Beutel, Waschen/Reinigen, Körperpflege, Baby, Tier, allgemeine Haushaltswaren: getrennt soweit übliche Regalbereiche; Backpapier nach belegtem Default, keine Doppelanzeige.
-Drogerie: Haarpflege, Körperpflege, Zahnpflege, Gesicht/Kosmetik, Haushalt/Reinigung, Baby, Tier als Ausgangsbereiche. Baumarkt: Befestigung, Werkzeuge, Elektro, Farbe, Garten als Ausgangsbereiche. #33 implementiert Profile später; hier nur fachliche Zuordnung, keine neue UI/DB.
-#### Prüfverfahren und Abnahme
-- [ ] Vollständige Tabelle aller KEEP-Konzepte mit Zielbereich je relevantem Sortiment, Regel-ID, Beleg, Konflikt/Default; genau eine wirksame Standardgruppe je Konzept/Profil.
-- [ ] Für jede Gruppe mindestens zwei unabhängige stationäre Sortiments-/Regalbelege oder dokumentierte direkte Beobachtungen; keine umfassende Grundrissstudie nötig. Belege für Zusammengehörigkeit und Abgrenzung, nicht nur Online-Taxonomie.
-- [ ] Vor Mapping unabhängige Paar-/Kontrasttests festlegen: Mehl+Backpulver zusammen; Eier≠Frischmilch; H-Milch≠Frischmilch; trockene/frische/TK-Pasta getrennt; frische/Dosen/TK-Tomaten getrennt; Waschmittel≠Kochgeschirr. Mindestens 10 weitere Paare je Geschäftsart aus tatsächlichen Sortimenten, erwartete Beziehung unabhängig begründen.
-- [ ] 100% der genannten Kernkontraste korrekt; mindestens 95% der unabhängig belegten Paarbeziehungen je Geschäftsart korrekt; alle Fehler dokumentiert und kritische Fehlgruppierungen behoben. Keine erzwungene Trennung, wenn stationäre Belege gerade Zusammengehörigkeit zeigen; solche Konflikte vor Testfreigabe klären.
-- [ ] Keine unaufgelösten Konflikte als sichere Zuordnung; Defaults und Sonstiges ausdrücklich freigegeben. Maintainer bestätigt Granularität und plausible Reihenfolge.
+Die fachliche Regeldatei, Override-Datei, vollständige Projektion,
+Default-/Konfliktentscheidungen und Grenzen sind in
+[catalog/SHOPPING-AREAS.md](../catalog/SHOPPING-AREAS.md) dokumentiert.
+#33 übernimmt die spätere Profilwahl und Darstellung; gespeicherte
+manuelle Zuordnungen haben Vorrang. #40 prüft die integrierte
+Runtime-Semantik und Doppelanzeige. Die bisherigen Department-IDs
+und Korrekturfunktionen bleiben bis dahin unverändert.
+Stop nach dokumentiertem Ergebnis und Maintainer-Merge.
 
 ### [#39 — Shopping-first 4/5: Alltagslücken im Katalog schließen](https://github.com/DickHorner/KEKS/issues/39)
 
