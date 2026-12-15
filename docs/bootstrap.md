@@ -30,7 +30,10 @@ Production acceptance remains open in #21; see
 [shared-list emulator](shared-list-emulator.md) and
 [cloud setup and live-test plan](firestore-live-test.md).
 
-Use Flutter 3.50.1 and JDK 17. The Android scaffold and application dependency
+Use Flutter 3.50.1 and JDK 21 for Android builds. Android Lint in the
+pinned toolchain calls the Java 21 List.removeLast API when analyzing
+FlutterFire release plugins; keep the lint checks enabled. The app's
+Java/Kotlin compilation target remains 17. The Android scaffold and application dependency
 lockfile are versioned. From a clean checkout run:
 
 ```sh

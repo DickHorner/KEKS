@@ -87,7 +87,7 @@ class KeksApp extends StatelessWidget {
             settings: const RouteSettings(name: '/'),
             builder: (_) => home,
           ),
-          if (invitation != null) invitation,
+          ?invitation,
         ];
       },
       theme: ThemeData(colorSchemeSeed: const Color(0xFF2D6A4F)),
