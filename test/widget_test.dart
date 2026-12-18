@@ -398,6 +398,27 @@ void main() {
     expect(itemRow('Private item'), findsOneWidget);
   });
 
+  for (final initialRoute in ['/', '/unknown']) {
+    testWidgets('Sharing-enabled startup falls back to the planner for $initialRoute', (tester) async {
+      binding.platformDispatcher.defaultRouteNameTestValue = initialRoute;
+      addTearDown(binding.platformDispatcher.clearDefaultRouteNameTestValue);
+      await store.addItem('default', 'Private item');
+      await tester.pumpWidget(KeksApp(
+        store: store,
+        onGenerateRoute: (_) => null,
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byType(ShoppingListPage), findsOneWidget);
+      expect(itemRow('Private item'), findsOneWidget);
+      Navigator.of(tester.element(find.byType(ShoppingListPage))).pushNamed<void>('/');
+      await tester.pumpAndSettle();
+      expect(itemRow('Private item'), findsOneWidget);
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(itemRow('Private item'), findsOneWidget);
+    });
+  }
+
   testWidgets('Article name opens details and only its checkbox checks it off', (tester) async {
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();

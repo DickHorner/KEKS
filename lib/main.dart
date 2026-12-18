@@ -79,6 +79,7 @@ class KeksApp extends StatelessWidget {
       title: 'K.E.K.S.',
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('en'), Locale('de')],
+      routes: onGenerateRoute == null ? const {} : {'/': (_) => home},
       onGenerateRoute: onGenerateRoute,
       onGenerateInitialRoutes: onGenerateRoute == null ? null : (initialRoute) {
         final invitation = onGenerateRoute!(RouteSettings(name: initialRoute));
@@ -95,7 +96,7 @@ class KeksApp extends StatelessWidget {
         colorSchemeSeed: const Color(0xFF2D6A4F),
         brightness: Brightness.dark,
       ),
-      home: home,
+      home: onGenerateRoute == null ? home : null,
     );
   }
 }
