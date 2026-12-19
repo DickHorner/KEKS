@@ -39,6 +39,10 @@ typedef ActiveTrip = ({
 
 abstract interface class ShoppingListStore {
   Future<List<ShoppingList>> loadLists();
+  Future<List<ShoppingList>> loadTrashedLists();
+  Future<void> trashList(String listId);
+  Future<void> restoreList(String listId);
+  Future<void> emptyTrash();
   Future<CatalogCorrections> loadCatalogCorrections();
   Future<void> setCatalogCorrection(String productId, Map<String, String> decisions);
   Future<String?> selectedListId();
@@ -81,7 +85,7 @@ class LocalShoppingListStore implements ShoppingListStore {
   late final Future<Database> _database = _factory.openDatabase(
     _path,
     options: OpenDatabaseOptions(
-      version: 10,
+      version: 11,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await db.execute('''
@@ -90,7 +94,8 @@ class LocalShoppingListStore implements ShoppingListStore {
             title TEXT NOT NULL,
             profile TEXT NOT NULL DEFAULT 'general'
               CHECK(profile IN ('general', 'supermarket', 'drugstore', 'hardware')),
-            timestamp INTEGER NOT NULL
+            timestamp INTEGER NOT NULL,
+            trashed_at INTEGER
           )
         ''');
         await db.execute('''
@@ -145,6 +150,9 @@ class LocalShoppingListStore implements ShoppingListStore {
               CHECK(profile IN ('general', 'supermarket', 'drugstore', 'hardware'))''');
         }
         if (oldVersion < 10) await _createItemPlacementsTable(db);
+        if (oldVersion < 11) {
+          await db.execute('ALTER TABLE shopping_lists ADD COLUMN trashed_at INTEGER');
+        }
       },
     ),
   );
@@ -199,6 +207,7 @@ class LocalShoppingListStore implements ShoppingListStore {
   Future<void> setSharedItemPlacement(String listId, String name, ItemPlacement placement) async {
     final db = await _database;
     await db.transaction((txn) async {
+      await _requireNotTrashed(txn, listId);
       final refs = await txn.query('shopping_shared_lists',
         columns: ['list_uuid'], where: 'list_uuid = ?', whereArgs: [listId]);
       if (refs.isEmpty) throw StateError('Shared list not found');
@@ -316,11 +325,17 @@ class LocalShoppingListStore implements ShoppingListStore {
   }
 
   @override
-  Future<List<ShoppingList>> loadLists() async {
+  Future<List<ShoppingList>> loadLists() => _loadLists(trashed: false);
+
+  @override
+  Future<List<ShoppingList>> loadTrashedLists() => _loadLists(trashed: true);
+
+  Future<List<ShoppingList>> _loadLists({required bool trashed}) async {
     final db = await _database;
     final rows = await db.query(
       'shopping_lists',
       columns: ['uuid', 'title', 'profile'],
+      where: trashed ? 'trashed_at IS NOT NULL' : 'trashed_at IS NULL',
       orderBy: 'rowid',
     );
     return [
@@ -330,7 +345,49 @@ class LocalShoppingListStore implements ShoppingListStore {
     ];
   }
 
+  @override
+  Future<void> trashList(String listId) async {
+    final db = await _database;
+    await db.transaction((txn) async {
+      if (await _hasActiveTrip(txn, listId)) {
+        throw StateError('Finish the active trip before removing the list');
+      }
+      final updated = await txn.update('shopping_lists',
+        {'trashed_at': DateTime.now().millisecondsSinceEpoch},
+        where: 'uuid = ? AND trashed_at IS NULL', whereArgs: [listId]);
+      if (updated != 1) throw StateError('Active shopping list not found');
+      final selected = await txn.delete('shopping_selection',
+        where: 'list_uuid = ?', whereArgs: [listId]);
+      if (selected == 0) return;
+      final next = await txn.query('shopping_lists', columns: ['uuid'],
+        where: 'trashed_at IS NULL', orderBy: 'rowid', limit: 1);
+      if (next.isNotEmpty) await _saveSelection(txn, next.single['uuid'] as String);
+    });
+  }
+
+  @override
+  Future<void> restoreList(String listId) async {
+    final db = await _database;
+    final updated = await db.update('shopping_lists', {'trashed_at': null},
+      where: 'uuid = ? AND trashed_at IS NOT NULL', whereArgs: [listId]);
+    if (updated != 1) throw StateError('Trashed shopping list not found');
+  }
+
+  @override
+  Future<void> emptyTrash() async {
+    final db = await _database;
+    // The existing foreign keys cascade only from these local list headers.
+    await db.delete('shopping_lists', where: 'trashed_at IS NOT NULL');
+  }
+
+  Future<void> _requireNotTrashed(DatabaseExecutor db, String listId) async {
+    final rows = await db.query('shopping_lists', columns: ['uuid'],
+      where: 'uuid = ? AND trashed_at IS NOT NULL', whereArgs: [listId]);
+    if (rows.isNotEmpty) throw StateError('Shopping list is in the trash');
+  }
+
   Future<void> _requirePrivateList(DatabaseExecutor db, String listId) async {
+    await _requireNotTrashed(db, listId);
     final refs = await db.query('shopping_shared_lists',
       columns: ['list_uuid'], where: 'list_uuid = ?', whereArgs: [listId]);
     if (refs.isNotEmpty) throw StateError('Use the shared list backend');
@@ -388,6 +445,12 @@ class LocalShoppingListStore implements ShoppingListStore {
         final rows = await txn.query('shopping_lists',
           where: 'uuid = ?', whereArgs: [existing['list_uuid']]);
         final row = rows.single;
+        if (row['trashed_at'] != null) {
+          if (localId != null) throw StateError('Shopping list is in the trash');
+          // Explicitly accepting an invitation can restore an existing binding.
+          await txn.update('shopping_lists', {'trashed_at': null},
+            where: 'uuid = ?', whereArgs: [row['uuid']]);
+        }
         return (uuid: row['uuid'] as String, title: row['title'] as String,
           profile: row['profile'] as String);
       }
@@ -399,7 +462,7 @@ class LocalShoppingListStore implements ShoppingListStore {
           columns: ['list_uuid'], where: 'list_uuid = ?', whereArgs: [id]);
         if (attached.isNotEmpty) throw StateError('Shopping list already shared');
         final rows = await txn.query('shopping_lists',
-          where: 'uuid = ?', whereArgs: [id]);
+          where: 'uuid = ? AND trashed_at IS NULL', whereArgs: [id]);
         if (rows.isEmpty) throw StateError('Shopping list not found');
         if (await _hasActiveTrip(txn, id)) {
           throw StateError('Finish the active trip before sharing');
@@ -427,6 +490,7 @@ class LocalShoppingListStore implements ShoppingListStore {
   Future<void> selectSharedList(String listId) async {
     final db = await _database;
     await db.transaction((txn) async {
+      await _requireNotTrashed(txn, listId);
       final refs = await txn.query('shopping_shared_lists',
         columns: ['list_uuid'], where: 'list_uuid = ?', whereArgs: [listId]);
       if (refs.isEmpty) throw StateError('Shared list not found');
@@ -464,7 +528,7 @@ class LocalShoppingListStore implements ShoppingListStore {
     // This is a device-local display preference, including for shared lists.
     // Never read or write shared item rows here.
     final updated = await db.update('shopping_lists', {'profile': profile},
-      where: 'uuid = ?', whereArgs: [listId]);
+      where: 'uuid = ? AND trashed_at IS NULL', whereArgs: [listId]);
     if (updated != 1) throw StateError('Shopping list not found');
   }
 

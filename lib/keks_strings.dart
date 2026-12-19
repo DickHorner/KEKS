@@ -58,6 +58,18 @@ class KeksStrings {
 
   String get shoppingList => _de ? 'Einkaufsliste' : 'Shopping list';
   String get newList => _de ? 'Neue Liste' : 'New list';
+  String get noLists => _de ? 'Keine aktiven Listen.' : 'No active lists.';
+  String get trash => _de ? 'Papierkorb' : 'Trash';
+  String get moveToTrash => _de ? 'In den Papierkorb verschieben' : 'Move to trash';
+  String get restoreList => _de ? 'Wiederherstellen' : 'Restore';
+  String get emptyTrash => _de ? 'Papierkorb leeren' : 'Empty trash';
+  String get trashEmpty => _de ? 'Der Papierkorb ist leer.' : 'Trash is empty.';
+  String get trashFailed => _de
+      ? 'Liste konnte nicht entfernt werden. Beende ggf. den laufenden Einkauf.'
+      : 'Could not remove the list. Finish the active shopping trip if necessary.';
+  String get emptyTrashWarning => _de
+      ? 'Alle Listen im Papierkorb und ihre lokalen Daten werden endgültig gelöscht. Geteilte Listen bleiben für andere Mitglieder erhalten. Zum erneuten Hinzufügen brauchst Du eine gültige Einladung.'
+      : 'All lists in trash and their local data will be permanently deleted. Shared lists remain available to other members. You need a valid invitation to add them again.';
   String get listName => _de ? 'Listenname' : 'List name';
   String get enterListName =>
       _de ? 'Gib einen Listennamen ein.' : 'Enter a list name.';

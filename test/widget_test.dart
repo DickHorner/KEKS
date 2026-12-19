@@ -12,6 +12,8 @@ import 'package:keks/shopping_list_store.dart';
 class TestStore implements ShoppingListStore {
   final lists = <ShoppingList>[(uuid: 'default', title: 'Shopping list', profile: ShoppingCatalog.defaultProfile)];
   final itemsByList = <String, List<ShoppingItem>>{'default': []};
+  final trashedIds = <String>{};
+  int _nextList = 1;
   List<ShoppingItem> get items => itemsByList['default']!;
   bool failWrites = false;
   String? failLoadFor;
@@ -129,12 +131,41 @@ class TestStore implements ShoppingListStore {
   Future<List<TripEntry>> tripEntries(int tripId) async => List.of(trips[tripId].entries);
 
   @override
-  Future<List<ShoppingList>> loadLists() async => List.of(lists);
+  Future<List<ShoppingList>> loadLists() async =>
+      lists.where((list) => !trashedIds.contains(list.uuid)).toList();
+
+  @override
+  Future<List<ShoppingList>> loadTrashedLists() async =>
+      lists.where((list) => trashedIds.contains(list.uuid)).toList();
+
+  @override
+  Future<void> trashList(String listId) async {
+    if (failWrites) throw StateError('Write failed');
+    trashedIds.add(listId);
+    if (selection == listId) selection = (await loadLists()).firstOrNull?.uuid;
+  }
+
+  @override
+  Future<void> restoreList(String listId) async {
+    if (failWrites) throw StateError('Write failed');
+    trashedIds.remove(listId);
+  }
+
+  @override
+  Future<void> emptyTrash() async {
+    if (failWrites) throw StateError('Write failed');
+    lists.removeWhere((list) => trashedIds.contains(list.uuid));
+    for (final id in trashedIds) {
+      itemsByList.remove(id);
+      placementsByList.remove(id);
+    }
+    trashedIds.clear();
+  }
 
   @override
   Future<ShoppingList> createList(String title, {String profile = ShoppingCatalog.defaultProfile}) async {
     if (failWrites) throw StateError('Write failed');
-    final list = (uuid: 'list-${lists.length}', title: title.trim(), profile: profile);
+    final list = (uuid: 'list-${_nextList++}', title: title.trim(), profile: profile);
     lists.add(list);
     itemsByList[list.uuid] = [];
     selection = list.uuid;
@@ -1238,6 +1269,150 @@ void main() {
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Share or join a list'), findsNothing);
+  });
+
+  testWidgets('Last list can be trashed, restored and permanently removed after confirmation', (tester) async {
+    await store.addItem('default', 'Milk');
+    var joinOpened = false;
+    await tester.pumpWidget(KeksApp(store: store, openSharing: (_, list) {
+      expect(list, isNull);
+      joinOpened = true;
+    }));
+    await tester.pumpAndSettle();
+    expect(itemRow('Milk'), findsOneWidget);
+
+    Future<void> menu(String name) async {
+      await tester.tap(find.byKey(const ValueKey('list-actions')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+    }
+
+    store.failWrites = true;
+    await menu('Move to trash');
+    expect(itemRow('Milk'), findsOneWidget);
+    expect(await store.loadTrashedLists(), isEmpty);
+    store.failWrites = false;
+    await menu('Move to trash');
+    expect(find.text('No active lists.'), findsOneWidget);
+    expect(itemRow('Milk'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(await store.loadLists(), isEmpty);
+    expect(await store.loadTrashedLists(), hasLength(1));
+    await tester.tap(find.byTooltip('Share or join a list'));
+    expect(joinOpened, isTrue);
+
+    await menu('Trash');
+    expect(find.widgetWithText(ListTile, 'Shopping list'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Restore'));
+    await tester.pumpAndSettle();
+    expect(find.text('Trash is empty.'), findsOneWidget);
+    expect(find.text('Change could not be saved.'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(itemRow('Milk'), findsOneWidget);
+
+    await menu('Move to trash');
+    await menu('Trash');
+    await tester.tap(find.widgetWithText(FilledButton, 'Empty trash'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(await store.loadTrashedLists(), hasLength(1));
+    await tester.tap(find.widgetWithText(FilledButton, 'Empty trash'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Empty trash'));
+    await tester.pumpAndSettle();
+    expect(find.text('Trash is empty.'), findsOneWidget);
+    expect(store.itemsByList.containsKey('default'), isFalse);
+    expect(find.text('Change could not be saved.'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('No active lists.'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'New list'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Fresh');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fresh'), findsOneWidget);
+    expect(await store.loadLists(), hasLength(1));
+  });
+
+  testWidgets('Empty trash remains usable for retry with the save error visible', (tester) async {
+    await store.trashList('default');
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('list-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trash'));
+    await tester.pumpAndSettle();
+
+    final empty = find.widgetWithText(FilledButton, 'Empty trash');
+    final confirm = find.widgetWithText(TextButton, 'Empty trash');
+    store.failWrites = true;
+    await tester.tap(empty);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(await store.loadTrashedLists(), hasLength(1));
+    expect(find.text('Change could not be saved.'), findsOneWidget);
+    final error = find.byType(SnackBar);
+    expect(error, findsOneWidget);
+    expect(tester.getRect(error).bottom, lessThanOrEqualTo(tester.getRect(empty).top));
+    expect(empty.hitTestable(), findsOneWidget);
+
+    store.failWrites = false;
+    await tester.tap(empty);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(await store.loadTrashedLists(), isEmpty);
+    expect(find.text('Trash is empty.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Trashing a shared list stops its view and restoring uses Firestore again', (tester) async {
+    final shared = await store.createList('Weekend');
+    await store.addItem(shared.uuid, 'Archived');
+    final ref = (localId: shared.uuid, remoteId: 'owner_remote', accountUid: 'guest');
+    const remote = (name: 'Live item', status: ShoppingItemStatus.visible,
+      quantity: null, unit: '', department: null, note: '');
+    final sharing = TestSharedLists(store, ref, [remote]);
+    addTearDown(sharing.dispose);
+    await tester.pumpWidget(KeksApp(store: store, sharedLists: sharing));
+    await tester.pumpAndSettle();
+    expect(itemRow('Live item'), findsOneWidget);
+
+    Future<void> menu(String name) async {
+      await tester.tap(find.byKey(const ValueKey('list-actions')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+    }
+
+    await menu('Move to trash');
+    expect(itemRow('Live item'), findsNothing);
+    expect(find.text('Archived'), findsNothing);
+    expect(sharing.watchedReferences, [ref]);
+    expect(sharing.additions, isEmpty);
+    expect(sharing.updates, isEmpty);
+    await menu('Trash');
+    await tester.tap(find.widgetWithText(TextButton, 'Restore'));
+    await tester.pumpAndSettle();
+    expect(find.text('Trash is empty.'), findsOneWidget);
+    expect(find.text('Change could not be saved.'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Weekend (shared)').last);
+    await tester.pumpAndSettle();
+    expect(itemRow('Live item'), findsOneWidget);
+    expect(find.text('Archived'), findsNothing);
+    expect(sharing.watchedReferences, [ref, ref]);
+    expect(sharing.updates, isEmpty);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('Creates and switches between independent lists', (tester) async {
