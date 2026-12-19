@@ -1307,6 +1307,7 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Restore'));
     await tester.pumpAndSettle();
     expect(find.text('Trash is empty.'), findsOneWidget);
+    expect(find.text('Change could not be saved.'), findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(itemRow('Milk'), findsOneWidget);
@@ -1324,6 +1325,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Trash is empty.'), findsOneWidget);
     expect(store.itemsByList.containsKey('default'), isFalse);
+    expect(find.text('Change could not be saved.'), findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('No active lists.'), findsOneWidget);
@@ -1335,6 +1337,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Fresh'), findsOneWidget);
     expect(await store.loadLists(), hasLength(1));
+  });
+
+  testWidgets('Empty trash remains usable for retry with the save error visible', (tester) async {
+    await store.trashList('default');
+    await tester.pumpWidget(KeksApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('list-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trash'));
+    await tester.pumpAndSettle();
+
+    final empty = find.widgetWithText(FilledButton, 'Empty trash');
+    final confirm = find.widgetWithText(TextButton, 'Empty trash');
+    store.failWrites = true;
+    await tester.tap(empty);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(await store.loadTrashedLists(), hasLength(1));
+    expect(find.text('Change could not be saved.'), findsOneWidget);
+    final error = find.byType(SnackBar);
+    expect(error, findsOneWidget);
+    expect(tester.getRect(error).bottom, lessThanOrEqualTo(tester.getRect(empty).top));
+    expect(empty.hitTestable(), findsOneWidget);
+
+    store.failWrites = false;
+    await tester.tap(empty);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(await store.loadTrashedLists(), isEmpty);
+    expect(find.text('Trash is empty.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Trashing a shared list stops its view and restoring uses Firestore again', (tester) async {
@@ -1365,6 +1400,8 @@ void main() {
     await menu('Trash');
     await tester.tap(find.widgetWithText(TextButton, 'Restore'));
     await tester.pumpAndSettle();
+    expect(find.text('Trash is empty.'), findsOneWidget);
+    expect(find.text('Change could not be saved.'), findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.byType(DropdownButton<String>));
