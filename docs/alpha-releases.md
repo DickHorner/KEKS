@@ -10,7 +10,8 @@ Manual dispatch runs the full checks and builds. Merging to main does
 not trigger another build. Automatic PR runs never publish releases. An ARM64 alpha
 prerelease requires a maintainer-triggered workflow_dispatch on main with
 nonempty user-facing release notes. The alpha job also requires the public
-certificate fingerprint and a successful build in the same run.
+certificate fingerprint and a successful Firebase-configured build in the
+same run. Without valid Firebase client configuration, alpha publication fails.
 No extra Flutter build or runtime dependency is needed: Android SDK apksigner replaces the
 temporary debug signature of the optimized APK and verifies the result,
 including package ID, architecture, version and certificate.
@@ -56,6 +57,14 @@ in Settings > Secrets and variables > Actions. The key must have alias
 keks. No personal access token is stored for the workflow; the publishing
 job uses its scoped GITHUB_TOKEN.
 
+For Firestore, add a repository Actions secret `KEKS_FIREBASE_CONFIG`
+containing the complete Android `google-services.json` (public client
+metadata, never a service-account key). Every published alpha is built with
+this configuration and the existing parser test checks it before packaging.
+Keep the Firebase project unchanged once shared lists exist. Private lists
+remain local; normal PR and manual CI-only builds do not receive the config.
+See [the Firebase setup and acceptance guide](firestore-live-test.md).
+
 ## Publish a user-facing alpha
 
 When a tested change (including a meaningful reliability or security fix)
@@ -77,12 +86,6 @@ gh workflow run flutter.yml --repo DickHorner/KEKS --ref main \
 
 Replace the placeholder with actual release notes. No manual signing,
 tag creation or Obtainium configuration change is needed.
-
-For a controlled Firebase test, select `cloud_test` on `main` and leave
-`release_notes` empty. The APK is signed with the same alpha certificate
-but delivered only via the `keks-cloud-test-signed` workflow artifact;
-see [the cloud test guide](firestore-live-test.md). Do not install a later
-local-only alpha over a cloud-test installation with shared references.
 
 ## Install / update
 

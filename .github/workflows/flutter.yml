@@ -8,11 +8,6 @@ on:
         required: false
         type: string
         default: ''
-      cloud_test:
-        description: 'Build a signed Firebase test APK (artifact only; no release)'
-        required: false
-        type: boolean
-        default: false
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -24,15 +19,6 @@ jobs:
     outputs:
       alpha_version: ${{ steps.arm64.outputs.version }}
     steps:
-      - name: Validate cloud test dispatch
-        if: inputs.cloud_test
-        env:
-          RELEASE_NOTES: ${{ inputs.release_notes }}
-        run: |
-          if [[ "$GITHUB_REF" != refs/heads/main || -n "$RELEASE_NOTES" ]]; then
-            echo 'Cloud tests require main and empty release notes.' >&2
-            exit 1
-          fi
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
@@ -112,11 +98,11 @@ jobs:
         if: steps.scope.outputs.native == 'true'
         id: arm64
         env:
-          CLOUD_TEST: ${{ inputs.cloud_test }}
-          KEKS_FIREBASE_CONFIG: ${{ inputs.cloud_test && secrets.KEKS_FIREBASE_CONFIG || '' }}
+          RELEASE_ALPHA: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.release_notes != '' }}
+          KEKS_FIREBASE_CONFIG: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.release_notes != '' && secrets.KEKS_FIREBASE_CONFIG || '' }}
         run: |
           config=()
-          if [[ "$CLOUD_TEST" == true ]]; then
+          if [[ "$RELEASE_ALPHA" == true ]]; then
             : "${KEKS_FIREBASE_CONFIG:?Missing KEKS_FIREBASE_CONFIG secret}"
             config+=(--dart-define="KEKS_FIREBASE_CONFIG=$KEKS_FIREBASE_CONFIG")
             flutter test --no-pub "${config[@]}" test/firestore_configuration_test.dart
@@ -185,32 +171,15 @@ jobs:
             exit 1
           fi
           test ! -e "$smoke/wrong.apk"
-      - name: Sign and verify cloud test APK
-        if: inputs.cloud_test
-        env:
-          KEKS_ALPHA_KEYSTORE_BASE64: ${{ secrets.KEKS_ALPHA_KEYSTORE_BASE64 }}
-          KEKS_ALPHA_KEYSTORE_PASSWORD: ${{ secrets.KEKS_ALPHA_KEYSTORE_PASSWORD }}
-          KEKS_ALPHA_CERT_SHA256: ${{ vars.KEKS_ALPHA_CERT_SHA256 }}
-          VERSION: ${{ steps.arm64.outputs.version }}
-        run: |
-          bash tools/sign_alpha_apk.sh build/app/outputs/flutter-apk/app-release.apk \
-            "$RUNNER_TEMP/keks-arm64.apk" "$VERSION" "$GITHUB_RUN_NUMBER"
       - uses: actions/upload-artifact@v7.0.2
-        if: inputs.cloud_test
-        with:
-          name: keks-cloud-test-signed
-          path: ${{ runner.temp }}/keks-arm64.apk
-          if-no-files-found: error
-          retention-days: 7
-      - uses: actions/upload-artifact@v7.0.2
-        if: steps.scope.outputs.native == 'true' && !inputs.cloud_test
+        if: steps.scope.outputs.native == 'true'
         with:
           name: keks-arm64-release-test
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
   alpha:
     needs: android
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && !inputs.cloud_test && inputs.release_notes != '' && vars.KEKS_ALPHA_CERT_SHA256 != ''
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.release_notes != '' && vars.KEKS_ALPHA_CERT_SHA256 != ''
     runs-on: ubuntu-latest
     concurrency:
       group: keks-alpha-publication
