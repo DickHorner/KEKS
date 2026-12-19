@@ -1,9 +1,9 @@
 # Cloud Firestore: Vorbereitung und Live-Test (#21)
 
-Stand: vorbereitete Anbindung, kein echtes Projekt eingerichtet.
-Die Abnahme erfolgt in [#21](https://github.com/DickHorner/KEKS/issues/21).
-Diese Anleitung gilt für den **kontrollierten Test** mit zwei Geräten,
-nicht als Freigabe für eine öffentliche Sync-Alpha.
+Stand: Der Maintainer hat die Projekt- und Regelkonfiguration bestätigt;
+die tatsächliche Cloud-Anbindung wird mit der regulären Alpha erprobt.
+Die vollständige Abnahme erfolgt in [#21](https://github.com/DickHorner/KEKS/issues/21).
+Die Alpha ist ausdrücklich eine frühe Testversion, keine stabile Freigabe.
 
 ## 1. Projekt durch den Maintainer einrichten
 
@@ -79,19 +79,28 @@ flutter build apk --release --target-platform=android-arm64 \
 Der resultierende lokale Release-Testbuild besitzt noch nicht die
 dauerhafte Alpha-Signatur. Nicht als Update über eine bestehende
 signierte Alpha installieren; Deinstallation würde lokale Daten
-gefährden. Die manuelle CI-Veröffentlichung bleibt in diesem Slice
-unverändert und verwendet noch keine Cloud-Konfiguration.
-Ein gezielt konfigurierter, mit dem bestehenden Alpha-Schlüssel
-signierter Test-APK-Build folgt separat; kein öffentliches Release
-allein aufgrund der Projektkonfiguration.
+gefährden.
 
-## 3. Abnahme vor öffentlicher Sync-Alpha
+Die reguläre signierte Alpha verwendet ab jetzt immer Firebase. In
+**Settings > Secrets and variables > Actions** das Repository-Secret
+`KEKS_FIREBASE_CONFIG` mit dem vollständigen Inhalt der heruntergeladenen
+`google-services.json` anlegen. Unter **Actions > Flutter > Run workflow**
+den Branch `main` und aussagekräftige `release_notes` wie bisher wählen.
+Der Workflow prüft die Konfiguration mit dem vorhandenen Dart-Parser und
+übergibt sie an den ARM64-Build. Bei fehlender oder ungültiger Konfiguration
+schlägt der Release-Build fehl; keine Veröffentlichung einer lokal-only Alpha.
+Die APK wird regulär mit dem Alpha-Schlüssel signiert und über Obtainium
+verteilt. PR-Builds und manuelle CI-Läufe ohne Release-Notes verwenden keine
+Produktionskonfiguration. Der Inhalt der Clientdatei ist in der fertigen APK
+öffentlich; keine administrativen Zugangsdaten darin hinterlegen.
+
+## 3. Abnahme mit der regulären Sync-Alpha
 
 Nur nicht-sensitive Testlisten verwenden. Die Geräte behalten ihre
 jeweils eigene anonyme Identität; App-Daten nicht löschen und
 Projektkonfiguration nach dem ersten Teilen nicht wechseln.
-Ein unkonfigurierter Build darf nicht über eine Cloud-Testinstallation
-mit gebundenen Listen installiert werden.
+Keinen unkonfigurierten Entwicklungsbuild über eine Alpha mit gebundenen
+Listen installieren.
 
 - [ ] Eigentümer hat eine private Liste mit Menge, Einheit, Notiz,
   manueller Warengruppe und leerer Menge; weitere private Liste bleibt lokal.
@@ -110,9 +119,8 @@ mit gebundenen Listen installiert werden.
 - [ ] Persistente Listenreferenzen und private Daten nach Neustart/Update
   prüfen. Profile und manuelle Einkaufsbereiche bleiben gerätelokal.
 
-Die erste echte Freigabe braucht weiterhin Zugriffskontroll-UI,
-Neustart-/Offline-Nachweis, einen gezielt konfigurierten signierten Build
-und den Zwei-Geräte-Test. Die normale Einkaufsansicht unterstützt geteilte
+Die vollständige Meilensteinabnahme braucht weiterhin Zugriffskontroll-UI,
+Neustart-/Offline-Nachweis und den Zwei-Geräte-Test mit der Alpha. Die normale Einkaufsansicht unterstützt geteilte
 Listen; der separate lokale Einkaufsmodus noch nicht. QR und Einfügen
 sind vorbereitet, automatische Android-Linköffnung im Release und
 verifizierte HTTPS-App-Links stehen aus. Keine Kontowiederherstellung

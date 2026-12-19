@@ -69,7 +69,10 @@ void main() {
     expect(local.store, same(store));
     expect(local.sharedLists, isNull);
     expect(local.openSharing, isNull);
-    final configured = KeksApp.configured(store, configuration());
+    const buildConfig = String.fromEnvironment('KEKS_FIREBASE_CONFIG');
+    final configured = KeksApp.configured(
+      store, buildConfig.isEmpty ? configuration() : buildConfig,
+    );
     addTearDown(configured.sharedLists!.dispose);
     expect(configured.store, same(store));
     expect(configured.sharedLists, isA<FirestoreSharedListAccess>());

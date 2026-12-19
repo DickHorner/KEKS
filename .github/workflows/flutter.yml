@@ -97,7 +97,16 @@ jobs:
       - name: Build ARM64 release for size analysis
         if: steps.scope.outputs.native == 'true'
         id: arm64
+        env:
+          RELEASE_ALPHA: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.release_notes != '' }}
+          KEKS_FIREBASE_CONFIG: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.release_notes != '' && secrets.KEKS_FIREBASE_CONFIG || '' }}
         run: |
+          config=()
+          if [[ "$RELEASE_ALPHA" == true ]]; then
+            : "${KEKS_FIREBASE_CONFIG:?Missing KEKS_FIREBASE_CONFIG secret}"
+            config+=(--dart-define="KEKS_FIREBASE_CONFIG=$KEKS_FIREBASE_CONFIG")
+            flutter test --no-pub "${config[@]}" test/firestore_configuration_test.dart
+          fi
           base=$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)\+[0-9]+$/\1/p' pubspec.yaml)
           test -n "$base"
           version="$base-alpha.$GITHUB_RUN_NUMBER"
@@ -105,7 +114,7 @@ jobs:
           cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/keks-debug.apk"
           # The release build must regenerate its registrant without debug-only plugins.
           flutter build apk --release --target-platform=android-arm64 --analyze-size \
-            --build-name="$version" --build-number="$GITHUB_RUN_NUMBER"
+            --build-name="$version" --build-number="$GITHUB_RUN_NUMBER" "${config[@]}"
       - name: Compare APK contents
         if: steps.scope.outputs.native == 'true'
         run: |
