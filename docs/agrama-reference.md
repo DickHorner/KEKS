@@ -217,6 +217,20 @@ no local archive or delayed snapshot may replace the failed shared view.
 If the catalog is unavailable the legacy grouping remains usable; saved
 local preferences are retained for the next successful catalog load.
 
+Schema v11 adds a nullable local `shopping_lists.trashed_at` (#56, a KEKS
+decision). Active selection and the trash derive from the same header;
+soft removal retains the UUID, item rows, trip history, preferences and
+shared identity. The selection is cleared or moved to an active list in
+the same transaction. An unfinished local shopping trip blocks removal.
+Restoring retains the original identity; explicitly accepting a valid
+invitation to an existing trashed shared reference also restores it.
+Emptying the trash deletes only trashed headers and their existing local
+foreign-key cascades. It sends no Firestore writes, removes no server-side
+memberships and does not transfer ownership. A user who purges a shared
+reference needs a valid invitation to add that list again. There is no
+claim of cloud deletion, selective Firestore SDK cache erasure or automatic
+account/owner recovery.
+
 ## Open questions
 
 Verify the original state transitions, name normalization, quantity and

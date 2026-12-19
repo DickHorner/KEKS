@@ -45,6 +45,115 @@ void main() {
     expect(await store.loadItems(id), [restored]);
   });
 
+  test('Migrates v10, preserves trashed list data across reopen, and purges only trashed rows', () async {
+    final directory = await Directory.systemTemp.createTemp('keks_trash_');
+    addTearDown(() => directory.delete(recursive: true));
+    final path = directory.uri.resolve('keks.db').toFilePath();
+    final first = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(first.close);
+    final list = (await first.loadLists()).single;
+    final keep = await first.createList('Keep');
+    final keptItem = await first.addItem(keep.uuid, 'Bread');
+    const ItemPlacement placement = (conceptId: 'fixture', areas: {'general': 'other'});
+    await first.addItem(list.uuid, 'Milk',
+      details: (quantity: 2, unit: 'l', note: 'Whole'), placement: placement);
+    final trip = await first.startTrip(list.uuid);
+    await expectLater(first.trashList(list.uuid), throwsStateError);
+    expect(await first.loadTrashedLists(), isEmpty);
+    await first.recordOutcome(trip.trip.id, 'Milk', ShoppingOutcome.bought);
+    await first.finishTrip(trip.trip.id);
+    final items = await first.loadItems(list.uuid);
+    final entries = await first.tripEntries(trip.trip.id);
+    await first.close();
+
+    final legacy = await databaseFactoryFfi.openDatabase(path);
+    await legacy.execute('ALTER TABLE shopping_lists DROP COLUMN trashed_at');
+    await legacy.setVersion(10);
+    await legacy.close();
+
+    final store = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(store.close);
+    expect(await store.loadLists(), [list, keep]);
+    expect(await store.loadTrashedLists(), isEmpty);
+    await store.trashList(list.uuid);
+    expect(await store.selectedListId(), keep.uuid);
+    expect(await store.loadLists(), [keep]);
+    expect(await store.loadTrashedLists(), [list]);
+    await expectLater(store.selectList(list.uuid), throwsStateError);
+    await expectLater(store.addItem(list.uuid, 'No'), throwsStateError);
+    await expectLater(store.startTrip(list.uuid), throwsStateError);
+    await store.close();
+
+    final reopened = LocalShoppingListStore(databaseFactoryFfi, path);
+    addTearDown(reopened.close);
+    expect(await reopened.loadTrashedLists(), [list]);
+    await reopened.restoreList(list.uuid);
+    expect(await reopened.loadLists(), [list, keep]);
+    expect(await reopened.loadItems(list.uuid), items);
+    expect(await reopened.tripEntries(trip.trip.id), entries);
+    final restoredPlacement = (await reopened.loadItemPlacements(list.uuid))['Milk']!;
+    expect(restoredPlacement.conceptId, placement.conceptId);
+    expect(restoredPlacement.areas, placement.areas);
+    await reopened.emptyTrash();
+    expect(await reopened.loadLists(), [list, keep]);
+    await reopened.trashList(list.uuid);
+    final db = await databaseFactoryFfi.openDatabase(path);
+    await db.execute("""
+      CREATE TRIGGER reject_purge BEFORE DELETE ON shopping_lists
+      BEGIN SELECT RAISE(ABORT, 'fixture purge failure'); END
+    """);
+    await expectLater(reopened.emptyTrash(), throwsA(isA<DatabaseException>()));
+    expect(await reopened.loadTrashedLists(), [list]);
+    await db.execute('DROP TRIGGER reject_purge');
+    await reopened.emptyTrash();
+    expect(await reopened.loadTrashedLists(), isEmpty);
+    expect(await reopened.loadLists(), [keep]);
+    expect(await reopened.loadItems(keep.uuid), [keptItem]);
+    expect(await reopened.tripEntries(trip.trip.id), isEmpty);
+    expect(await reopened.loadItemPlacements(list.uuid), isEmpty);
+    expect(await db.query('shopping_items', where: 'list_uuid = ?', whereArgs: [list.uuid]), isEmpty);
+    expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+  });
+
+  test('Trashes and restores shared references locally, including the last active list', () async {
+    final store = LocalShoppingListStore(databaseFactoryFfi, inMemoryDatabasePath);
+    addTearDown(store.close);
+    final owner = (await store.loadLists()).single;
+    await store.addItem(owner.uuid, 'Archived');
+    await store.rememberSharedList(localId: owner.uuid,
+      remoteId: 'owner_${owner.uuid}', accountUid: 'owner', title: owner.title);
+    final guest = await store.rememberSharedList(remoteId: 'other_list',
+      accountUid: 'owner', title: 'Guest');
+    final refs = await store.loadSharedListReferences();
+    await store.selectSharedList(owner.uuid);
+    await store.trashList(owner.uuid);
+    expect(await store.selectedListId(), guest.uuid);
+    await store.trashList(guest.uuid);
+    expect(await store.selectedListId(), isNull);
+    expect(await store.loadLists(), isEmpty);
+    expect(await store.loadTrashedLists(), [owner, guest]);
+    expect(await store.loadSharedListReferences(), refs);
+    await expectLater(store.selectSharedList(owner.uuid), throwsStateError);
+    await expectLater(store.loadItems(owner.uuid), throwsStateError);
+    await store.restoreList(owner.uuid);
+    expect(await store.loadLists(), [owner]);
+    await expectLater(store.loadItems(owner.uuid), throwsStateError);
+    expect(await store.rememberSharedList(remoteId: 'other_list',
+      accountUid: 'owner', title: 'Guest'), guest);
+    expect(await store.loadLists(), [owner, guest]);
+    await store.trashList(guest.uuid);
+    await store.emptyTrash();
+    expect(await store.loadSharedListReferences(), refs.where((ref) => ref.localId == owner.uuid).toList());
+    expect(await store.loadLists(), [owner]);
+    await store.trashList(owner.uuid);
+    await store.emptyTrash();
+    expect(await store.loadLists(), isEmpty);
+    expect(await store.loadSharedListReferences(), isEmpty);
+    expect(await store.loadTrashedLists(), isEmpty);
+    final replacement = await store.createList('New');
+    expect(await store.loadLists(), [replacement]);
+  });
+
   test('Persists list identity and item status across database reopen', () async {
     final directory = await Directory.systemTemp.createTemp('keks_test_');
     addTearDown(() => directory.delete(recursive: true));
@@ -143,6 +252,7 @@ void main() {
     await legacy.execute('ALTER TABLE shopping_lists DROP COLUMN profile');
     await legacy.execute('DROP TABLE shopping_catalog_corrections');
     await legacy.execute('DROP TABLE shopping_shared_lists');
+    await legacy.execute('ALTER TABLE shopping_lists DROP COLUMN trashed_at');
     await legacy.setVersion(6);
     final tables = [
       'shopping_lists', 'shopping_items', 'shopping_selection',
@@ -155,10 +265,10 @@ void main() {
     addTearDown(store.close);
     expect(await store.loadSharedListReferences(), isEmpty);
     final migrated = await databaseFactoryFfi.openDatabase(path);
-    expect(await migrated.getVersion(), 10);
+    expect(await migrated.getVersion(), 11);
     for (final table in tables) {
       final expected = table == 'shopping_lists'
-          ? [for (final row in before[table]!) {...row, 'profile': 'general'}]
+          ? [for (final row in before[table]!) {...row, 'profile': 'general', 'trashed_at': null}]
           : before[table];
       expect(await migrated.query(table), expected, reason: table);
     }
@@ -271,6 +381,7 @@ void main() {
     await legacy.execute('DROP TABLE shopping_item_placements');
     await legacy.execute('ALTER TABLE shopping_lists DROP COLUMN profile');
     await legacy.execute('DROP TABLE shopping_catalog_corrections');
+    await legacy.execute('ALTER TABLE shopping_lists DROP COLUMN trashed_at');
     await legacy.setVersion(7);
     final tables = [
       'shopping_lists', 'shopping_items', 'shopping_selection',
@@ -291,10 +402,10 @@ void main() {
       store.setCatalogCorrection('atlas:milk', {'supermarket': 'UNCLEAR'}), throwsArgumentError,
     );
     final migrated = await databaseFactoryFfi.openDatabase(path);
-    expect(await migrated.getVersion(), 10);
+    expect(await migrated.getVersion(), 11);
     for (final table in tables) {
       final expected = table == 'shopping_lists'
-          ? [for (final row in before[table]!) {...row, 'profile': 'general'}]
+          ? [for (final row in before[table]!) {...row, 'profile': 'general', 'trashed_at': null}]
           : before[table];
       expect(await migrated.query(table), expected, reason: table);
     }
@@ -339,6 +450,7 @@ void main() {
     final legacy = await databaseFactoryFfi.openDatabase(path);
     await legacy.execute('DROP TABLE shopping_item_placements');
     await legacy.execute('ALTER TABLE shopping_lists DROP COLUMN profile');
+    await legacy.execute('ALTER TABLE shopping_lists DROP COLUMN trashed_at');
     await legacy.setVersion(8);
     await legacy.close();
 
@@ -400,6 +512,7 @@ void main() {
 
     final legacy = await databaseFactoryFfi.openDatabase(path);
     await legacy.execute('DROP TABLE shopping_item_placements');
+    await legacy.execute('ALTER TABLE shopping_lists DROP COLUMN trashed_at');
     await legacy.setVersion(9);
     await legacy.close();
 
@@ -448,7 +561,7 @@ void main() {
     expect(await reopened.loadItems(list.uuid), [original]);
     expect((await reopened.loadItemPlacements(guest.uuid))['Kamm']?.areas, choice.areas);
     final db = await databaseFactoryFfi.openDatabase(path);
-    expect(await db.getVersion(), 10);
+    expect(await db.getVersion(), 11);
     expect(await db.query('shopping_items', where: 'list_uuid = ?', whereArgs: [guest.uuid]), isEmpty);
     expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
   });
@@ -678,11 +791,11 @@ void main() {
       ]);
       expect(await store.loadItems('second-list'), [secondRice]);
       final migrated = await databaseFactoryFfi.openDatabase(path);
-      expect(await migrated.getVersion(), 10);
+      expect(await migrated.getVersion(), 11);
       expect(await store.loadSharedListReferences(), isEmpty);
       expect(await migrated.query('shopping_lists', orderBy: 'rowid'), [
-        {...listRow, 'profile': 'general'},
-        {...secondListRow, 'profile': 'general'},
+        {...listRow, 'profile': 'general', 'trashed_at': null},
+        {...secondListRow, 'profile': 'general', 'trashed_at': null},
       ]);
       expect(await migrated.query('shopping_items', orderBy: 'rowid'), [
         {...itemRow, 'unit': oldUnit, 'department': oldDepartment, 'quantity_set': 1, 'note': oldNote},

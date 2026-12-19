@@ -7,6 +7,7 @@ import 'catalog_correction_page.dart';
 import 'firestore_configuration.dart';
 import 'firestore_shared_list_access.dart';
 import 'keks_strings.dart';
+import 'list_trash_page.dart';
 import 'shared_list_access.dart';
 import 'shared_list_invites.dart';
 import 'sharing_page.dart';
@@ -65,7 +66,7 @@ class KeksApp extends StatelessWidget {
 
   final ShoppingListStore store;
   final SharedListAccess? sharedLists;
-  final void Function(BuildContext, ShoppingList)? openSharing;
+  final void Function(BuildContext, ShoppingList?)? openSharing;
   final RouteFactory? onGenerateRoute;
 
   @override
@@ -111,13 +112,13 @@ class ShoppingListPage extends StatefulWidget {
 
   final ShoppingListStore store;
   final SharedListAccess? sharedLists;
-  final void Function(BuildContext, ShoppingList)? openSharing;
+  final void Function(BuildContext, ShoppingList?)? openSharing;
 
   @override
   State<ShoppingListPage> createState() => _ShoppingListPageState();
 }
 
-enum _ListAction { startTrip, tripHistory, correctCatalog, assortmentProfile }
+enum _ListAction { startTrip, tripHistory, correctCatalog, assortmentProfile, trashList, openTrash }
 
 class _ShoppingListPageState extends State<ShoppingListPage> {
   final _controller = TextEditingController();
@@ -224,10 +225,11 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       final selection = await widget.store.selectedListId();
       final listId = lists.any((list) => list.uuid == selection)
           ? selection!
-          : lists.first.uuid;
+          : lists.firstOrNull?.uuid;
       final reference = references[listId];
-      final placements = await widget.store.loadItemPlacements(listId);
-      final items = reference == null
+      final ItemPlacements placements = listId == null
+          ? {} : await widget.store.loadItemPlacements(listId);
+      final items = listId != null && reference == null
           ? await widget.store.loadItems(listId)
           : null;
       if (!mounted || generation != _viewGeneration) return;
@@ -293,7 +295,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   }
 
   Future<void> _createList() async {
-    if (_saving || _lists.isEmpty) return;
+    if (_saving || (_loadFailed && _lists.isEmpty)) return;
     _inputFocus.unfocus();
     final generation = _viewGeneration;
     final strings = KeksStrings.of(context);
@@ -991,11 +993,39 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   }
 
   void _openSharing() {
-    if (_saving || _listId == null) return;
+    if (_saving || (_loadFailed && _lists.isEmpty)) return;
     _inputFocus.unfocus();
     widget.openSharing!(
-      context, _lists.singleWhere((list) => list.uuid == _listId),
+      context, _lists.where((list) => list.uuid == _listId).singleOrNull,
     );
+  }
+
+  Future<void> _trashList() async {
+    final listId = _listId;
+    if (_saving || listId == null) return;
+    _inputFocus.unfocus();
+    setState(() => _saving = true);
+    try {
+      await widget.store.trashList(listId);
+      if (!mounted) return;
+      await _loadItems();
+    } catch (error) {
+      debugPrint('Could not move shopping list to trash: $error');
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(KeksStrings.of(context).trashFailed)),
+      );
+    }
+  }
+
+  Future<void> _openTrash() async {
+    if (_saving) return;
+    _inputFocus.unfocus();
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (context) => ListTrashPage(store: widget.store),
+    ));
+    if (mounted) await _loadItems();
   }
 
   Widget _itemRow(BuildContext context, ShoppingItem item, KeksStrings strings) {
@@ -1052,7 +1082,8 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     final useIconActions =
         MediaQuery.sizeOf(context).width <
         20 * MediaQuery.textScalerOf(context).scale(14);
-    final createList = _saving || _lists.isEmpty ? null : _createList;
+    final canManageLists = !_saving && (!_loadFailed || _lists.isNotEmpty);
+    final createList = canManageLists ? _createList : null;
     final shared = _sharedReference != null;
     final sharedSnapshot = _sharedSnapshot;
     final profile = _profile;
@@ -1138,7 +1169,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
             IconButton(
               icon: const Icon(Icons.share),
               tooltip: strings.listSharing,
-              onPressed: _saving || _lists.isEmpty ? null : _openSharing,
+              onPressed: canManageLists ? _openSharing : null,
             ),
           if (useIconActions)
             IconButton(
@@ -1150,7 +1181,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
             TextButton(onPressed: createList, child: Text(strings.newList)),
           PopupMenuButton<_ListAction>(
             key: const ValueKey('list-actions'),
-            enabled: !_saving && items != null,
+            enabled: canManageLists,
             onSelected: (action) {
               switch (action) {
                 case _ListAction.startTrip:
@@ -1161,6 +1192,10 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                   _openCatalogCorrections();
                 case _ListAction.assortmentProfile:
                   _changeProfile();
+                case _ListAction.trashList:
+                  _trashList();
+                case _ListAction.openTrash:
+                  _openTrash();
               }
             },
             itemBuilder: (context) => [
@@ -1169,16 +1204,24 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                 enabled: _lists.any((list) => !_references.containsKey(list.uuid)),
                 child: Text(strings.startTrip),
               ),
-              PopupMenuItem(value: _ListAction.tripHistory, child: Text(strings.tripHistory)),
+              PopupMenuItem(value: _ListAction.tripHistory,
+                enabled: items != null && _listId != null, child: Text(strings.tripHistory)),
               PopupMenuItem(
                 value: _ListAction.assortmentProfile,
+                enabled: items != null && _listId != null,
                 child: Text(strings.assortmentProfile),
               ),
               PopupMenuItem(
                 value: _ListAction.correctCatalog,
-                enabled: _catalog != null,
+                enabled: items != null && _catalog != null,
                 child: Text(strings.correctCatalog),
               ),
+              PopupMenuItem(
+                value: _ListAction.trashList,
+                enabled: _listId != null,
+                child: Text(strings.moveToTrash),
+              ),
+              PopupMenuItem(value: _ListAction.openTrash, child: Text(strings.trash)),
             ],
           ),
         ],
@@ -1204,7 +1247,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                           ),
                         ],
                       )
-                    : Text(strings.loading),
+                    : Text(canManageLists && _lists.isEmpty ? strings.noLists : strings.loading),
               ),
             )
           : SafeArea(
