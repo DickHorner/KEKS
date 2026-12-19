@@ -78,6 +78,12 @@ gh workflow run flutter.yml --repo DickHorner/KEKS --ref main \
 Replace the placeholder with actual release notes. No manual signing,
 tag creation or Obtainium configuration change is needed.
 
+For a controlled Firebase test, select `cloud_test` on `main` and leave
+`release_notes` empty. The APK is signed with the same alpha certificate
+but delivered only via the `keks-cloud-test-signed` workflow artifact;
+see [the cloud test guide](firestore-live-test.md). Do not install a later
+local-only alpha over a cloud-test installation with shared references.
+
 ## Install / update
 
 In Obtainium, add https://github.com/DickHorner/KEKS as a GitHub source.

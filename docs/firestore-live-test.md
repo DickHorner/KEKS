@@ -79,11 +79,21 @@ flutter build apk --release --target-platform=android-arm64 \
 Der resultierende lokale Release-Testbuild besitzt noch nicht die
 dauerhafte Alpha-Signatur. Nicht als Update über eine bestehende
 signierte Alpha installieren; Deinstallation würde lokale Daten
-gefährden. Die manuelle CI-Veröffentlichung bleibt in diesem Slice
-unverändert und verwendet noch keine Cloud-Konfiguration.
-Ein gezielt konfigurierter, mit dem bestehenden Alpha-Schlüssel
-signierter Test-APK-Build folgt separat; kein öffentliches Release
-allein aufgrund der Projektkonfiguration.
+gefährden.
+
+Für ein Update der vorhandenen Alpha in GitHub **Settings > Secrets and
+variables > Actions** das Repository-Secret `KEKS_FIREBASE_CONFIG` mit dem
+vollständigen Inhalt der heruntergeladenen JSON-Datei anlegen. Unter
+**Actions > Flutter > Run workflow** den Branch `main` wählen,
+`cloud_test` aktivieren und `release_notes` leer lassen. Der Workflow
+prüft die Konfiguration mit dem vorhandenen Dart-Parser, baut ARM64,
+signiert mit dem bestehenden Alpha-Schlüssel und legt die APK im
+Artifact `keks-cloud-test-signed` ab. Dort herunterladen, entpacken und
+`keks-arm64.apk` als Update auf beiden Geräten installieren. Kein
+GitHub-Release und kein Obtainium-Update durch diesen Testlauf.
+Das Artifact ist sieben Tage verfügbar; bei einem öffentlichen Repository
+ist es keine Zugangsbeschränkung. Nur die öffentliche Android-Clientdatei
+verwenden. Andere manuelle Builds und normale Alpha-Releases bleiben lokal-only.
 
 ## 3. Abnahme vor öffentlicher Sync-Alpha
 
@@ -111,8 +121,8 @@ mit gebundenen Listen installiert werden.
   prüfen. Profile und manuelle Einkaufsbereiche bleiben gerätelokal.
 
 Die erste echte Freigabe braucht weiterhin Zugriffskontroll-UI,
-Neustart-/Offline-Nachweis, einen gezielt konfigurierten signierten Build
-und den Zwei-Geräte-Test. Die normale Einkaufsansicht unterstützt geteilte
+Neustart-/Offline-Nachweis und den Zwei-Geräte-Test mit dem signierten
+konfigurierten Build. Die normale Einkaufsansicht unterstützt geteilte
 Listen; der separate lokale Einkaufsmodus noch nicht. QR und Einfügen
 sind vorbereitet, automatische Android-Linköffnung im Release und
 verifizierte HTTPS-App-Links stehen aus. Keine Kontowiederherstellung
