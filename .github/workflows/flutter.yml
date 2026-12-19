@@ -104,8 +104,26 @@ jobs:
           config=()
           if [[ "$RELEASE_ALPHA" == true ]]; then
             : "${KEKS_FIREBASE_CONFIG:?Missing KEKS_FIREBASE_CONFIG secret}"
-            config+=(--dart-define="KEKS_FIREBASE_CONFIG=$KEKS_FIREBASE_CONFIG")
-            flutter test --no-pub "${config[@]}" test/firestore_configuration_test.dart
+          elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            export KEKS_FIREBASE_CONFIG='{
+              "project_info": {"project_id": "keks-fixture", "project_number": "123456789"},
+              "client": [{
+                "client_info": {
+                  "mobilesdk_app_id": "1:123456789:android:fixture",
+                  "android_client_info": {"package_name": "com.github.dickhorner.keks"}
+                },
+                "api_key": [{"current_key": "fixture-only-not-a-real-key"}]
+              }]
+            }'
+          fi
+          if [[ -n "$KEKS_FIREBASE_CONFIG" ]]; then
+            # Flutter test interprets multiline --dart-define arguments as test paths.
+            firebase_config=$(python3 -c 'import json, os; print(json.dumps(json.loads(os.environ["KEKS_FIREBASE_CONFIG"]), separators=(",", ":")))')
+            echo "::add-mask::$firebase_config"
+            flutter test --no-pub --dart-define="KEKS_FIREBASE_CONFIG=$firebase_config" test/firestore_configuration_test.dart
+            if [[ "$RELEASE_ALPHA" == true ]]; then
+              config+=(--dart-define="KEKS_FIREBASE_CONFIG=$firebase_config")
+            fi
           fi
           base=$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)\+[0-9]+$/\1/p' pubspec.yaml)
           test -n "$base"

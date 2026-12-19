@@ -72,8 +72,9 @@ Lokaler Build mit dem gepinnten SDK (Bash, Datei außerhalb des Repos):
 
 ```sh
 flutter pub get --enforce-lockfile
+config=$(python3 -c 'import json, sys; print(json.dumps(json.load(sys.stdin), separators=(",", ":")))' < /pfad/google-services.json)
 flutter build apk --release --target-platform=android-arm64 \
-  --dart-define="KEKS_FIREBASE_CONFIG=$(cat /pfad/google-services.json)"
+  --dart-define="KEKS_FIREBASE_CONFIG=$config"
 ```
 
 Der resultierende lokale Release-Testbuild besitzt noch nicht die
@@ -86,9 +87,10 @@ Die reguläre signierte Alpha verwendet ab jetzt immer Firebase. In
 `KEKS_FIREBASE_CONFIG` mit dem vollständigen Inhalt der heruntergeladenen
 `google-services.json` anlegen. Unter **Actions > Flutter > Run workflow**
 den Branch `main` und aussagekräftige `release_notes` wie bisher wählen.
-Der Workflow prüft die Konfiguration mit dem vorhandenen Dart-Parser und
-übergibt sie an den ARM64-Build. Bei fehlender oder ungültiger Konfiguration
-schlägt der Release-Build fehl; keine Veröffentlichung einer lokal-only Alpha.
+Der Workflow normalisiert das JSON auf eine Zeile, prüft die Konfiguration
+mit dem vorhandenen Dart-Parser und übergibt sie an den ARM64-Build.
+Bei fehlender oder ungültiger Konfiguration schlägt der Release-Build fehl;
+keine Veröffentlichung einer lokal-only Alpha.
 Die APK wird regulär mit dem Alpha-Schlüssel signiert und über Obtainium
 verteilt. PR-Builds und manuelle CI-Läufe ohne Release-Notes verwenden keine
 Produktionskonfiguration. Der Inhalt der Clientdatei ist in der fertigen APK

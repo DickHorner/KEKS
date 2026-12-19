@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keks/firestore_configuration.dart';
@@ -70,6 +71,16 @@ void main() {
     expect(local.sharedLists, isNull);
     expect(local.openSharing, isNull);
     const buildConfig = String.fromEnvironment('KEKS_FIREBASE_CONFIG');
+    final suppliedConfig = Platform.environment['KEKS_FIREBASE_CONFIG'];
+    if (suppliedConfig != null && suppliedConfig.isNotEmpty) {
+      expect(buildConfig, isNotEmpty);
+      expect(
+        jsonEncode(jsonDecode(buildConfig)) ==
+            jsonEncode(jsonDecode(suppliedConfig)),
+        isTrue,
+        reason: 'The build-time define must match the supplied configuration',
+      );
+    }
     final configured = KeksApp.configured(
       store, buildConfig.isEmpty ? configuration() : buildConfig,
     );
