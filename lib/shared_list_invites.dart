@@ -1,21 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:keks/shopping_list_store.dart';
+import 'shopping_list_store.dart';
 import 'package:uuid/uuid.dart';
 
 import 'shared_list_items.dart';
-
-const emulatorOptions = FirebaseOptions(
-  apiKey: 'AIzaSy000000000000000000000000000000000',
-  appId: '1:1234567890:android:0123456789abcdef012345',
-  messagingSenderId: '1234567890',
-  projectId: 'demo-keks',
-);
-const emulatorHost = String.fromEnvironment(
-  'KEKS_FIREBASE_HOST',
-  defaultValue: '10.0.2.2',
-);
 
 class SharedListInvites {
   const SharedListInvites(this.firestore, this.uid);

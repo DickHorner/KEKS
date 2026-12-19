@@ -27,6 +27,14 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // Flutter defaults to all supported ABIs for libraries from AARs.
+        if (project.findProperty("target-platform") == "android-arm64" &&
+            project.findProperty("split-per-abi") != "true"
+        ) {
+            ndk.abiFilters.clear()
+            ndk.abiFilters.add("arm64-v8a")
+        }
     }
 
     buildTypes {

@@ -32,8 +32,8 @@ K.E.K.S. is an independent, open-source project inspired by Agrama, a discontinu
 | Shopping mode | Work through the list by shopping area and record purchase outcomes. |
 | Quantities and units | Specify how much you need. |
 | Check off items | Mark items as purchased, restore them or clear completed items. |
-| Share by link | Debug/emulator implementation; production acceptance pending. |
-| Live synchronization | Debug/emulator implementation; production acceptance pending. |
+| Share by link | Shared QR/link implementation; cloud configuration and production acceptance pending. |
+| Live synchronization | Firestore adapter tested in the emulator; cloud configuration and production acceptance pending. |
 | Offline use | Local shopping works offline; shared offline synchronization is still under validation. |
 | No registration | Local use requires no account; sharing uses anonymous technical identity in the debug implementation. |
 | Light and dark themes | Use the appearance that suits you. |
@@ -59,7 +59,7 @@ K.E.K.S. is being developed in small, testable steps.
 - [x] Implement offline catalog, unit hints and merchandise groups ([#17](https://github.com/DickHorner/KEKS/issues/17)).
 - [x] Implement local shopping sessions and outcomes ([#23](https://github.com/DickHorner/KEKS/issues/23)).
 - [x] Integrate shared-list invitation and editing foundations in the debug/emulator entry point ([PR #30](https://github.com/DickHorner/KEKS/pull/30)).
-- [ ] Complete production shared-list management, security and offline acceptance ([#21](https://github.com/DickHorner/KEKS/issues/21)).
+- [ ] Complete production shared-list management, security and offline acceptance ([#21](https://github.com/DickHorner/KEKS/issues/21)); see [cloud setup and test plan](docs/firestore-live-test.md).
 - [x] Integrate the Shopping-first catalog and shopping areas ([#35](https://github.com/DickHorner/KEKS/issues/35), [quality contract and evidence](docs/smart-shopping.md)).
 - [x] Add per-list assortment profiles ([#33](https://github.com/DickHorner/KEKS/issues/33)).
 - [x] Support local profile-specific area choices and explicit ambiguous concept selection ([#51](https://github.com/DickHorner/KEKS/issues/51)).

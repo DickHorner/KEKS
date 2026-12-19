@@ -376,6 +376,49 @@ void main() {
     addTearDown(binding.platformDispatcher.clearLocalesTestValue);
   });
 
+  testWidgets('A cold invitation route retains the planner underneath', (tester) async {
+    const link = 'keks://invite/0123456789abcdef0123456789abcdef';
+    binding.platformDispatcher.defaultRouteNameTestValue = link;
+    addTearDown(binding.platformDispatcher.clearDefaultRouteNameTestValue);
+    await store.addItem('default', 'Private item');
+    await tester.pumpWidget(KeksApp(
+      store: store,
+      onGenerateRoute: (settings) => settings.name == link
+          ? MaterialPageRoute<void>(
+              settings: settings,
+              builder: (_) => const Scaffold(body: Text('Invitation')),
+            )
+          : null,
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Invitation'), findsOneWidget);
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(ShoppingListPage), findsOneWidget);
+    expect(itemRow('Private item'), findsOneWidget);
+  });
+
+  for (final initialRoute in ['/', '/unknown']) {
+    testWidgets('Sharing-enabled startup falls back to the planner for $initialRoute', (tester) async {
+      binding.platformDispatcher.defaultRouteNameTestValue = initialRoute;
+      addTearDown(binding.platformDispatcher.clearDefaultRouteNameTestValue);
+      await store.addItem('default', 'Private item');
+      await tester.pumpWidget(KeksApp(
+        store: store,
+        onGenerateRoute: (_) => null,
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byType(ShoppingListPage), findsOneWidget);
+      expect(itemRow('Private item'), findsOneWidget);
+      Navigator.of(tester.element(find.byType(ShoppingListPage))).pushNamed<void>('/');
+      await tester.pumpAndSettle();
+      expect(itemRow('Private item'), findsOneWidget);
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(itemRow('Private item'), findsOneWidget);
+    });
+  }
+
   testWidgets('Article name opens details and only its checkbox checks it off', (tester) async {
     await tester.pumpWidget(KeksApp(store: store));
     await tester.pumpAndSettle();

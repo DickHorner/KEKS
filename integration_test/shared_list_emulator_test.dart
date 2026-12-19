@@ -9,9 +9,11 @@ import 'package:material_ui/material_ui.dart' show Checkbox, ListTile, Locale, S
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
-import 'shared_list_access.dart';
-import 'shared_list_invites.dart';
-import 'shared_list_items.dart';
+import 'package:keks/firestore_shared_list_access.dart';
+import 'package:keks/shared_list_invites.dart';
+import 'package:keks/shared_list_items.dart';
+
+import 'emulator_config.dart';
 
 const _timeout = Duration(seconds: 15);
 const _server = GetOptions(source: Source.server);
@@ -163,8 +165,8 @@ void main() {
       await databaseFactory.deleteDatabase('owner-$suffix.db');
       await databaseFactory.deleteDatabase('guest-$suffix.db');
     });
-    final ownerAccess = DemoSharedListAccess(ownerStore, () async => ownerInvites);
-    final guestAccess = DemoSharedListAccess(guestStore, () async => guestInvites);
+    final ownerAccess = FirestoreSharedListAccess(ownerStore, () async => ownerInvites);
+    final guestAccess = FirestoreSharedListAccess(guestStore, () async => guestInvites);
     addTearDown(ownerAccess.dispose);
     addTearDown(guestAccess.dispose);
     final privateList = (await ownerStore.loadLists()).single;

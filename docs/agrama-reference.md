@@ -130,8 +130,7 @@ It adds no shared item replica. An owner keeps the local list and all historical
 rows; a guest registers a list header once, without local item rows. The
 existing selection slot can point to either. The registration operation
 rejects an active local shopping trip and different-account reuse. This is
-metadata for the regular list screen in the debug-only sharing entry
-point. Local active-item reads, writes and new shopping trips reject
+metadata for the regular list screen in both sharing-enabled entry points. Local active-item reads, writes and new shopping trips reject
 registered IDs; completed local trip history remains readable.
 The screen uses one Firestore listener for the selected shared list and
 never replaces its snapshot with a stale editor record. Shared writes
@@ -140,7 +139,14 @@ lists do not need a connection. Initial export is confirmed and the local
 reference persisted before exposing an invitation. A mismatching remote
 snapshot after interrupted import is rejected rather than overwritten.
 Restart and recovery of differing interrupted imports remain open.
-The release entry point still uses local SQLite only.
+The regular Android entry point uses local SQLite by default. An
+explicit Android client configuration selects the cloud-enabled entry
+point with the same database and shared adapter. Anonymous identity is
+opened lazily for sharing, joining or accessing a linked list; no
+network registration is needed for private lists. The emulator retains
+a separate project and database. Do not switch a configured app with
+existing shared references to another cloud project or a local-only
+build. Project changes and account recovery are not implemented.
 
 The planner now treats item entry as an unpersisted draft until the
 details form is saved. Tapping the text opens that form; only the

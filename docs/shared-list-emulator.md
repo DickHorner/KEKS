@@ -1,10 +1,13 @@
 # Geteilte Testliste im Firebase-Emulator
 
 Der erste Schritt in #21 verbindet FlutterFire mit einem lokalen Demo-Projekt.
-Die App verwendet für private Listen weiterhin den SQLite-Einstieg in
-`lib/main.dart`. Das Emulator-Experiment startet über
-`integration_test/shared_list_emulator_test.dart`. Es liest oder kopiert keine
-lokalen Einkaufslisten und verwendet keine Produktionskonfiguration.
+Private Listen verwenden weiterhin SQLite. Das Emulator-Experiment startet
+über `integration_test/shared_list_emulator_test.dart` und verwendet den
+gleichen Firestore-Adapter in `lib/` wie die konfigurierbare Cloud-App.
+Die Emulator-Konfiguration steht separat in
+`integration_test/emulator_config.dart`. Der reguläre Einstieg bleibt ohne
+explizite Cloud-Konfiguration lokal. Der Emulator liest keine Daten aus
+der normalen `keks.db` und verwendet kein Cloud-Projekt.
 
 Das Experiment speichert eine Testliste mit Eigentümer-ID und getrennten
 Mitgliedschaftsdokumenten. Der Eintrag verwendet die vorhandenen Statusnamen
@@ -54,9 +57,12 @@ Mit einem per ADB verbundenen Android-Gerät kann der Test über
 auf die lokalen Emulatoren zugreifen. Dann die Geräte-ID anpassen und
 `--dart-define=KEKS_FIREBASE_HOST=127.0.0.1` zum Flutter-Befehl hinzufügen.
 
-Die Testregeln gelten für `testLists` und `testInvites`. Die normale
-Listenoberfläche wird über den separaten Debug-Einstieg mit dieser
-Testumgebung verbunden. Produktionsanbindung folgt separat.
+Die Regeln und der gemeinsame Adapter verwenden die bisherigen Pfade
+`testLists` und `testInvites`. Die Trennung von Test- und Live-Daten
+erfolgt durch unterschiedliche Projekte, nicht durch duplizierte
+Sammlungen oder Regeln. Der Debug-Einstieg verwendet ausschließlich
+das lokale Demo-Projekt; die Cloud-Einrichtung ist separat beschrieben
+in [firestore-live-test.md](firestore-live-test.md).
 
 ## Teilen und Beitreten im Debug-Build
 
@@ -75,7 +81,9 @@ bleibt lokal. Weitere Einladungen verwenden die bereits geteilte Liste.
 Der Beitritt registriert einen Listenheader und wählt die Liste in der
 üblichen Einkaufslistenansicht aus. Eigentümer und Mitbearbeiter verwenden
 dort dieselben Artikel-, Mengen-, Notiz- und Warengruppen-Editoren.
-Die Produktionseinrichtung und Android App Links folgen separat.
+Der Cloud-Einstieg verwendet dieselbe Oberfläche. Automatisches Öffnen
+von Einladungslinks im Release-Manifest sowie verifizierte HTTPS-App-Links
+sind noch nicht Teil dieses Schritts.
 
 ```sh
 npx --yes firebase-tools@15.38.1 emulators:start \
@@ -88,8 +96,8 @@ Debug-Demo freigeben. Der QR-Code und der kopierbare Link enthalten dieselbe
 Einladung. Auf dem zweiten Testgerät kann man sie einfügen oder über „Code
 scannen“ öffnen. Zum Scannen ist der Kamerazugriff erforderlich. Der Scanner
 `mobile_scanner` (BSD-3-Clause) und der QR-Renderer `pretty_qr_code` (MIT)
-sind Entwicklungsabhängigkeiten. Die Kamera wird erst in der Scanner-Ansicht
-gestartet.
+sind Laufzeitabhängigkeiten mit unveränderten Versionspins. Die Kamera
+wird erst in der Scanner-Ansicht gestartet.
 
 ## Gemeinsame Artikeloperationen
 
@@ -134,7 +142,7 @@ Ein aktiver lokaler Einkauf verhindert die Registrierung als Eigentümerliste.
 
 ## Normale Listenansicht im Debug-Einstieg
 
-`DemoSharedListAccess` verbindet die Metadaten in SQLite mit dem bestehenden
+`FirestoreSharedListAccess` verbindet die Metadaten in SQLite mit dem bestehenden
 Firestore-Adapter. Bei der Auswahl einer registrierten Liste prüft der
 Adapter die gespeicherte Firebase-Identität und öffnet genau einen
 Snapshot-Stream. Die Listenansicht zeigt pendingWrites bzw. fromCache an;
@@ -175,6 +183,7 @@ sofern das SDK sie wiederhergestellt hat. Ein tatsächlicher
 Prozessneustart mit offline ausstehenden Writes muss noch geprüft werden.
 Zugriffsentzug und Linkverwaltung benötigen noch eine Benutzeroberfläche.
 
-Die reguläre Release-App verwendet weiterhin keine Firebase-Verbindung.
-Keine Produktionskonfiguration, kein Release und keine neue Abhängigkeit
-sind Teil dieses Schritts.
+Der reguläre Einstieg aktiviert Firestore nur bei expliziter
+Android-Clientkonfiguration. Ohne Konfiguration bleibt der bisherige
+lokale Betrieb erhalten. Keine echte Projektkonfiguration, kein
+Regeldeployment und keine Veröffentlichung sind erfolgt.

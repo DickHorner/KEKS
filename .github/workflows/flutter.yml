@@ -59,7 +59,7 @@ jobs:
         if: steps.scope.outputs.native == 'true'
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
           cache: gradle
           cache-dependency-path: |
             android/**/*.gradle.kts
@@ -125,6 +125,10 @@ jobs:
                       parts = entry.filename.split("/")
                       group = "/".join(parts[:2]) if parts[0] == "lib" else parts[0]
                       groups[group] += entry.compress_size
+                  if path.name == "app-release.apk":
+                      abis = sorted(group for group in groups if group.startswith("lib/"))
+                      if abis != ["lib/arm64-v8a"]:
+                          sys.exit(f"Expected ARM64-only release APK, found {abis}")
                   for group, size in groups.most_common():
                       print(f"  {size:>12,}  {group}")
                   print("Largest entries (compressed / uncompressed bytes):")

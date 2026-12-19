@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:keks/shopping_catalog.dart';
-import 'package:keks/shopping_list_store.dart';
+import 'shopping_catalog.dart';
+import 'shopping_list_store.dart';
 
 /// The shared list is stored in Firestore only. SQLite private lists are
 /// independent; Firestore supplies the local cache and pending write metadata.
